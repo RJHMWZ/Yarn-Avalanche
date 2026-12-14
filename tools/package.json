@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "scripts": {
+    "preview": "node preview.cjs",
+    "test": "tsc -p ../tsconfig.json --noEmit && node check.cjs && node campaign.cjs",
+    "test:browser": "node browser-test.cjs",
+    "test:levels": "node playthrough.cjs",
+    "test:ide": "node ide-test.cjs",
+    "art": "node art.cjs && node collection.cjs",
+    "sounds": "node sounds.cjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "esbuild": "^0.28.2",
+    "lamejs": "^1.2.1",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "5.8"
+  }
+}

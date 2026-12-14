@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { Config, Random } from '../src/core/GameConfig'
+import { opening, legal, place, lines, playable } from '../src/board/BoardModel'
+import { resolve } from '../src/board/CascadeSystem'
+import { combo } from '../src/feedback/ComboSystem'
+import { generate, shapes } from '../src/board/PieceGenerator'
+const start = opening(),
+  hand = Config.first.slice(),
+  { x, y, slot } = Config.target
+assert.equal(lines(start).count, 0)
+assert(legal(start, hand[slot], x, y))
+const b = place(start, hand[slot], x, y)
+assert.deepEqual(lines(b).cols, [3])
+assert.deepEqual(lines(b).rows, [4])
+const demo = resolve(b, new Random(42))
+assert.deepEqual(
+  demo.rounds.map((a) => a.hit.cells.length),
+  [15, 16],
+)
+assert.deepEqual(
+  demo.rounds.map((a) => a.reward.points),
+  [225, 360],
+)
+assert.equal(demo.rounds[0].drop.feed.length, 2)
+assert.equal(demo.rounds[1].drop.feed.length, 0)
+assert.deepEqual(demo, resolve(b, new Random(42)))
+assert(
+  playable(
+    demo.board,
+    hand.filter((_, i) => i !== slot),
+  ),
+)
+console.log(
+  'Opening',
+  demo.rounds.map((a) => a.reward),
+  demo.board.filter((x) => x >= 0).length,
+  'left',
+)
+for (const p of hand) {
+  assert(playable(start, [p]))
+  for (let i = 0; i < 64; i++) {
+    if (!legal(start, p, i % 8, i >> 3)) continue
+    const alt = resolve(place(start, p, i % 8, i >> 3), new Random(42))
+    assert.equal(lines(alt.board).count, 0)
+  }
+}
+for (let n = 1; n <= 5; n++) {
+  const multi = start.map((_, j) => (j < 8 * n ? 0 : -1))
+  assert.equal(combo(lines(multi), 1, false, 0).level, n)
+  assert.equal(combo(lines(multi), 1, false, 0).points, 80 * n * Config.score.lines[n - 1])
+  assert.equal(
+    combo(lines(start.map((_, j) => (j < 8 ? 1 : -1))), n, false, 0).points,
+    80 * Config.score.chains[n - 1],
+  )
+}
+// A vertical clear followed by three fresh row batches. The exhausted reserve must stop the chain.
+Config.reserveWaves = 3
+const tall = start.map((_, j) => (j % 8 === 0 || j < 48 ? 1 : -1))
+for (let x = 1; x < 8; x++) tall[x + 8 * (x % 6)] = -1
+const long = resolve(tall, new Random(31))
+assert.deepEqual(
+  long.rounds.map((a) => a.hit.count),
+  [1, 2, 2, 1],
+)
+assert.equal(long.rounds[3].reward.chain, 4)
+Config.reserveWaves = 1
+for (const cells of [
+  [0, 1, 2, 3, 4, 5, 6, 7],
+  [1, 9, 17, 25, 33, 41, 49, 57],
+]) {
+  const board = start.map((_, i) => (cells.includes(i) ? 2 : -1))
+  const t = resolve(board, new Random(4))
+  assert.equal(t.rounds[0].reward.points, 580)
+  assert(t.board.every((v) => v < 0))
+}
+Config.advanced = false
+const base = resolve(b, new Random(7))
+assert.equal(base.rounds.length, 1)
+assert(base.rounds[0].drop.moves.every((m) => m.from % 8 === m.to % 8))
+Config.advanced = true
+Config.reserve = false
+assert.equal(resolve(b, new Random(7)).rounds.length, 1)
+Config.reserve = true
+const r = new Random(351)
+let n = 0,
+  ends = 0
+for (let k = 0; k < 250; k++) {
+  let board = start
+  for (let turn = 0; turn < 80; turn++) {
+    const pieces = generate(r)
+    assert.equal(new Set(pieces.map((p) => p.shape)).size, 3)
+    while (pieces.length && playable(board, pieces)) {
+      const opts: number[][] = []
+      pieces.forEach((p, j) =>
+        board.forEach((_, i) => {
+          if (legal(board, p, i % 8, i >> 3)) opts.push([j, i])
+        }),
+      )
+      const [j, i] = r.pick(opts),
+        p = pieces.splice(j, 1)[0]
+      const put = place(board, p, i % 8, i >> 3)
+      const res = resolve(put, r)
+      if (!lines(put).count) assert.deepEqual(res.board, put)
+      let total = put.filter((v) => v >= 0).length,
+        count = 0
+      for (const a of res.rounds) {
+        assert.deepEqual(a.hit, lines(a.board))
+        total -= a.hit.cells.length
+        assert.equal(a.drop.moves.length, total)
+        for (const m of a.drop.moves) {
+          assert(!a.hit.cells.includes(m.from))
+          assert.equal(a.board[m.from], m.color)
+          assert.equal(a.drop.next[m.to], m.color)
+          assert(m.from >> 3 <= m.to >> 3)
+        }
+        total += a.drop.feed.length
+        count += a.drop.feed.length
+        assert.equal(total, a.drop.next.filter((v) => v >= 0).length)
+        a.drop.next.forEach((v, i) => {
+          if (i < 56 && v >= 0) assert(a.drop.next[i + 8] >= 0)
+        })
+      }
+      assert(count <= 4)
+      assert(res.rounds.length <= 9)
+      assert.equal(lines(res.board).count, 0)
+      board = res.board
+      n++
+    }
+    if (pieces.length) {
+      ends++
+      assert(pieces.every((p) => board.every((_, i) => !legal(board, p, i % 8, i >> 3))))
+      break
+    }
+  }
+}
+console.log(Object.keys(shapes).length, 'shapes,', n, 'placements,', ends, 'game overs')

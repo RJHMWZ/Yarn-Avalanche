@@ -1,0 +1,278 @@
+import { label, layer, pic, layout, crop } from './Art'
+import { back, clamp, wave, Config } from '../core/GameConfig'
+import { last, Level, names } from '../core/Levels'
+import { SaveManager } from '../services/AudioManager'
+const brown = '#723b26',
+  ivory = '#fffbe7'
+function text(n: Laya.Sprite, v: string, x: number, y: number, size: number, c = brown) {
+  const t = label(n, x, y, size, c, 720)
+  t.text = v
+  if (c === ivory) {
+    t.stroke = Math.max(2, size * 0.075)
+    t.strokeColor = '#683321'
+  }
+  return t
+}
+function button(
+  n: Laya.Sprite,
+  title: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: number,
+  size: number,
+) {
+  const btn = layer(n)
+  btn.pos(x, y)
+  pic(btn.graphics, 'patch' + color, 0, 0, w, h)
+  text(btn, title, 0, -5, size, color === 3 ? brown : ivory)
+  return btn
+}
+export type Screen = 'home' | 'album' | 'win' | 'over'
+export class Journey {
+  node: Laya.Sprite
+  page = 0
+  age = 0
+  mode: Screen
+  private hero: Laya.Sprite
+  private action: Laya.Sprite
+  private sparks: Laya.Sprite
+  private sheet: Laya.Sprite
+  private tangle: Laya.Sprite
+  private stars: Laya.Sprite[] = []
+  constructor(
+    parent: Laya.Sprite,
+    private save: SaveManager,
+  ) {
+    this.node = layer(parent)
+  }
+  private reset(mode: Screen) {
+    this.node.destroyChildren()
+    this.node.graphics.clear()
+    this.node.y = layout.mid
+    this.age = 0
+    this.mode = mode
+    this.sheet = layer(this.node)
+    this.hero = this.action = this.tangle = null
+    this.stars = []
+  }
+  home() {
+    this.reset('home')
+    const n = this.sheet,
+      g = n.graphics,
+      d = this.save.data
+    const id = Math.min(last, d.cleared + 1)
+    pic(g, 'score', 134, 78, 218, 87)
+    pic(g, 'star', 71, 78, 51)
+    text(n, String(d.best), 158, 77, 37, ivory)
+    pic(g, 'badge0', 663, 83, 99, 101)
+    pic(g, 'icon6', 663, 80, 66, 63)
+    this.hero = layer(n)
+    pic(this.hero.graphics, 'title', 0, 0, 646)
+    this.hero.pos(375, 415)
+    this.action = button(
+      n,
+      d.cleared === last ? 'Play again' : 'Play  •  Level ' + id,
+      375,
+      838,
+      520,
+      147,
+      0,
+      49,
+    )
+    button(n, 'Pattern book', 375, 989, 439, 116, 2, 39)
+    pic(g, 'tray', 375, 1192, 678, 200)
+    const offset = Math.max(0, Math.min(last - 5, id - 3))
+    for (let j = 0; j < 5; j++) {
+      const x = 129 + j * 123,
+        num = offset + j + 1
+      if (id === num) pic(g, 'halo', x, 1176, 170, 156, 1, '#ffce48')
+      pic(g, 'toy' + num, x, 1170, 114, 114, num > id ? 0.62 : 1)
+      if (num <= d.cleared) pic(g, 'star', x + 38, 1201, 36)
+    }
+    text(n, d.cleared + ' / 50 woven', 375, 1251, 27)
+    this.sparks = layer(n)
+  }
+  album(page: number) {
+    this.reset('album')
+    this.page = clamp(page, 0, 4)
+    const n = this.sheet,
+      g = n.graphics,
+      d = this.save.data
+    pic(g, 'badge0', 84, 83, 103, 106)
+    pic(g, 'icon5', 84, 79, 65, 60)
+    text(n, 'Pattern book', 402, 77, 55)
+    text(n, d.cleared + ' of 50 woven', 400, 147, 30, '#17776b')
+    for (let j = 0; j < 10; j++) {
+      const id = this.page * 10 + j + 1,
+        x = 201 + 348 * (j % 2),
+        y = 285 + 186 * (j >> 1)
+      const locked = id > d.cleared + 1,
+        done = id <= d.cleared
+      pic(g, 'patch' + (locked || done ? 3 : 0), x, y, 338, 179)
+      pic(g, 'toy' + id, x - 71, y - 5, 135, 135, locked ? 0.62 : 1)
+      text(n, 'Level ' + id, x + 65, y - 42, 28, locked || done ? brown : ivory)
+      text(n, names[id - 1], x + 65, y - 5, 25, locked || done ? brown : ivory)
+      if (locked) pic(g, 'icon4', x + 65, y + 34, 33, 32)
+      else if (done)
+        for (let i = 0; i < 3; i++)
+          pic(g, 'star', x + 25 + 40 * i, y + 37, 36, 36, i < d.stars[id - 1] ? 1 : 0.26)
+      else text(n, 'Play', x + 65, y + 35, 27, ivory)
+    }
+    for (const dir of [-1, 1]) {
+      const x = 375 + dir * 195
+      if (this.page + dir >= 0 && this.page + dir < 5) {
+        pic(g, 'badge2', x, 1224, 112, 115)
+        text(n, dir === 1 ? '›' : '‹', x, 1214, 64, ivory)
+      }
+    }
+    text(n, this.page + 1 + ' / 5', 375, 1222, 40)
+    this.sparks = layer(n)
+  }
+  result(win: boolean, l: Level, score: number, chain: number, yarn: number, moves: number, stars: number) {
+    this.reset(win ? 'win' : 'over')
+    this.node.graphics.drawRect(-1300, -1400, 3400, 4100, 'rgba(28,20,46,0.64)')
+    const n = this.sheet,
+      g = n.graphics
+    n.pivot(375, 665)
+    n.pos(375, 665)
+    pic(g, 'panel', 375, 683, 647, 921)
+    const final = win && l.id === last
+    button(
+      n,
+      win ? (final ? 'All 50 woven!' : 'Beautiful work!') : moves ? 'All tangled up!' : 'Out of moves!',
+      375,
+      239,
+      595,
+      137,
+      win ? 0 : 1,
+      51,
+    )
+    text(n, 'Level ' + l.id + '   •   ' + l.name, 375, 351, 35)
+    this.hero = layer(n)
+    this.hero.pos(375, 511)
+    const h = this.hero.graphics
+    pic(h, 'halo', 0, 0, 410, 352, 1, win ? '#ffd553' : '#fff7e3')
+    if (win) pic(h, 'toy' + l.id, 0, 0, 260)
+    else {
+      pic(h, 'toy' + l.id, 0, 0, 244, 244, 0.82)
+      crop(h, 'toy' + l.id, -122, -122, 244, 244, 0, 1 - clamp(yarn / l.goal), 1, 1)
+      this.tangle = layer(this.hero)
+      this.roll(0)
+    }
+    if (win) {
+      for (let j = 0; j < 3; j++) {
+        const s = layer(n)
+        s.pos(375 + (j - 1) * 118, 688 - (j === 1 ? 24 : 0))
+        pic(s.graphics, 'star', 0, 0, j === 1 ? 116 : 94, undefined, j < stars ? 1 : 0.27)
+        this.stars.push(s)
+      }
+    } else text(n, yarn + ' / ' + l.goal + ' stitches', 375, 683, 41, '#a44432')
+    text(n, 'Score  ' + score + '     Best  ' + this.save.data.best, 375, 778, 34)
+    text(n, 'Chain ×' + chain + '    •    ' + this.save.data.cleared + ' / 50 woven', 375, 835, 28)
+    this.action = button(
+      n,
+      win ? (final ? 'View collection' : 'Next level') : 'Try again',
+      375,
+      948,
+      463,
+      128,
+      win ? 0 : 1,
+      46,
+    )
+    text(n, 'Home', 375, 1064, 35, '#167161')
+    this.sparks = layer(this.node)
+  }
+  private roll(t: number) {
+    const g = this.tangle.graphics
+    g.clear()
+    const a = Math.sin(t * 0.004)
+    for (let j = 0; j < 3; j++) {
+      const x = (j - 1) * 106 + Math.sin(j * 2 + t * 0.003) * 16,
+        y = 73 + 23 * (j % 2) + Math.cos(j * 3 + t * 0.004) * 9
+      const shade = Config.colors[[0, 3, 4][j]]
+      const path = [
+        x,
+        y,
+        x - 100,
+        -28 + 42 * j,
+        x + 30,
+        64 - 38 * j,
+        x + 120,
+        37 + 33 * a,
+        x + 48,
+        101,
+        x + 50 * a,
+        57,
+        x,
+        y,
+      ]
+      g.drawCurves(0, 3, path, '#ad6247', 10)
+      g.drawCurves(0, 0, path, shade, 10)
+      g.drawCurves(0, -2, path, '#fff6d7', 1.6)
+      pic(g, 'halo', x, y + 32, 135, 33, 0.56, '#853d17')
+      pic(g, 'ball' + [0, 3, 4][j], x, y, 89, 88 + 6 * a)
+    }
+  }
+  draw(tick: number) {
+    this.age += tick
+    const reduced = this.save.data.reduced,
+      t = this.age,
+      k = reduced ? 0 : 1
+    if (this.mode === 'album') return
+    const home = this.mode === 'home',
+      win = this.mode === 'win'
+    const zoom = reduced ? 1 : 0.68 + 0.32 * back(t / 370)
+    if (!home) this.sheet.scale(zoom, zoom)
+    const bob = Math.sin(t * 0.0037) * k
+    this.hero.y = (home ? 415 : 511) + bob * (home ? 8 : 5) - (win ? wave((t - 270) / 435) * 24 * k : 0)
+    this.hero.rotation = home
+      ? bob * 1.2
+      : win
+        ? bob * 5
+        : Math.sin(t * 0.014) * 5 * Math.exp(-t / 1700) * k - 4
+    const b = 1 + 0.033 * wave((t % 2100) / 700) * k
+    this.action.scale(b, b)
+    this.stars.forEach((s, i) => {
+      const z = reduced ? 1 : back((t - 305 - i * 155) / 360)
+      s.scale(z, z)
+      s.rotation = (1 - z) * -55
+    })
+    const g = this.sparks.graphics
+    g.clear()
+    if (reduced) return
+    if (this.tangle) this.roll(t)
+    if (win || home)
+      for (let i = 0; i < 13; i++) {
+        const a = i * 2.4,
+          mag = home ? 320 : 211,
+          z = wave(((i * 131 + t) % 1750) / 1750)
+        pic(
+          g,
+          'shine',
+          375 + Math.sin(a) * mag,
+          (home ? 445 : 515) + Math.cos(a) * (home ? 275 : 130),
+          z * 37,
+          37 * z,
+          z,
+        )
+      }
+    if (!home)
+      for (let j = 0; j < (win ? 42 : 9); j++) {
+        const f = (t / (win ? 2800 : 4400) + j * 0.233) % 1
+        const x = (j % 2 ? 680 : 64) + Math.sin(12 * f + j) * 55,
+          y = f * 1490 - 80
+        pic(
+          g,
+          win ? (j % 3 ? 'ball' + (j % 6) : 'star') : 'button',
+          x,
+          y,
+          32,
+          19 + 13 * Math.cos(j + t * 0.006),
+          0.87,
+          win ? undefined : Config.colors[j % 6],
+        )
+      }
+  }
+}

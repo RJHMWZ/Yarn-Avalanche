@@ -1,0 +1,51 @@
+import { Config } from '../core/GameConfig'
+const key = 'YarnAvalanche.v1'
+export class SaveManager {
+  data = {
+    cleared: 0,
+    stars: Array(50).fill(0) as number[],
+    best: 0,
+    music: true,
+    sound: true,
+    guide: false,
+    shake: true,
+    reduced: false,
+    quality: 2,
+  }
+  constructor() {
+    try {
+      Object.assign(this.data, JSON.parse(Laya.LocalStorage.getItem(key) || '{}'))
+    } catch {}
+  }
+  save() {
+    try {
+      Laya.LocalStorage.setItem(key, JSON.stringify(this.data))
+    } catch {}
+  }
+}
+export class AudioManager {
+  private last: Record<string, number> = {}
+  private playing = false
+  constructor(private save: SaveManager) {
+    Laya.SoundManager.musicVolume = Config.audio.music
+    Laya.SoundManager.soundVolume = Config.audio.sound
+  }
+  music(enabled = true) {
+    const on = enabled && this.save.data.music
+    if (on === this.playing) return
+    this.playing = on
+    if (on) Laya.SoundManager.playMusic('resources/audio/Music.mp3', 0)
+    else Laya.SoundManager.stopMusic()
+  }
+  play(id: string) {
+    const now = Laya.timer.currTimer
+    if (!this.save.data.sound || now - this.last[id] < Config.audio.interval) return
+    this.last[id] = now
+    Laya.SoundManager.playSound('resources/audio/' + id + '.mp3')
+  }
+  reset() {
+    Laya.SoundManager.stopAll()
+    this.playing = false
+    this.last = {}
+  }
+}

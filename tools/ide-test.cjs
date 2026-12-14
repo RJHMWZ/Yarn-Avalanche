@@ -1,0 +1,49 @@
+const { chromium } = require('playwright-core'),
+  assert = require('node:assert/strict')
+async function run() {
+  require('fs').mkdirSync(__dirname + '/../temp', { recursive: true })
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  try {
+    const page = await browser.newPage({ viewport: { width: 450, height: 800 } })
+    const errors = []
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+      console.log(m.type(), m.text().slice(0, 300))
+    })
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.log(e.stack.slice(0, 450))
+    })
+    await page.goto('http://localhost:18090/')
+    await page.waitForTimeout(2400)
+    const snap = async (n) => page.screenshot({ path: __dirname + '/../temp/ide-' + n + '.png' })
+    await snap('home')
+    await page.mouse.click(225, 595)
+    await page.waitForTimeout(280)
+    await snap('album')
+    await page.mouse.click(119, 170)
+    await page.waitForTimeout(1320)
+    await snap('start')
+    await page.mouse.move(225, 668)
+    await page.mouse.down()
+    await page.mouse.move(225, 415, { steps: 5 })
+    await page.waitForTimeout(260)
+    await snap('preview')
+    await page.mouse.up()
+    await page.waitForTimeout(460)
+    await snap('pull')
+    await page.waitForTimeout(4250)
+    await snap('end')
+    const data = await page.evaluate(() => Laya.LocalStorage.getItem('YarnAvalanche.v1'))
+    console.log(data)
+    assert.equal(JSON.parse(data).best, 605)
+    assert.equal(errors.length, 0)
+  } finally {
+    await browser.close()
+  }
+}
+run()
