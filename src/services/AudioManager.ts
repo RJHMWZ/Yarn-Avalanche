@@ -6,7 +6,6 @@ export class SaveManager {
     stars: Array(50).fill(0) as number[],
     best: 0,
     music: true,
-    sound: true,
     guide: false,
     shake: true,
     reduced: false,
@@ -14,7 +13,11 @@ export class SaveManager {
   }
   constructor() {
     try {
-      Object.assign(this.data, JSON.parse(Laya.LocalStorage.getItem(key) || '{}'))
+      const saved = JSON.parse(Laya.LocalStorage.getItem(key) || '{}')
+      delete saved.sound
+      delete saved.reduced
+      delete saved.quality
+      Object.assign(this.data, saved)
     } catch {}
   }
   save() {
@@ -39,7 +42,7 @@ export class AudioManager {
   }
   play(id: string) {
     const now = Laya.timer.currTimer
-    if (!this.save.data.sound || now - this.last[id] < Config.audio.interval) return
+    if (!this.save.data.music || now - this.last[id] < Config.audio.interval) return
     this.last[id] = now
     Laya.SoundManager.playSound('resources/audio/' + id + '.mp3')
   }

@@ -1,6 +1,6 @@
 import { Lines } from '../board/BoardModel'
 import { G, pic, layout, X, Y } from '../ui/Art'
-import { Config, clamp } from '../core/GameConfig'
+import { Config, clamp, wave } from '../core/GameConfig'
 import { DragController } from './DragController'
 import { shapes } from '../board/PieceGenerator'
 export function preview(g: G, d: DragController, time: number) {
@@ -17,6 +17,10 @@ export function preview(g: G, d: DragController, time: number) {
   }
 }
 export function tension(g: G, hit: Lines, time: number, strength = 1) {
+  if (hit.cells.length === 64) {
+    g.drawRoundRect(47, layout.top, 656, 656, 24, 24, 24, 24, null, '#ffe579', 6)
+    return
+  }
   const sag = 16 * (1 - clamp(time / 170))
   function line(id: number, h: boolean) {
     const base = h ? Y(id * 8) : X(id),
@@ -59,4 +63,48 @@ export function tension(g: G, hit: Lines, time: number, strength = 1) {
         pic(g, 'shine', x + d * Math.cos(a), y + d * Math.sin(a), 20)
       }
     }
+}
+
+// Run four golden threads around the stitched frame while the light travels
+// from the proposed placement to the outside of the board.
+export function clearPreview(g: G, cx: number, cy: number, age: number, reduced: boolean) {
+  const t = reduced ? 390 : age
+  const top = layout.top
+  const pulse = 0.5 + 0.5 * Math.cos(t / 145)
+  g.drawRoundRect(42, top - 5, 666, 666, 26, 26, 26, 26, null, '#e68821', 11)
+  g.drawRoundRect(42, top - 5, 666, 666, 26, 26, 26, 26, null, '#fff6ae', 5)
+  const radius = ((t + 110) % 1320) * 0.86
+  for (let i = 0; i < 64; i++) {
+    const x = X(i),
+      y = Y(i)
+    const dist = Math.hypot(x - cx, y - cy)
+    const light = clamp(1 - Math.abs(dist - radius) / 147)
+    if (light > 0) {
+      pic(g, 'halo', x, y, 145, 145, light * 0.84, '#fff2a0')
+      if ((i + (i >> 3)) % 2 === 0) pic(g, 'shine', x - 18, y - 19, light * 42, light * 51, light)
+    }
+  }
+  for (let side = 0; side < 4; side++) {
+    g.save()
+    g.translate(375, top + 328)
+    g.rotate((side * Math.PI) / 2)
+    for (let j = 0; j < 32; j++) {
+      const x = -310 + j * 20
+      const u = (t / 1200 + 1 - j / 32) % 1
+      g.drawLine(x, -321, x + 12, -321, '#fff1a8', 3)
+      if (u < 0.38) pic(g, 'halo', x, -330, 92, 85, 0.88 * (1 - u / 0.38), '#ffcf36')
+    }
+    const x = -317 + 634 * ((t % 1200) / 1200)
+    pic(g, 'shine', x, -331, 52, 64)
+    pic(g, 'halo', -321, -320, 124, 124, 0.96, '#ffb329')
+    pic(g, 'star', -321, -320, 45 + pulse * 10)
+    for (let j = 0; j < 8; j++) {
+      const u = (t / 1030 + j * 0.382 + side * 0.27) % 1
+      const px = -285 + j * 81 + Math.sin(u * 5 + j) * 17
+      const y = -290 - 83 * u
+      const size = wave(u) * (j % 3 === 0 ? 32 : 17)
+      pic(g, 'shine', px, y, size, size * 1.32, 1, '#fffad5')
+    }
+    g.restore()
+  }
 }

@@ -29,11 +29,11 @@ async function run() {
     }
     await pause(2200)
     await snap('home')
-    await page.mouse.click(225, 595)
+    await page.mouse.click(225, 690)
     await page.waitForTimeout(280)
     await snap('album')
     await page.mouse.click(119, 170)
-    await page.waitForTimeout(1320)
+    await page.waitForTimeout(2100)
     await snap('start')
     await page.mouse.move(225, 668)
     await page.mouse.down()

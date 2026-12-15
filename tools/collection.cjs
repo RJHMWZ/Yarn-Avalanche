@@ -78,6 +78,7 @@ async function main() {
   await sharp(canvas.toBuffer('image/png'))
     .png({ palette: true, colours: 256, dither: 0.45 })
     .toFile(dest + 'toys.png')
+  await require('./trace-patterns.cjs')()
   await sharp(canvas.toBuffer('image/png'))
     .resize(900)
     .flatten({ background: '#faf1db' })

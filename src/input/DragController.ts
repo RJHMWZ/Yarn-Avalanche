@@ -1,10 +1,10 @@
-import { combo } from '../feedback/ComboSystem'
 import { Board, legal, lines, place } from '../board/BoardModel'
 import { Piece, shapes } from '../board/PieceGenerator'
 import { Config, clamp, ease, back } from '../core/GameConfig'
 import { block, layout, slotX, G } from '../ui/Art'
 const a = Config.anim
-export const unit = (p: Piece) => Math.min(51, 195 / shapes[p.shape].w, 141 / shapes[p.shape].h)
+export const unit = (p: Piece) =>
+  Math.min(58, 195 / shapes[p.shape].w, (layout.trayHeight - 36) / shapes[p.shape].h)
 export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, shadow = 1) {
   const s = shapes[p.shape]
   for (const i of s.offsets)
@@ -28,7 +28,7 @@ export class DragController {
   age = 0
   valid = false
   hit: ReturnType<typeof lines> = null
-  gain = 0
+  clearsBoard = false
   changed = 0
   constructor(
     public piece: Piece,
@@ -47,17 +47,11 @@ export class DragController {
     if (changed) {
       this.changed = this.age
       this.hit = null
+      this.clearsBoard = false
       if (ok) {
         const next = place(this.board, this.piece, x, y)
         this.hit = lines(next)
-        this.gain = s.offsets.length * Config.score.place
-        if (this.hit.count)
-          this.gain += combo(
-            this.hit,
-            1,
-            next.filter((v) => v >= 0).length === this.hit.cells.length,
-            0,
-          ).points
+        this.clearsBoard = next.every((c, i) => c < 0 || this.hit.cells.indexOf(i) >= 0)
       }
     }
     this.valid = ok

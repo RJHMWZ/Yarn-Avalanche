@@ -2,8 +2,37 @@ import assert from 'node:assert/strict'
 import { Config, Random } from '../src/core/GameConfig'
 import { opening, legal, place, lines, playable } from '../src/board/BoardModel'
 import { resolve } from '../src/board/CascadeSystem'
-import { combo } from '../src/feedback/ComboSystem'
+import { cheer, combo } from '../src/feedback/ComboSystem'
 import { generate, shapes } from '../src/board/PieceGenerator'
+import { startLevel } from '../src/core/Levels'
+import { guideTarget } from '../src/tutorial/FirstExperienceController'
+assert.equal(cheer(1, 1, false), '')
+assert.equal(cheer(2, 1, false), 'Good')
+assert.equal(cheer(1, 2, false), 'Great')
+assert.equal(cheer(2, 2, false), 'Great')
+assert.equal(cheer(1, 3, false), 'Amazing')
+assert.equal(cheer(3, 1, false), 'Great')
+assert.equal(cheer(1, 4, false), 'Excellent')
+assert.equal(cheer(1, 7, false), 'Excellent')
+assert.equal(cheer(1, 7, true), 'Perfect')
+for (const id of [1, 2, 3]) {
+  const game = startLevel(id)
+  let collected = 0
+  const steps = id === 2 ? 2 : 1
+  for (let step = 0; step < steps; step++) {
+    const { slot, x, y } = guideTarget(id, step)
+    const result = resolve(place(game.board, game.hand[slot], x, y), game.rng)
+    game.hand[slot] = null
+    game.board = result.board
+    const sizes = result.rounds.map((r) => r.hit.cells.length)
+    collected += sizes.reduce((a, b) => a + b, 0)
+    if (id === 1) assert.deepEqual(sizes, [64])
+    if (id === 2) assert.deepEqual(sizes, step === 0 ? [8, 16] : [16, 8])
+    if (id === 3) assert(playable(game.board, game.hand))
+  }
+  assert.equal(guideTarget(id, steps), null)
+  assert.equal(collected >= game.level.goal, id < 3)
+}
 const start = opening(),
   hand = Config.first.slice(),
   { x, y, slot } = Config.target

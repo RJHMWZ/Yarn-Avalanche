@@ -7,14 +7,30 @@ export const names =
     '|',
   )
 export const last = names.length
+// Shortest observed booster-free routes from 1024 trials per fixed opening (tools/campaign.ts).
+export const routeMoves = [
+  1, 2, 4, 5, 7, 9, 10, 11, 13, 10,
+  14, 12, 13, 14, 15, 16, 18, 16, 16, 21,
+  16, 18, 19, 19, 21, 20, 22, 22, 22, 21,
+  25, 23, 25, 25, 29, 28, 28, 29, 26, 26,
+  27, 29, 31, 31, 34, 33, 31, 31, 35, 35,
+]
+function spareMoves(id: number) {
+  return id <= 2 ? 0 : id <= 5 ? 3 : id <= 30 ? 4 : 5
+}
+export function starsForWin(id: number, remaining: number) {
+  if (id <= 2) return 3
+  const margin = spareMoves(id)
+  return 1 + Number(remaining >= Math.floor(margin / 2)) + Number(remaining >= margin - 1)
+}
 export function rules(id: number) {
   const easy = id <= 5,
     t = Math.max(0, id - 6) / 44
   return {
     id,
     name: names[id - 1],
-    goal: easy ? 34 + 5 * id : 80 + 4 * (id - 6),
-    moves: easy ? 19 + id : 20 + Math.floor(t * 33),
+    goal: id === 1 ? 64 : id === 2 ? 48 : easy ? 34 + 5 * id : 80 + 4 * (id - 6),
+    moves: routeMoves[id - 1] + spareMoves(id),
     weights: easy ? [46, 46, 8, 0] : [24 - 17 * t, 39 - 13 * t, 25 + 10 * t, 12 + 20 * t],
     density: easy ? 27 + id : 30 + Math.floor(t * 10),
     boosts: easy ? [2, 2, 2, 2] : [1, 1, 1, 1],
@@ -25,7 +41,35 @@ export type Level = ReturnType<typeof rules>
 export function startLevel(id: number, seed = Config.seed || seeds[id - 1]) {
   const level = rules(id),
     rng = new Random(seed || id)
-  if (id === 1) return { board: opening(), hand: Config.first.slice(), rng, level }
+  if (id === 1) {
+    const board = opening([
+      '00443311',
+      '00443311',
+      '11550044',
+      '115..044',
+      '335..022',
+      '33550022',
+      '44221155',
+      '44221155',
+    ])
+    return { level, rng, board, hand: [null, { shape: 'box', color: 2 }, null] }
+  }
+  if (id === 2) {
+    // Seven populated columns pull in two reserve cells after the first row clears.
+    // The next two rows fall away, leaving a vertical gap at the right edge.
+    const board = opening([
+      '00..11..',
+      '..33442.',
+      '2255002.',
+      '........',
+      '3..44551',
+      '550011..',
+      '4411..2.',
+      '1133552.',
+    ])
+    return { level, rng, board, hand: [{ shape: 'bar2', color: 3 }, null, { shape: 'bar21', color: 2 }] }
+  }
+  if (id === 3) return { board: opening(), hand: Config.first.slice(), rng, level }
   // Colored groups read as connected bits of fabric. Non-empty spaces are chosen without replacement.
   for (let attempt = 0; attempt < 300; attempt++) {
     const board: number[] = Array(64).fill(-1)

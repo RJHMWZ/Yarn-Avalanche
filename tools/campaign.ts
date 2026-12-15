@@ -1,7 +1,8 @@
-import { startLevel, last, rules } from '../src/core/Levels'
+import { startLevel, last, rules, routeMoves, starsForWin } from '../src/core/Levels'
 import { legal, place, lines, playable } from '../src/board/BoardModel'
 import { generate, shapes } from '../src/board/PieceGenerator'
 import { resolve } from '../src/board/CascadeSystem'
+import { guideTarget } from '../src/tutorial/FirstExperienceController'
 import { Random } from '../src/core/GameConfig'
 import { seeds } from '../src/core/LevelSeeds'
 import assert from 'node:assert/strict'
@@ -15,6 +16,7 @@ function attempt(id: number, seed: number, trial: number) {
     let best = -Infinity,
       key = -1,
       slot = -1
+    const target = guideTarget(id, move - 1)
     const counts = Array(16).fill(0)
     board.forEach((v, i) => {
       if (v >= 0) {
@@ -35,6 +37,7 @@ function attempt(id: number, seed: number, trial: number) {
       for (let k = 0; k < 64; k++) {
         const x = k % 8,
           y = k >> 3
+        if (target && (j !== target.slot || x !== target.x || y !== target.y)) continue
         if (!legal(board, p, x, y)) continue
         let value = pick.next() * (trial % 4) * 6 + s.offsets.length * (trial % 2 ? 1 : 2) + y * 0.45
         for (let a = 0; a < s.w; a++) {
@@ -75,7 +78,8 @@ for (let id = 1; id <= last; id++) {
   for (let step = 0; step < (search ? 1000 : 1); step++) {
     if (search) seed = id * 10007 + step * 191
     count = 0
-    for (let trial = 0; trial < 12; trial++) {
+    const trials = search ? 12 : 1024
+    for (let trial = 0; trial < trials; trial++) {
       const path = attempt(id, seed, trial)
       if (path) {
         count++
@@ -88,10 +92,20 @@ for (let id = 1; id <= last; id++) {
   }
   assert(route, 'unsolved ' + id)
   const { board, hand } = startLevel(id, seed)
-  assert.equal(lines(board).count, 0)
+  if (id === 1) assert.equal(board.filter((c) => c < 0).length, 4)
+  else assert.equal(lines(board).count, 0)
   assert(playable(board, hand))
-  if (id > 1) assert(rules(id).goal > rules(id - 1).goal)
-  if (!search) assert.equal(count > 0, true)
+  if (id > 2) assert(rules(id).goal > rules(id - 1).goal)
+  if (!search) {
+    assert.equal(route.length, routeMoves[id - 1], 'Recheck move budget for level ' + id)
+    const remaining = rules(id).moves - route.length
+    assert(id <= 2 ? remaining === 0 : remaining >= 3 && remaining <= 5)
+    assert.equal(starsForWin(id, remaining), 3)
+    if (id > 2) {
+      assert.equal(starsForWin(id, remaining - 2), 2)
+      assert.equal(starsForWin(id, 0), 1)
+    }
+  }
   layouts.add(board.map((v) => (v < 0 ? '.' : 'x')).join(''))
   chosen.push(seed)
   routes.push(route)

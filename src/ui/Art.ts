@@ -1,6 +1,6 @@
 import { frames } from './Atlas'
 export type G = Laya.Graphics
-export const layout = { top: 274, spool: 1024, tray: 1110, head: 0, tools: 1253, mid: 0 }
+export const layout = { top: 274, spool: 1024, tray: 1117, trayHeight: 196, head: 0, tools: 1253, mid: 0 }
 export const X = (i: number) => 88 + (i & 7) * 82
 export const Y = (i: number) => layout.top + 41 + Math.floor(i / 8) * 82
 export const slotX = (i: number) => 145 + i * 230

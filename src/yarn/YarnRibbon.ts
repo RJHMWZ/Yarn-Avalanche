@@ -56,7 +56,12 @@ class Ribbon {
       py = ay
     }
     g.drawTriangles(tex, 0, 0, this.v, this.u, this.idx, null, 1, color)
-    if (end < 1) pic(g, 'halo', px, py, 24, 24, 0.95, color)
+    if (end < 1) {
+      const size = width * (1.7 + 0.7 * Math.sin(Math.PI * end))
+      pic(g, 'halo', px, py, size * 3, size * 3, 0.85, color)
+      g.drawCircle(px, py, size * 0.42, color)
+      g.drawCircle(px - size * 0.08, py - size * 0.09, size * 0.19, '#fff6d6')
+    }
   }
 }
 export class YarnRibbon {

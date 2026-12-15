@@ -1,7 +1,7 @@
 import { G, pic, crop, layout, pill } from '../ui/Art'
 import { frames } from '../ui/Atlas'
 import { KnittingSystem } from './KnittingSystem'
-import { clamp, ease, wave } from '../core/GameConfig'
+import { clamp, wave } from '../core/GameConfig'
 export type Mood =
   'Idle' | 'LookAtPiece' | 'Excited' | 'Happy' | 'Surprise' | 'Jump' | 'Purr' | 'Sad' | 'Celebrate'
 export class CatAnimator {
@@ -31,7 +31,7 @@ export class CatAnimator {
     const jump =
       m === 'Jump' || m === 'Celebrate' ? wave(this.age / 550) * 22 + wave((this.age - 550) / 370) * 10 : 0
     const breath = Math.sin(t * 0.003) * k
-    n.pos(375, layout.head + 208 + 120 * (1 - ease(t / 580)) - jump * k + (sad ? 6 : 0))
+    n.pos(375, layout.head + 208 - jump * k + (sad ? 6 : 0))
     n.scale(0.72 + 0.006 * breath, 0.64 - 0.006 * breath + (big ? 0.011 : 0) - (jump * k) / 302)
     n.rotation = k * (sad ? -8 : happy ? Math.sin(t * 0.015) * 2.4 : breath * 1.4)
     n.pivot(164, 304)

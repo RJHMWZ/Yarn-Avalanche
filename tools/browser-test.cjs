@@ -26,7 +26,7 @@ async function run() {
     await page.evaluate(() => (window.game = window.scene.getComponent(Yarn.Main).game))
     const state = () =>
       page.evaluate(() => [game.phase, game.score, game.knit.total, game.hand.filter(Boolean).length])
-    const wait = (phase) => page.waitForFunction((p) => game.phase === p, phase, { timeout: 10000 })
+    const wait = (phase) => page.waitForFunction((p) => game.phase === p, phase, { timeout: 20000 })
     const snap = (n) => page.screenshot({ path: __dirname + '/../temp/' + n + '.png' })
     async function coord(x, y) {
       return page.evaluate(
@@ -44,9 +44,9 @@ async function run() {
     let ty, by, hy
     async function layout() {
       ;[ty, by, hy] = await page.evaluate(() => [
-        game.hud.base.graphics.cmds[0].y + 86,
+        game.hud.base.graphics.cmds[0].y + game.hud.base.graphics.cmds[0].height / 2,
         game.frame.graphics.cmds[0].y + 40,
-        game.hud.score.y + 19,
+        game.hud.pauseY,
       ])
     }
     const click = async (x, y) => page.mouse.click(...(await coord(x, y)))
@@ -60,15 +60,27 @@ async function run() {
       if (release) await page.mouse.up()
     }
     const restart = async () => {
-      await click(670, hy)
+      await click(80, hy)
       assert(await page.evaluate(() => game.paused))
-      await click(270, 985)
+      await click(270, 870 + (await page.evaluate(() => game.hud.panel.y)))
       await wait('ready')
       assert.deepEqual(await state(), ['ready', 0, 0, 3])
     }
     await wait('home')
     const mid = await page.evaluate(() => game.journey.node.y)
-    await click(375, 989 + mid)
+    await click(663, 83 + mid)
+    assert.equal(await page.evaluate(() => game.paused), false)
+    await click(84, 83 + mid)
+    assert(await page.evaluate(() => game.paused))
+    await snap('settings')
+    await click(488, 580 + mid)
+    assert.equal(await page.evaluate(() => game.save.data.music), false)
+    await click(488, 580 + mid)
+    await click(375, 780 + mid)
+    await snap('home-layout')
+    await click(120, 1180 + mid)
+    assert.equal((await state())[0], 'home')
+    await click(375, 1150 + 1.6 * mid)
     await wait('album')
     await click(550, 285 + mid)
     assert.equal((await state())[0], 'album')
@@ -76,10 +88,71 @@ async function run() {
     assert.equal(await page.evaluate(() => game.journey.page), 1)
     await click(84, 83 + mid)
     await wait('home')
-    await click(375, 838 + mid)
+    await click(375, 980 + 1.35 * mid)
+    await wait('intro')
+    await snap('preview')
     await wait('ready')
     await layout()
+    await page.waitForTimeout(750)
     await snap('tall')
+    await drop(1, 3, 3, 2, 2, false)
+    await page.waitForTimeout(285)
+    await snap('full-preview')
+    await page.mouse.up()
+    await wait('unravel')
+    await page.waitForTimeout(720)
+    await snap('yarn-flight')
+    assert(audio.has('CheerPerfect.mp3'))
+    await wait('flip')
+    assert(await page.evaluate(() => game.spools.every((s) => s.full) && game.board.every((c) => c < 0)))
+    await wait('knit')
+    await page.waitForTimeout(1590)
+    await snap('first-sew')
+    await wait('win')
+    await page.waitForTimeout(500)
+    await click(375, 948 + mid)
+    await wait('ready')
+    await page.waitForTimeout(570)
+    await snap('lesson2a')
+    await drop(0, 1, 4, 2, 1)
+    await wait('ready')
+    assert.equal((await state())[2], 24)
+    assert.equal(await page.evaluate(() => game.streak), 2)
+    assert(audio.has('CheerGreat.mp3'))
+    assert.equal(await page.evaluate(() => game.fx.notice.text), 'Great!')
+    await snap('combo')
+    await page.waitForTimeout(570)
+    await snap('lesson2b')
+    await drop(2, 5, 1, 1, 2)
+    await wait('ready')
+    assert.equal((await state())[2], 24)
+    await drop(2, 7, 6, 1, 2)
+    await wait('win')
+    assert.equal((await state())[2], 48)
+    await page.waitForTimeout(500)
+    await click(375, 948 + mid)
+    await wait('ready')
+    await snap('lesson3')
+    // Release the next piece during a cascade. It should land once, on the settled board.
+    await drop(1, 3, 3, 2, 2)
+    await wait('unravel')
+    await page.mouse.move(...(await coord(145, ty)))
+    await page.mouse.down()
+    await page.mouse.move(...(await coord(129, by + 227)), { steps: 3 })
+    assert(await page.evaluate(() => game.drag?.valid && game.flights.length > 0))
+    await page.waitForTimeout(480)
+    await snap('drag-in-flight')
+    await page.mouse.up()
+    await wait('ready')
+    assert.deepEqual(await state(), ['ready', 625, 31, 1])
+    await click(464, await page.evaluate(() => game.tools.badges[0].y))
+    assert.deepEqual(await state(), ['ready', 605, 31, 2])
+    assert(
+      await page.evaluate(
+        () => game.spools.every((s) => !s.pending) && game.spools.reduce((n, s) => n + s.wraps, 0) === 31,
+      ),
+    )
+    await restart()
     const cdp = await page.context().newCDPSession(page)
     const touch = async (type, positions) =>
       cdp.send('Input.dispatchTouchEvent', {
@@ -99,10 +172,10 @@ async function run() {
     await page.waitForTimeout(200)
     await snap('touch')
     await touch('touchEnd', [])
-    await wait('knit')
-    await page.waitForTimeout(285)
-    await snap('sew')
     await wait('ready')
+    await page.waitForFunction(() => !game.flights.length)
+    assert.equal(await page.evaluate(() => game.spools.reduce((n, s) => n + s.wraps, 0)), 31)
+    await snap('collected')
     assert.deepEqual(await state(), ['ready', 605, 31, 2])
     assert.deepEqual(
       await page.evaluate(() => [
@@ -125,7 +198,7 @@ async function run() {
       await page.waitForTimeout(340)
       await layout()
       await snap('size' + size[0])
-      const [x, y] = await coord(726, (await page.evaluate(() => game.tools.badges[0].y)) + 76)
+      const [x, y] = await coord(726, (await page.evaluate(() => game.tools.badges[0].y)) + 54)
       assert(x <= size[0] + 1 && y <= size[1] + 1 && ty - by >= 846)
     }
     await drop(0, 1, 0, 2, 3, false)
@@ -146,21 +219,24 @@ async function run() {
     await wait('ready')
     assert.deepEqual(await state(), ['ready', 645, 31, 3])
     console.log('resize, blur, invalid, floating L and T, new hand OK')
-    await click(670, hy)
+    await click(80, hy)
     await snap('paused')
-    await click(488, 769)
-    await click(488, 541)
-    await click(375, 897)
-    assert.deepEqual(await page.evaluate(() => [game.save.data.quality, game.save.data.sound]), [0, false])
+    await click(488, 580)
+    await click(488, 670)
+    await click(375, 780)
+    assert.deepEqual(await page.evaluate(() => [game.save.data.shake, game.save.data.music]), [false, false])
     await restart()
     const toolbar = await page.evaluate(() => game.tools.badges[0].y)
+    const initialMoves = await page.evaluate(() => game.moves)
+    assert.equal(initialMoves, 7)
     await click(641, toolbar)
-    assert.equal(await page.evaluate(() => game.moves), 25)
+    assert.equal(await page.evaluate(() => game.moves), initialMoves + 5)
     await drop(1, 3, 3, 2, 2)
     await wait('ready')
     await click(464, toolbar)
     assert.deepEqual(await state(), ['ready', 0, 0, 3])
-    assert.equal(await page.evaluate(() => game.moves), 25)
+    assert.equal(await page.evaluate(() => game.moves), initialMoves + 5)
+    assert(await page.evaluate(() => game.spools.every((s) => !s.wraps)))
     await click(110, toolbar)
     await click(287, toolbar)
     await click(375, by + 4 * 82 + 41)
@@ -180,9 +256,17 @@ async function run() {
     await wait('over')
     await page.waitForTimeout(660)
     await snap('over')
+    assert(!audio.has('Defeat.mp3'))
     assert.deepEqual(await state(), ['over', 5, 0, 1])
+    const blockedBoard = await page.evaluate(() => game.board)
     await click(375, 948)
     await wait('ready')
+    assert.deepEqual(await state(), ['ready', 5, 0, 3])
+    assert.deepEqual(await page.evaluate(() => game.board), blockedBoard)
+    assert(await page.evaluate(() => game.hand.every(p => p.shape === 'one')))
+    await drop(2, 3, 0, 1, 1)
+    await wait('ready')
+    assert.deepEqual(await state(), ['ready', 10, 0, 2])
     await restart()
     await restart()
     await drop(1, 3, 3, 2, 2)
@@ -192,50 +276,82 @@ async function run() {
       await page.evaluate(() => [
         game.save.data.best,
         game.save.data.guide,
-        game.save.data.sound,
-        game.save.data.quality,
+        game.save.data.music,
+        game.save.data.shake,
         game.fx.pool.some((p) => p.life > 0),
       ]),
-      [best, true, false, 0, false],
+      [best, true, false, false, false],
     )
     console.log('game over, settings, repeated restart including during clear OK')
-    // True board clear with two stitches left in the first kitten.
+    await click(80, hy)
+    await click(488, 580)
+    await click(375, 780)
+    // Eight stitches remain. The last move must trigger weaving before checking for loss.
     await page.evaluate(() => {
       game.board = game.board.map((_, i) => (i >= 56 && i !== 63 ? i % 6 : -1))
       game.hand = [{ shape: 'one', color: 3 }, null, { shape: 'box', color: 1 }]
-      game.knit.total = game.knit.shown = 31
+      game.knit.total = game.knit.shown = 41
+      game.spools.forEach((s, i) => (s.wraps = s.capacity - (i < 2 ? 2 : 1)))
       game.moves = 1
     })
     await drop(0, 7, 7, 1, 1)
     await wait('unravel')
     await page.waitForTimeout(290)
     await snap('clear')
+    await wait('flip')
+    assert(await page.evaluate(() => game.spools.every((s) => s.full)))
+    await snap('full')
+    await wait('knit')
+    await page.waitForTimeout(1450)
+    await snap('sew')
     await wait('celebrate')
+    assert(await page.evaluate(() => game.spools.every((s) => !s.wraps && !s.thickness)))
+    await click(80, hy)
+    await click(488, 580)
+    await click(375, 780)
     await page.waitForTimeout(310)
     await snap('complete')
     await wait('win')
     await page.waitForTimeout(1170)
     await snap('win')
-    assert.deepEqual(await state(), ['win', 585, 39, 1])
+    assert.deepEqual(await state(), ['win', 585, 49, 1])
     assert.deepEqual(
       await page.evaluate(() => [game.save.data.cleared, game.moves, game.board.every((v) => v < 0)]),
-      [1, 0, true],
+      [3, 0, true],
     )
     await click(375, 948)
     await wait('ready')
-    assert.equal(await page.evaluate(() => game.level.id), 2)
+    assert.equal(await page.evaluate(() => game.level.id), 4)
     await snap('bunny')
-    await page.evaluate(() => (game.moves = 1))
+    await click(80, hy)
+    await click(488, 580)
+    await click(375, 780)
+    await page.evaluate(() => {
+      game.moves = 1
+      game.board.fill(-1)
+    })
     await drop(0, 3, 0, 2, 1)
     await wait('over')
     await page.waitForTimeout(750)
     await snap('outofmoves')
+    assert(audio.has('Defeat.mp3'))
     await click(375, 948)
     await wait('ready')
-    await click(670, hy)
-    await click(487, 985)
+    assert.equal(await page.evaluate(() => game.moves), 5)
+    assert.deepEqual(await state(), ['ready', 10, 0, 2])
+    await page.evaluate(() => (game.moves = 1))
+    await drop(1, 0, 0, 1, 1)
+    await wait('over')
+    await page.waitForTimeout(650)
+    await click(375, 1064)
+    await wait('ready')
+    assert.equal(await page.evaluate(() => game.level.id), 4)
+    assert.deepEqual(await state(), ['ready', 0, 0, 3])
+    await click(80, hy)
+    await click(488, 580)
+    await click(487, 870)
     await wait('home')
-    await click(375, 989)
+    await click(375, 1150)
     await wait('album')
     await snap('unlocked')
     await click(201, 285)
@@ -246,12 +362,14 @@ async function run() {
     assert.deepEqual(
       await page.evaluate(() => {
         const d = scene.getComponent(Yarn.Main).game.save.data
-        return [d.best, d.guide, d.sound, d.quality, d.cleared]
+        return [d.best, d.guide, d.music, d.shake, d.cleared]
       }),
-      [best, true, false, 0, 1],
+      [best, true, false, false, 3],
     )
     console.log('last move clear, win, replay, reload OK', Array.from(audio))
     assert(audio.has('Unravel.mp3') && audio.has('Knit.mp3'))
+    assert(audio.has('Winding.mp3') && audio.has('Victory.mp3'))
+    assert(!audio.has('CheerCombo.mp3'))
   } finally {
     console.log('errors', errors)
     await browser.close()

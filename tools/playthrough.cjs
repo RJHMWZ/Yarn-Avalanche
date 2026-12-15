@@ -27,9 +27,9 @@ async function run() {
     await page.waitForFunction(() => window.scene?.getComponent(Yarn.Main)?.game)
     await page.evaluate(() => {
       window.game = scene.getComponent(Yarn.Main).game
-      game.save.data.music = game.save.data.sound = false
+      game.save.data.music = false
     })
-    await page.mouse.click(225, 503)
+    await page.mouse.click(225, 588)
     for (let id = 1; id <= 50; id++) {
       const outcome = await page.evaluate(
         ({ id, route, shapes }) => {
@@ -48,7 +48,7 @@ async function run() {
           settle()
           if (game.level.id !== id) throw Error('Level mismatch ' + id)
           const top = game.frame.graphics.cmds[0].y + 40,
-            tray = game.hud.base.graphics.cmds[0].y + 86
+            tray = game.hud.base.graphics.cmds[0].y + game.hud.base.graphics.cmds[0].height / 2
           for (const [j, index] of route) {
             if (game.phase !== 'ready') throw Error('Blocked level ' + id + ' ' + game.phase)
             const s = shapes[game.hand[j].shape],
@@ -69,7 +69,7 @@ async function run() {
       )
       assert.equal(outcome[0], 'win')
       assert.equal(outcome[1], id)
-      assert(outcome[2] > 0)
+      assert.equal(outcome[2], 3, 'Best route should earn three stars on level ' + id)
       if (id === 1 || id === 50) await page.screenshot({ path: 'temp/win' + id + '.png' })
       await page.mouse.click(225, 569)
     }

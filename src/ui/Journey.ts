@@ -22,11 +22,19 @@ function button(
   h: number,
   color: number,
   size: number,
+  video = false,
 ) {
   const btn = layer(n)
   btn.pos(x, y)
   pic(btn.graphics, 'patch' + color, 0, 0, w, h)
-  text(btn, title, 0, -5, size, color === 3 ? brown : ivory)
+  text(btn, title, video ? 43 : 0, -5, size, color === 3 ? brown : ivory)
+  if (video) {
+    const g = btn.graphics
+    g.drawRoundRect(-121, -29, 66, 51, 10, 10, 10, 10, '#0b655a')
+    g.drawRoundRect(-121, -32, 66, 51, 10, 10, 10, 10, ivory)
+    g.drawPoly(-88, -6, [-9, -13, 13, 0, -9, 13], '#098578')
+    for (const x of [-115, -66]) for (const y of [-23, -9, 5]) g.drawRect(x, y, 5, 6, '#098578')
+  }
   return btn
 }
 export type Screen = 'home' | 'album' | 'win' | 'over'
@@ -36,6 +44,13 @@ export class Journey {
   age = 0
   mode: Screen
   private hero: Laya.Sprite
+  private book: Laya.Sprite
+  get playY() {
+    return 980 + layout.mid * 0.35
+  }
+  get bookY() {
+    return 1150 + layout.mid * 0.6
+  }
   private action: Laya.Sprite
   private sparks: Laya.Sprite
   private sheet: Laya.Sprite
@@ -48,6 +63,7 @@ export class Journey {
     this.node = layer(parent)
   }
   private reset(mode: Screen) {
+    this.node.visible = true
     this.node.destroyChildren()
     this.node.graphics.clear()
     this.node.y = layout.mid
@@ -63,35 +79,16 @@ export class Journey {
       g = n.graphics,
       d = this.save.data
     const id = Math.min(last, d.cleared + 1)
-    pic(g, 'score', 134, 78, 218, 87)
-    pic(g, 'star', 71, 78, 51)
-    text(n, String(d.best), 158, 77, 37, ivory)
-    pic(g, 'badge0', 663, 83, 99, 101)
-    pic(g, 'icon6', 663, 80, 66, 63)
+    pic(g, 'score', 375, 78, 218, 87)
+    pic(g, 'star', 312, 78, 51)
+    text(n, String(d.best), 399, 77, 37, ivory)
+    pic(g, 'badge0', 84, 83, 99, 101)
+    pic(g, 'icon6', 84, 80, 66, 63)
     this.hero = layer(n)
-    pic(this.hero.graphics, 'title', 0, 0, 646)
-    this.hero.pos(375, 415)
-    this.action = button(
-      n,
-      d.cleared === last ? 'Play again' : 'Play  •  Level ' + id,
-      375,
-      838,
-      520,
-      147,
-      0,
-      49,
-    )
-    button(n, 'Pattern book', 375, 989, 439, 116, 2, 39)
-    pic(g, 'tray', 375, 1192, 678, 200)
-    const offset = Math.max(0, Math.min(last - 5, id - 3))
-    for (let j = 0; j < 5; j++) {
-      const x = 129 + j * 123,
-        num = offset + j + 1
-      if (id === num) pic(g, 'halo', x, 1176, 170, 156, 1, '#ffce48')
-      pic(g, 'toy' + num, x, 1170, 114, 114, num > id ? 0.62 : 1)
-      if (num <= d.cleared) pic(g, 'star', x + 38, 1201, 36)
-    }
-    text(n, d.cleared + ' / 50 woven', 375, 1251, 27)
+    pic(this.hero.graphics, 'title', 0, 0, 680)
+    this.hero.pos(375, 522)
+    this.action = button(n, 'Level ' + id, 375, this.playY, 474, 126, 0, 39)
+    this.book = button(n, 'Pattern book', 375, this.bookY, 474, 126, 2, 39)
     this.sparks = layer(n)
   }
   album(page: number) {
@@ -111,7 +108,8 @@ export class Journey {
       const locked = id > d.cleared + 1,
         done = id <= d.cleared
       pic(g, 'patch' + (locked || done ? 3 : 0), x, y, 338, 179)
-      pic(g, 'toy' + id, x - 71, y - 5, 135, 135, locked ? 0.62 : 1)
+      pic(g, 'toy' + id, x - 71, y - 5, 135, 135, 1, locked ? '#000000' : undefined)
+      if (locked) text(n, '?', x - 71, y - 5, 64, '#ffffff')
       text(n, 'Level ' + id, x + 65, y - 42, 28, locked || done ? brown : ivory)
       text(n, names[id - 1], x + 65, y - 5, 25, locked || done ? brown : ivory)
       if (locked) pic(g, 'icon4', x + 65, y + 34, 33, 32)
@@ -130,7 +128,7 @@ export class Journey {
     text(n, this.page + 1 + ' / 5', 375, 1222, 40)
     this.sparks = layer(n)
   }
-  result(win: boolean, l: Level, score: number, chain: number, yarn: number, moves: number, stars: number) {
+  result(win: boolean, l: Level, yarn: number, moves: number, stars: number) {
     this.reset(win ? 'win' : 'over')
     this.node.graphics.drawRect(-1300, -1400, 3400, 4100, 'rgba(28,20,46,0.64)')
     const n = this.sheet,
@@ -149,39 +147,39 @@ export class Journey {
       win ? 0 : 1,
       51,
     )
-    text(n, 'Level ' + l.id + '   •   ' + l.name, 375, 351, 35)
     this.hero = layer(n)
-    this.hero.pos(375, 511)
+    this.hero.pos(375, win ? 511 : 555)
     const h = this.hero.graphics
     pic(h, 'halo', 0, 0, 410, 352, 1, win ? '#ffd553' : '#fff7e3')
-    if (win) pic(h, 'toy' + l.id, 0, 0, 260)
+    if (win) pic(h, 'toy' + l.id, 0, 0, 364)
     else {
-      pic(h, 'toy' + l.id, 0, 0, 244, 244, 0.82)
-      crop(h, 'toy' + l.id, -122, -122, 244, 244, 0, 1 - clamp(yarn / l.goal), 1, 1)
+      pic(h, 'toy' + l.id, 0, 0, 372, 372, 0.82)
+      crop(h, 'toy' + l.id, -186, -186, 372, 372, 0, 1 - clamp(yarn / l.goal), 1, 1)
       this.tangle = layer(this.hero)
+      this.tangle.pos(0, 63)
+      this.tangle.scale(1.2, 1.2)
       this.roll(0)
     }
     if (win) {
       for (let j = 0; j < 3; j++) {
         const s = layer(n)
-        s.pos(375 + (j - 1) * 118, 688 - (j === 1 ? 24 : 0))
-        pic(s.graphics, 'star', 0, 0, j === 1 ? 116 : 94, undefined, j < stars ? 1 : 0.27)
+        s.pos(375 + (j - 1) * 132, 778 - (j === 1 ? 24 : 0))
+        pic(s.graphics, 'star', 0, 0, j === 1 ? 132 : 108, undefined, j < stars ? 1 : 0.27)
         this.stars.push(s)
       }
-    } else text(n, yarn + ' / ' + l.goal + ' stitches', 375, 683, 41, '#a44432')
-    text(n, 'Score  ' + score + '     Best  ' + this.save.data.best, 375, 778, 34)
-    text(n, 'Chain ×' + chain + '    •    ' + this.save.data.cleared + ' / 50 woven', 375, 835, 28)
+    }
     this.action = button(
       n,
-      win ? (final ? 'View collection' : 'Next level') : 'Try again',
+      win ? (final ? 'View collection' : 'Next level') : 'Revive',
       375,
       948,
       463,
       128,
-      win ? 0 : 1,
+      0,
       46,
+      !win,
     )
-    text(n, 'Home', 375, 1064, 35, '#167161')
+    text(n, win ? 'Home' : 'Try again', 375, 1064, 35, '#167161')
     this.sparks = layer(this.node)
   }
   private roll(t: number) {
@@ -224,15 +222,18 @@ export class Journey {
     const home = this.mode === 'home',
       win = this.mode === 'win'
     const zoom = reduced ? 1 : 0.68 + 0.32 * back(t / 370)
-    if (!home) this.sheet.scale(zoom, zoom)
-    const bob = Math.sin(t * 0.0037) * k
-    this.hero.y = (home ? 415 : 511) + bob * (home ? 8 : 5) - (win ? wave((t - 270) / 435) * 24 * k : 0)
-    this.hero.rotation = home
-      ? bob * 1.2
-      : win
-        ? bob * 5
-        : Math.sin(t * 0.014) * 5 * Math.exp(-t / 1700) * k - 4
-    const b = 1 + 0.033 * wave((t % 2100) / 700) * k
+    if (home) {
+      this.action.y = this.playY
+      this.book.y = this.bookY
+      this.hero.y = 522 + layout.mid * 0.18 + 3 * Math.sin((2 * Math.PI * t) / 3600) * k
+    } else {
+      this.sheet.scale(zoom, zoom)
+      const bob = Math.sin(t * 0.0037) * k
+      this.hero.y = (win ? 511 : 555) + bob * 5 - (win ? wave((t - 270) / 435) * 24 * k : 0)
+      this.hero.rotation = win ? bob * 5 : Math.sin(t * 0.014) * 5 * Math.exp(-t / 1700) * k - 4
+    }
+    const pulse = home ? 0.03 * (1 - Math.cos((2 * Math.PI * t) / 1800)) : 0.033 * wave((t % 2100) / 700)
+    const b = 1 + pulse * k
     this.action.scale(b, b)
     this.stars.forEach((s, i) => {
       const z = reduced ? 1 : back((t - 305 - i * 155) / 360)
@@ -252,7 +253,7 @@ export class Journey {
           g,
           'shine',
           375 + Math.sin(a) * mag,
-          (home ? 445 : 515) + Math.cos(a) * (home ? 275 : 130),
+          (home ? this.hero.y : 515) + Math.cos(a) * (home ? 312 : 130),
           z * 37,
           37 * z,
           z,

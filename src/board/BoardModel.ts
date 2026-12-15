@@ -1,8 +1,8 @@
 import { Config } from '../core/GameConfig'
 import { Piece, shapes } from './PieceGenerator'
 export type Board = number[]
-export const opening = (): Board =>
-  Config.opening
+export const opening = (rows = Config.opening): Board =>
+  rows
     .join('')
     .split('')
     .map((c) => (c === '.' ? -1 : Number(c)))

@@ -1,5 +1,6 @@
 import { Config, clamp, back, wave } from '../core/GameConfig'
 import { G, layout, label, pic } from '../ui/Art'
+import { cheer } from './ComboSystem'
 import { AudioManager, SaveManager } from '../services/AudioManager'
 import { Round } from '../board/CascadeSystem'
 class Particle {
@@ -20,30 +21,39 @@ export class FeedbackSystem {
   cursor = 0
   level = 0
   age = 9999
-  pop: { node: Laya.Text; age: number; y: number }[] = []
+  private notice: Laya.Text
+  private subScore: Laya.Text
+  private noticeAge = 9999
+  private noticeY = 0
+  private isScore = false
   constructor(
     parent: Laya.Sprite,
     public audio: AudioManager,
     private save: SaveManager,
   ) {
-    for (let i = 0; i < 4; i++) {
-      const node = label(parent, 375, 0, 40, '#fff5bf', 740)
-      node.stroke = 7
-      node.strokeColor = '#693024'
-      node.visible = false
-      this.pop.push({ node, age: 9999, y: 0 })
-    }
+    this.notice = label(parent, 375, 0, 40, '#fff5bf', 740)
+    this.notice.size(740, 160)
+    this.notice.pivot(370, 80)
+    this.notice.strokeColor = '#693024'
+    this.notice.visible = false
+    this.subScore = label(parent, 375, 0, 57, '#fff4bd')
+    this.subScore.stroke = 8
+    this.subScore.strokeColor = '#693024'
+    this.subScore.visible = false
   }
   get quality() {
     return this.save.data.quality
   }
   popup(msg: string, y: number, size = 40, color = '#fff7c3') {
-    const p = this.pop.reduce((a, b) => (a.age > b.age ? a : b))
-    p.node.text = msg
-    p.node.fontSize = size
-    p.node.color = color
-    p.age = 0
-    p.y = y
+    this.isScore = false
+    this.subScore.text = ''
+    this.subScore.visible = false
+    this.notice.text = msg
+    this.notice.fontSize = size
+    this.notice.stroke = 7
+    this.notice.color = color
+    this.noticeAge = 0
+    this.noticeY = y
   }
   burst(x: number, y: number, c: number, count: number, kind: number) {
     const cap = Config.quality[this.quality].particles
@@ -63,42 +73,56 @@ export class FeedbackSystem {
       p.size = 6 + rnd() * 11
     }
   }
-  clear(r: Round) {
-    const { level, chain, points, empty } = r.reward
+  clear(r: Round, streak: number, last: boolean) {
+    const { level, points } = r.reward
     this.level = level
     this.age = 0
-    const name =
-      chain > 1 && level < 5
-        ? ['', '', 'On a roll!', 'Brilliant!', 'Fantastic!'][Math.min(4, chain)]
-        : ['', '', 'Nice!', 'Amazing!', 'Fantastic!', 'YARN AVALANCHE!'][level]
-    const n = r.hit.count,
-      caption =
-        (chain > 1 ? 'Chain ×' + chain + '  ' : '') +
-        (n > 1 ? ['', '', 'Double!', 'Triple!'][n] || n + ' lines!' : '')
-    const y = layout.top + 174
-    if (name) this.popup(name, y, level === 5 ? 53 : 58)
-    this.popup(
-      (empty ? 'Board clear!  ' : caption ? caption + '  ' : '') + '+' + points,
-      y + (name ? 68 : 0),
-      40,
-      '#ffffff',
-    )
+    const word = cheer(r.hit.count, streak, r.reward.empty)
+    if (word) {
+      if (last) this.audio.play('Cheer' + word)
+      const colors = {
+        Good: '#9fffe4',
+        Great: '#ffeb86',
+        Amazing: '#ffbde9',
+        Excellent: '#ffcc65',
+        Perfect: '#fff28a',
+      }
+      this.popup(word + '!', layout.top + 229, word.length > 7 ? 99 : 113, colors[word])
+      this.subScore.text = String(points)
+    } else {
+      this.popup(String(points), layout.top + 194, 88 + level * 6, '#fff3b8')
+    }
+    this.isScore = true
+    this.notice.stroke = 10
     if (level >= 2) for (const x of [66, 684]) this.burst(x, layout.top + 410, 1, level * 7, 7)
     this.audio.play('Tension')
   }
   draw(g: G, dt: number) {
     this.age += dt
     const { level, age } = this
-    for (const p of this.pop) {
-      p.age += dt
-      const u = clamp(p.age / Config.feedback.pop)
-      p.node.visible = u < 1
-      if (u === 1) continue
-      const k = 0.62 + 0.38 * back(u * 5)
-      p.node.scale(k, k)
-      p.node.y = p.y - u * 77
-      p.node.alpha = clamp((1 - u) * 4)
+    this.noticeAge += dt
+    const progress = clamp(this.noticeAge / Config.feedback.pop)
+    const node = this.notice
+    node.visible = progress < 1
+    if (node.visible) {
+      const motion = !this.save.data.reduced
+      const k = motion ? 0.62 + 0.38 * back(progress * 5) : 1
+      // Stretch upward, then settle with a soft sideways bounce.
+      const stretch = motion && this.isScore ? Math.sin(progress * 20) * Math.exp(-progress * 6) : 0
+      node.scale(k * (1 - stretch * 0.23), k * (1 + stretch * 0.32))
+      node.rotation = -7 * stretch
+      node.y = this.noticeY - (motion ? progress * 77 : 0)
+      node.alpha = clamp((1 - progress) * 4)
+      if (this.subScore.text) {
+        const pop = motion ? 1 + 0.16 * wave(progress * 3.6) : 1
+        node.scaleX *= pop
+        node.scaleY *= pop
+        this.subScore.pos(375, node.y + 102)
+        this.subScore.scale(k, k)
+        this.subScore.alpha = node.alpha
+      }
     }
+    this.subScore.visible = node.visible && !!this.subScore.text
     if (level >= 2 && age < 475 && !this.save.data.reduced) {
       const u = age / 475
       const size = 35 + 370 * u

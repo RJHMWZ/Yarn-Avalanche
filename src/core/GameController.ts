@@ -1,14 +1,15 @@
-import { Level, startLevel, last } from './Levels'
+import { Level, startLevel, last, starsForWin } from './Levels'
 import { Journey } from '../ui/Journey'
 import { ToolBar } from '../ui/ToolBar'
-import { drawPattern } from '../character/Pattern'
-import { back, Config, clamp, Random, wave, ease } from './GameConfig'
+import { BoardTurn, previewTime, returnTime } from '../board/BoardTurn'
+import { patternFace, sewingTime, sewPattern } from '../character/Pattern'
+import { back, Config, clamp, Random, wave } from './GameConfig'
 import { Board, place, playable } from '../board/BoardModel'
 import { generate, Piece, shapes } from '../board/PieceGenerator'
 import { resolve, Round } from '../board/CascadeSystem'
 import { DropView } from '../board/BoardView'
 import { DragController, drawPiece, unit } from '../input/DragController'
-import { preview, tension } from '../input/PlacementPreview'
+import { preview, tension, clearPreview } from '../input/PlacementPreview'
 import { FirstExperienceController } from '../tutorial/FirstExperienceController'
 import { AudioManager, SaveManager } from '../services/AudioManager'
 import { camera } from '../feedback/CameraEffects'
@@ -17,8 +18,7 @@ import { YarnUnravelSystem } from '../yarn/YarnUnravelSystem'
 import { YarnSpool } from '../yarn/YarnSpool'
 import { YarnRibbon } from '../yarn/YarnRibbon'
 import { KnittingSystem } from '../character/KnittingSystem'
-import { CatAnimator } from '../character/CatAnimator'
-import { GameHUD } from '../ui/GameHUD'
+import { GameHUD, menuRows, navigationY, resumeY } from '../ui/GameHUD'
 import { layer, layout, block, pic, slotX, X, Y } from '../ui/Art'
 type Phase =
   | 'home'
@@ -31,6 +31,8 @@ type Phase =
   | 'place'
   | 'unravel'
   | 'drop'
+  | 'collect'
+  | 'flip'
   | 'knit'
   | 'celebrate'
   | 'over'
@@ -42,14 +44,21 @@ export class GameController {
   moves = 0
   uses: number[] = []
   cutting = false
-  history: { board: Board; hand: Piece[]; score: number; seed: number; yarn: number; chain: number }[] = []
+  history: {
+    board: Board
+    hand: Piece[]
+    score: number
+    streak: number
+    seed: number
+    yarn: number
+    wraps: number[]
+  }[] = []
   glint: Laya.Sprite
   root: Laya.Sprite
   bg: Laya.Sprite
+  private turn = new BoardTurn()
   frame: Laya.Sprite
   world: Laya.Sprite
-  catNode: Laya.Sprite
-  meter: Laya.Sprite
   effects: Laya.Sprite
   dragNode: Laya.Sprite
   dynamic: Laya.Sprite[]
@@ -57,7 +66,6 @@ export class GameController {
   audio = new AudioManager(this.save)
   hud: GameHUD
   fx: FeedbackSystem
-  cat: CatAnimator
   knit: KnittingSystem
   tutorial: FirstExperienceController
   spools: YarnSpool[]
@@ -68,18 +76,21 @@ export class GameController {
   drag: DragController
   rounds: Round[]
   roundIndex = 0
+  streak = 0
   unravel: YarnUnravelSystem
+  private flights: YarnUnravelSystem[] = []
+  private released = false
+  private get settling() {
+    return this.phase === 'unravel' || this.phase === 'drop'
+  }
   drop: DropView
   phase: Phase
   elapsed = 0
   now = 0
   paused = false
   score = 0
-  maxChain = 0
   dealt = 0
   cachedBoard: Board = null
-  startKnit = 0
-  knitColors: number[] = []
   acc = 0
   constructor(private host: Laya.Sprite) {
     const st = Laya.stage,
@@ -113,6 +124,8 @@ export class GameController {
     this.moves = this.level.moves
     this.uses = this.level.boosts.slice()
     this.history = []
+    this.flights = []
+    this.released = false
     this.cutting = false
     this.cachedBoard = null
     this.audio.reset()
@@ -124,9 +137,7 @@ export class GameController {
     this.root = layer(this.host)
     const play = layer(this.root)
     play.visible = !home
-    this.hud = new GameHUD(play, this.save)
-    this.catNode = layer(play)
-    this.meter = layer(play)
+    this.hud = new GameHUD(play, this.save, id)
     this.world = layer(play)
     this.frame = layer(this.world)
     const tiles = layer(this.world),
@@ -136,17 +147,20 @@ export class GameController {
     this.fx = new FeedbackSystem(play, this.audio, this.save)
     this.dragNode = layer(play)
     this.glint = layer(play)
-    this.tools = new ToolBar(play, this.level)
+    this.tools = new ToolBar(play)
     this.journey = new Journey(this.root, this.save)
     this.hud.buildPanel(this.root)
-    this.dynamic = [tiles, threads, tray, this.effects, this.dragNode, this.catNode, this.meter, this.glint]
-    this.cat = new CatAnimator()
+    this.dynamic = [tiles, threads, tray, this.effects, this.dragNode, this.glint]
     this.knit = new KnittingSystem(this.level.goal)
-    this.spools = Config.colors.map((_, i) => new YarnSpool(i))
+    this.spools = Config.colors.map(
+      (_, i) =>
+        new YarnSpool(i, Math.floor((this.level.goal + Config.colors.length - 1 - i) / Config.colors.length)),
+    )
     this.rng = start.rng
-    this.tutorial = new FirstExperienceController(id === 1 && !this.save.data.guide)
-    this.score = this.now = this.maxChain = this.acc = 0
-    this.dealt = 380
+    this.tutorial = new FirstExperienceController(id)
+    this.tools.node.visible = !this.tutorial.scripted
+    this.streak = this.score = this.now = this.acc = 0
+    this.dealt = previewTime - 410
     this.rounds = []
     this.drag = null
     this.paused = false
@@ -175,10 +189,11 @@ export class GameController {
     this.root.scale(s, s)
     this.root.pos((w - 750 * s) / 2, top + (h - top - bottom - s * (1334 + extra)) / 2)
     layout.head = extra * 0.22
-    layout.top = 260 + extra * 0.39
-    layout.spool = 983 + extra * 0.56
-    layout.tray = 1113 + extra * 0.75
-    layout.tools = 1247 + extra * 0.93
+    layout.top = 252 + extra * 0.39
+    layout.spool = 975 + extra * 0.56
+    layout.tray = 1117 + extra * 0.75
+    layout.trayHeight = 196 + Math.min(44, extra * 0.28)
+    layout.tools = 1272 + extra * 0.93
     layout.mid = extra / 2
     this.journey.node.y = this.hud.panel.y = layout.mid
     this.tools.layout()
@@ -198,11 +213,10 @@ export class GameController {
     if (!Laya.stage.isVisibility) this.cancel()
   }
   private cancel() {
-    if (this.phase === 'drag') {
+    if (this.phase === 'drag' || this.settling) {
       this.drag = null
-      this.enter('ready')
-      this.cat.look = 0
-      this.cat.react('Idle')
+      this.released = false
+      if (!this.settling) this.enter('ready')
     }
   }
   private enter(state: Phase) {
@@ -215,23 +229,22 @@ export class GameController {
     const py = y - layout.mid
     if (this.paused) {
       if (x < 130 || x > 620) return
-      if (py > 851 && py < 952) {
+      if (Math.abs(py - resumeY) < 50) {
         this.paused = false
         this.hud.show('')
         this.audio.music()
         return
       }
-      if (py > 954 && py < 1040 && this.phase !== 'home') {
+      if (Math.abs(py - navigationY) < 38 && this.phase !== 'home') {
         if (x < 375) this.restart()
         else this.home()
         return
       }
-      const j = Math.round((py - 465) / 76),
-        d = this.save.data
-      if (j < 0 || j > 4) return
-      const key = (['music', 'sound', 'shake', 'reduced'] as const)[j]
-      if (j === 4) d.quality = (d.quality + 1) % 3
-      else d[key] = !d[key]
+      const row = menuRows.find(({ y }) => Math.abs(py - y) < 40)
+      if (!row) return
+      const d = this.save.data
+      d[row.key] = !d[row.key]
+      if (row.key === 'music' && !d.music) this.audio.reset()
       this.save.save()
       this.audio.play('Snap')
       this.hud.panelMode = ''
@@ -239,9 +252,9 @@ export class GameController {
       return
     }
     if (this.phase === 'home') {
-      if (Math.hypot(x - 663, py - 83) < 60) this.pause()
-      else if (Math.abs(x - 375) < 260 && Math.abs(py - 838) < 78) this.restart()
-      else if ((Math.abs(x - 375) < 230 && Math.abs(py - 989) < 60) || Math.abs(py - 1180) < 100) {
+      if (Math.hypot(x - 84, py - 83) < 60) this.pause()
+      else if (Math.abs(x - 375) < 252 && Math.abs(py - this.journey.playY) < 67) this.restart()
+      else if (Math.abs(x - 375) < 237 && Math.abs(py - this.journey.bookY) < 63) {
         this.enter('album')
         this.journey.album(Math.floor((this.level.id - 1) / 10))
         this.audio.play('Knit')
@@ -271,23 +284,35 @@ export class GameController {
     if (this.phase === 'win' || this.phase === 'over') {
       if (this.elapsed < 360 || Math.abs(x - 375) > 243) return
       if (Math.abs(py - 948) < 65) {
-        if (this.phase === 'over') this.restart()
+        if (this.phase === 'over') this.revive()
         else if (this.level.id < last) this.restart(this.level.id + 1)
         else {
           this.home()
           this.enter('album')
           this.journey.album(4)
         }
-      } else if (Math.abs(py - 1064) < 48) this.home()
+      } else if (Math.abs(py - 1064) < 48 && (this.phase === 'win' || Math.abs(x - 375) < 150)) {
+        if (this.phase === 'over') this.restart()
+        else this.home()
+      }
       return
     }
     if (this.phase === 'drag' || this.phase === 'return') return
-    if (Math.hypot(x - 670, y - layout.head - 107) < 54) {
+    if (this.hud.hitsPause(x, y)) {
       this.pause()
       return
     }
-    if (this.phase !== 'ready') return
-    if (y >= layout.tools - 52 && y <= layout.tools + 84) {
+    if (this.phase !== 'ready' && !this.settling) return
+    let board = this.board
+    if (this.settling) {
+      if (this.drag || !this.moves || Math.abs(y - layout.tray) > layout.trayHeight / 2) return
+      const remaining = this.rounds.slice(this.roundIndex + (this.phase === 'drop' ? 1 : 0))
+      if (this.knit.total + remaining.reduce((sum, r) => sum + r.hit.cells.length, 0) >= this.level.goal)
+        return
+      board = this.rounds[this.rounds.length - 1].drop.next
+      if (!playable(board, this.hand)) return
+    }
+    if (!this.tutorial.scripted && y >= layout.tools - 52 && y <= layout.tools + 55) {
       const i = Math.round((x - 110) / 177)
       if (i >= 0 && i < 4 && Math.abs(x - 110 - 177 * i) < 72) this.boost(i)
       return
@@ -306,7 +331,7 @@ export class GameController {
         this.history = []
         this.rounds = resolve(this.board, this.rng, row).rounds
         this.roundIndex = 0
-        this.tutorial.enabled = false
+        this.tutorial.setStep(-1)
         this.audio.play('Snip')
         this.clear()
       } else {
@@ -315,17 +340,18 @@ export class GameController {
       }
       return
     }
-    if (Math.abs(y - layout.tray) > 84) return
+    if (Math.abs(y - layout.tray) > layout.trayHeight / 2) return
     const slot = Math.round((x - 145) / 230),
       p = this.hand[slot]
-    if (!p) return
+    if (!p || (this.tutorial.scripted && slot !== this.tutorial.target?.slot)) return
     this.audio.music()
     this.audio.play('Pickup')
-    this.drag = new DragController(p, slot, e.touchId, this.board)
-    this.enter('drag')
+    this.drag = new DragController(p, slot, e.touchId, board)
+    if (!this.settling) this.enter('drag')
     this.move(e)
   }
   private pause() {
+    this.cancel()
     this.paused = true
     this.hud.show(this.phase === 'home' ? 'settings' : 'pause')
     this.audio.music(false)
@@ -357,16 +383,21 @@ export class GameController {
       this.hand = hand
       this.history = []
       this.dealt = this.now
-      this.tutorial.enabled = false
+      this.tutorial.setStep(-1)
     } else if (i === 2) {
       const prev = this.history.pop()
       this.board = prev.board
       this.hand = prev.hand
       this.rng.seed = prev.seed
       this.knit.shown = this.knit.total = prev.yarn
+      this.flights = []
+      this.spools.forEach((s, i) => {
+        s.pending = 0
+        s.wraps = prev.wraps[i]
+      })
       this.moves++
       this.score = prev.score
-      this.maxChain = prev.chain
+      this.streak = prev.streak
       this.dealt = this.now
     } else this.moves += 5
     this.uses[i]--
@@ -376,23 +407,45 @@ export class GameController {
   }
   private move(e: Laya.Event) {
     const d = this.drag
-    if (this.phase !== 'drag' || e.touchId !== d.id) return
+    if (!d || this.released || (this.phase !== 'drag' && !this.settling) || e.touchId !== d.id) return
     const x = (e.stageX - this.root.x) / this.root.scaleX,
       y = (e.stageY - this.root.y) / this.root.scaleY
-    if (d.move(x, y)) this.audio.play('Snap')
-    this.cat.look = clamp((x - 375) / 280, -1, 1)
-    this.cat.react(d.hit?.count ? 'Excited' : 'LookAtPiece')
+    const target = this.tutorial.target
+    if (this.tutorial.scripted && target) {
+      const shape = shapes[d.piece.shape]
+      const cx = 47 + (target.x + shape.w / 2) * 82
+      const cy = layout.top + (target.y + shape.h / 2) * 82
+      if (Math.abs(x - cx) < 70 && y >= cy - 26 && y <= cy + Config.anim.lift + 54) {
+        if (d.move(cx, cy + Config.anim.lift)) this.audio.play('Snap')
+      } else {
+        d.move(x, y)
+        d.valid = false
+        d.hit = null
+      }
+    } else if (d.move(x, y)) this.audio.play('Snap')
   }
   private up(e: Laya.Event) {
-    if (this.phase !== 'drag' || e.touchId !== this.drag.id) return
+    if (
+      !this.drag ||
+      this.released ||
+      (this.phase !== 'drag' && !this.settling) ||
+      e.touchId !== this.drag.id
+    )
+      return
     if (e.nativeEvent?.type === 'touchcancel') {
       this.cancel()
       return
     }
     this.move(e)
+    if (this.settling) {
+      if (this.drag.valid) this.released = true
+      else this.cancel()
+      return
+    }
+    this.commitDrag()
+  }
+  private commitDrag() {
     const d = this.drag
-    this.cat.look = 0
-    this.cat.react('Idle')
     if (!d.valid) {
       this.audio.play('Invalid')
       this.enter('return')
@@ -402,9 +455,10 @@ export class GameController {
       board: this.board,
       hand: this.hand.slice(),
       score: this.score,
+      streak: this.streak,
       seed: this.rng.seed,
       yarn: this.knit.total,
-      chain: this.maxChain,
+      wraps: this.spools.map((s) => s.wraps + s.pending),
     })
     if (this.history.length > 2) this.history.shift()
     this.moves--
@@ -412,8 +466,9 @@ export class GameController {
     this.hand[d.slot] = null
     this.addScore(shapes[d.piece.shape].offsets.length * Config.score.place)
     this.rounds = resolve(this.board, this.rng).rounds
+    if (!this.rounds.length) this.streak = 0
     this.roundIndex = 0
-    this.tutorial.enabled = false
+    this.tutorial.setStep(this.tutorial.scripted ? this.level.moves - this.moves : -1)
     if (this.level.id === 1 && this.rounds.length) {
       this.save.data.guide = true
       this.save.save()
@@ -434,56 +489,75 @@ export class GameController {
   }
   private clear() {
     const r = this.rounds[this.roundIndex]
-    this.unravel = new YarnUnravelSystem(r, this.tutorial.time > 0 && this.knit.total === 0)
-    this.fx.clear(r)
+    this.unravel = new YarnUnravelSystem(r, this.level.id <= 3 && this.knit.total === 0, this.spools)
+    if (this.roundIndex === 0) {
+      this.drag = null
+      if (
+        !this.hand.some(Boolean) &&
+        this.moves > 0 &&
+        this.knit.total + this.rounds.reduce((sum, round) => sum + round.hit.cells.length, 0) <
+          this.level.goal
+      ) {
+        this.hand = generate(this.rng, this.level.weights)
+        this.dealt = this.now
+      }
+    }
+    this.flights.push(this.unravel)
+    this.fx.clear(r, ++this.streak, this.roundIndex === this.rounds.length - 1)
     this.enter('unravel')
-    this.maxChain = Math.max(this.maxChain, r.reward.chain)
-    this.cat.react(
-      r.reward.level === 5
-        ? 'Celebrate'
-        : r.reward.level >= 4
-          ? 'Jump'
-          : r.reward.chain > 1
-            ? 'Surprise'
-            : 'Happy',
-    )
   }
   private finish() {
-    this.drag = null
+    const pickup = this.settling && this.drag
     this.rounds = []
-    this.cat.react('Idle')
+    if (pickup) {
+      this.enter('drag')
+      if (this.released) {
+        this.released = false
+        this.commitDrag()
+      }
+      return
+    }
+    this.drag = null
     if (this.knit.total >= this.level.goal) {
-      this.result(true)
+      this.enter(this.flights.length ? 'collect' : 'flip')
       return
     }
     if (!this.hand.some(Boolean)) {
       this.hand = generate(this.rng, this.level.weights)
       this.dealt = this.now
     }
-    if (this.moves <= 0 || !playable(this.board, this.hand)) this.result(false)
-    else this.enter('ready')
+    if (this.moves <= 0 || !playable(this.board, this.hand)) {
+      if (this.flights.length) this.enter('collect')
+      else this.result(false)
+    } else this.enter('ready')
+  }
+  private revive() {
+    this.audio.reset()
+    if (this.moves <= 0) this.moves = 5
+    if (!playable(this.board, this.hand)) {
+      // A settled board always has a free cell, even if no larger shape fits.
+      this.hand = this.hand.map((p, i) => ({ shape: 'one', color: p ? p.color : i }))
+      this.dealt = this.now
+    }
+    this.journey.node.visible = false
+    this.enter('ready')
+    this.audio.music()
+    this.audio.play('Snap')
+    this.fx.burst(375, layout.tray, 2, 20, 7)
   }
   private result(win: boolean) {
     const id = this.level.id,
       d = this.save.data
-    const stars =
-      1 + Number(this.moves >= this.level.moves * 0.12) + Number(this.moves >= this.level.moves * 0.25)
+    const stars = starsForWin(id, this.moves)
     this.enter(win ? 'win' : 'over')
     if (win) {
       d.cleared = Math.max(d.cleared, id)
       d.stars[id - 1] = Math.max(d.stars[id - 1], stars)
       this.save.save()
-      this.audio.play('Stars' + stars)
-    } else this.audio.play('GameOver')
+      this.audio.play('Victory')
+    } else this.audio.play('Defeat')
     this.audio.music(false)
-    this.cat.react(win ? 'Celebrate' : 'Sad')
-    this.journey.result(win, this.level, this.score, this.maxChain, this.knit.total, this.moves, stars)
-  }
-  private get shortKnit() {
-    return this.rounds.length === 1 && this.knit.total < this.knit.goal
-  }
-  private get knitDuration() {
-    return this.shortKnit ? Config.feedback.fastKnit : a.knit
+    this.journey.result(win, this.level, this.knit.total, this.moves, stars)
   }
   private tick() {
     if (this.paused) return
@@ -495,19 +569,6 @@ export class GameController {
     this.elapsed += dt
     this.now += dt
     if (this.phase === 'home' || this.phase === 'album' || this.phase === 'win' || this.phase === 'over') {
-      if (this.phase === 'win' || this.phase === 'over') {
-        this.catNode.graphics.clear()
-        if (this.level.id === 1) this.cat.draw(this.catNode, dt, this.knit, false, this.save.data.reduced)
-        else
-          drawPattern(
-            this.catNode,
-            this.level.id,
-            this.knit.total / this.level.goal,
-            this.now,
-            false,
-            this.save.data.reduced,
-          )
-      }
       this.journey.draw(dt)
       return
     }
@@ -515,7 +576,7 @@ export class GameController {
     const t = this.elapsed
     switch (this.phase) {
       case 'intro':
-        if (t > 775) this.enter('ready')
+        if (t >= previewTime) this.enter('ready')
         break
       case 'return':
         if (t >= a.return) {
@@ -534,16 +595,18 @@ export class GameController {
           r = u.round
         if (prev < u.hold && t >= u.hold) {
           this.audio.play('Unravel')
-          this.audio.play('Spool')
         }
         if (prev < 330 && t >= 330) {
-          this.audio.play('Combo' + Math.min(4, r.reward.level - 1 + 2 * (r.reward.chain - 1)))
+          this.audio.play(
+            'Combo' + Math.min(4, Math.max(this.streak - 1, r.reward.level - 1 + 2 * (r.reward.chain - 1))),
+          )
           if (r.reward.level === 5) this.fx.burst(375, layout.top + 385, 0, 75, 7)
         }
         if (t >= u.duration) {
-          if (r.reward.level === 5) for (const s of this.spools) s.wind(2, true)
+          if (r.reward.level === 5) for (const s of this.spools) s.wind(2)
           this.addScore(r.reward.points)
           this.knit.add(r.hit.cells.length)
+          this.knit.shown = this.knit.total
           this.drop = new DropView(r)
           this.enter('drop')
           if (this.drop.duration) this.audio.play('Fall')
@@ -554,44 +617,30 @@ export class GameController {
         if (t >= this.drop.duration) {
           this.board = this.rounds[this.roundIndex++].drop.next
           if (this.roundIndex < this.rounds.length) this.clear()
-          else {
-            this.startKnit = this.knit.shown
-            this.knitColors = []
-            for (const r of this.rounds)
-              for (const i of r.hit.cells)
-                if (this.knitColors.indexOf(r.board[i]) < 0) this.knitColors.push(r.board[i])
-            this.enter('knit')
-          }
+          else this.finish()
         }
         break
-      case 'knit': {
+      case 'collect':
+        if (!this.flights.length) this.finish()
+        break
+      case 'flip':
+        if (t >= returnTime) {
+          for (const s of this.spools) s.beginUnwind()
+          this.enter('knit')
+        }
+        break
+      case 'knit':
         if (Math.floor(prev / Config.feedback.needle) !== Math.floor(t / Config.feedback.needle))
           this.audio.play('Knit')
-        if (t >= this.knitDuration) {
-          this.knit.shown = this.knit.total
-          const done = this.knit.progress >= this.knit.goal
-          this.cat.react(done ? 'Celebrate' : 'Purr')
-          this.audio.play(done ? 'Complete' : 'CatHappy')
-          this.fx.burst(375, layout.head + 205, 2, done ? 75 : 18, done ? 7 : 2)
-          if (done) this.fx.popup(this.level.name + ' complete!', layout.top + 164, 54)
+        if (t >= sewingTime) {
+          this.audio.play('Complete')
+          this.fx.burst(375, layout.top + 330, 2, 62, 7)
           this.enter('celebrate')
         }
         break
-      }
-      case 'celebrate': {
-        const done = this.knit.progress >= this.knit.goal
-        if (
-          t >=
-          (done
-            ? Config.feedback.celebrate
-            : this.shortKnit
-              ? Config.feedback.fastPurr
-              : Config.feedback.purr)
-        ) {
-          this.finish()
-        }
+      case 'celebrate':
+        if (t >= Config.feedback.celebrate) this.result(true)
         break
-      }
     }
   }
   private render(dt: number, prev: number) {
@@ -599,8 +648,7 @@ export class GameController {
       g = tiles.graphics,
       f = threads.graphics,
       b = tray.graphics
-    const idle =
-      this.phase === 'ready' || this.phase === 'over' || this.phase === 'celebrate' || this.phase === 'knit'
+    const idle = this.phase === 'ready' || this.phase === 'over'
     const reuse = idle && this.board === this.cachedBoard
     this.cachedBoard = idle ? this.board : null
     for (const n of this.dynamic) if (n !== tiles || !reuse) n.graphics.clear()
@@ -609,22 +657,21 @@ export class GameController {
       t = this.elapsed,
       phase = this.phase,
       reduced = this.save.data.reduced
-    const dragging = phase === 'drag',
+    const dragging = phase === 'drag' || (this.settling && !!d),
       intro = phase === 'intro',
       placing = phase === 'place'
     const hit = dragging ? d.hit : placing ? this.rounds[0]?.hit : null
     const zoom = phase === 'unravel' ? this.unravel.round.reward.level : 0
-    camera(
-      this.world,
-      zoom ? t / this.unravel.duration : 0,
-      zoom,
-      this.save.data.shake,
-      reduced,
-      intro ? 0.81 + 0.19 * back(t / 535) : 1,
-    )
-    if (phase === 'unravel') this.unravel.draw(g, f, this.world, t, prev, this.spools, this.ribbon, this.fx)
+    camera(this.world, zoom ? t / this.unravel.duration : 0, zoom, this.save.data.shake, reduced, 1)
+    const face =
+      intro || phase === 'flip' ? this.turn.draw(g, this.board, this.level.id, t, intro, reduced) : 'tiles'
+    this.frame.visible = face !== 'turn'
+    if (face === 'pattern') patternFace(g, this.level.id, 0, 0, reduced)
+    else if (phase === 'knit') sewPattern(g, this.level.id, t, this.spools, this.ribbon, this.fx.quality)
+    else if (phase === 'celebrate') patternFace(g, this.level.id, 1, t, reduced)
+    else if (phase === 'unravel') this.unravel.draw(g, f, t, prev, this.fx)
     else if (phase === 'drop') this.drop.draw(g, t, prev, this.fx)
-    else if (!reuse) {
+    else if (face === 'tiles' && !reuse) {
       if (hit?.count) g.drawRect(47, layout.top, 656, 656, 'rgba(7,14,37,0.12)')
       for (let i = 0; i < 64; i++) {
         const c = this.board[i]
@@ -634,12 +681,11 @@ export class GameController {
           ? 0.052 +
             0.022 * Math.sin(this.now * 0.014 - (hit.rows.indexOf(i >> 3) >= 0 ? i % 8 : 7 - (i >> 3)) * 0.8)
           : 0
-        const pop = intro ? back((t - (7 - (i >> 3)) * 46 - (i % 8) * 11) / 300) : 1
         const land = placing && shapes[d.piece.shape].offsets.indexOf(i - d.x - 8 * d.y) >= 0
         const pulse = land ? wave(t / a.place) * 0.105 : 0
         const ripple =
           placing && !land ? wave((t - Math.hypot((i % 8) - d.x, (i >> 3) - d.y) * 29) / 110) * 0.055 : 0
-        const size = 82 * pop * (1 + stretch + ripple)
+        const size = 82 * (1 + stretch + ripple)
         block(
           g,
           c,
@@ -659,7 +705,18 @@ export class GameController {
       if (dragging) preview(g, d, this.now)
       if (hit?.count && !dragging) tension(f, hit, t)
     }
-    this.hud.potential(dragging && d.valid ? d.gain : 0)
+    if (this.flights.length) {
+      const trails = this.effects.graphics
+      if (dragging) {
+        trails.save()
+        trails.alpha(0.48)
+      }
+      this.flights = this.flights.filter((flight) =>
+        flight.fly(trails, dt, this.spools, this.ribbon, this.fx),
+      )
+      if (dragging) trails.restore()
+    }
+    if (this.settling && dragging) preview(this.glint.graphics, d, this.now)
     if (this.cutting) {
       for (let i = 0; i < 8; i++) {
         if (this.board.slice(i * 8, i * 8 + 8).some((v) => v >= 0)) {
@@ -670,11 +727,15 @@ export class GameController {
         }
       }
     }
-    const hint = phase === 'ready' && !this.cutting ? this.tutorial.draw(b, dt, reduced) : 0
+    const target = this.tutorial.target
+    const hint =
+      target && !this.cutting && (phase === 'ready' || (dragging && d.slot === target.slot && !d.valid))
+        ? this.tutorial.draw(b, this.glint.graphics, this.hand[target.slot], dt, reduced, dragging)
+        : 0
     this.hand.forEach((p, i) => {
       if (!p || ((dragging || phase === 'return') && i === d.slot)) return
       const u = back((this.now - this.dealt - i * 80) / 260),
-        h = i === Config.target.slot ? hint : 0
+        h = i === target?.slot ? hint : 0
       if (h) pic(b, 'halo', slotX(i), layout.tray, 222, 220, h)
       drawPiece(b, p, slotX(i), layout.tray - h * 14, unit(p) * u * (1 + h * 0.045), 1 + h)
       if (h) pic(b, 'shine', slotX(i) + 51, layout.tray - 61, 33 * h)
@@ -682,48 +743,22 @@ export class GameController {
     if (dragging || phase === 'return') {
       if (dragging) d.age += dt
       d.draw(this.dragNode, dragging ? -1 : t)
-      if (dragging && hit?.count) tension(this.glint.graphics, hit, d.age - d.changed)
-    }
-    if (phase === 'knit') {
-      const progress = ease((t - 175) / (this.knitDuration - 175))
-      this.knit.shown = this.startKnit + (this.knit.total - this.startKnit) * progress
-      for (let i = 0; i < this.knitColors.length; i++) {
-        const c = this.knitColors[i],
-          s = this.spools[c],
-          v = (t - i * 35) / (this.knitDuration - 180)
-        s.wind(0.7)
-        const left = c < 3
-        this.ribbon.thread(
-          this.effects.graphics,
-          s.x,
-          s.y - 38,
-          375 + (left ? -111 : 111),
-          layout.head + 86,
-          0,
-          (left ? -1 : 1) * (215 + Math.abs(c - 2.5) * 23),
-          c,
-          7,
-          t,
-          this.fx.quality,
-          clamp((v - 0.54) * 2.18),
-          ease(v * 1.37),
-        )
+      if (dragging && hit?.count) {
+        if (d.clearsBoard) {
+          const shape = shapes[d.piece.shape]
+          clearPreview(
+            this.glint.graphics,
+            47 + (d.x + shape.w / 2) * 82,
+            layout.top + (d.y + shape.h / 2) * 82,
+            d.age - d.changed,
+            reduced,
+          )
+        } else tension(this.glint.graphics, hit, d.age - d.changed)
       }
     }
     for (const s of this.spools) s.draw(b, dt, reduced)
-    if (this.level.id !== 1)
-      drawPattern(
-        this.catNode,
-        this.level.id,
-        this.knit.progress / this.knit.goal,
-        this.now,
-        phase === 'knit',
-        reduced,
-      )
-    else this.cat.draw(this.catNode, dt, this.knit, phase === 'knit', reduced)
-    this.cat.bar(this.meter.graphics, this.knit)
     this.fx.draw(this.effects.graphics, dt)
-    this.hud.update(this.score, dt)
-    this.tools.update(this.moves, this.knit.shown, this.uses, this.cutting, this.history.length > 0)
+    this.hud.update(this.save.data.best, this.moves, dt)
+    this.tools.update(this.uses, this.cutting, this.history.length > 0)
   }
 }
