@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict'
 import { Config, Random } from '../src/core/GameConfig'
+import { rankOf, rivals } from '../src/core/Ranking'
+assert.equal(rankOf(0), rivals.length + 1)
+assert.equal(rankOf(0) - rankOf(3080), 57)
+for (const [index, rival] of rivals.entries()) {
+  assert.equal(rankOf(rival.score), index + 1)
+  assert.equal(rankOf(rival.score - 1), index + 2)
+}
+assert.equal(rankOf(rivals[2].score), 3)
+assert.equal(rankOf(rivals[0].score + 1), 1)
 import { opening, legal, place, lines, playable } from '../src/board/BoardModel'
 import { resolve } from '../src/board/CascadeSystem'
 import { cheer, combo } from '../src/feedback/ComboSystem'
 import { generate, shapes } from '../src/board/PieceGenerator'
 import { startLevel } from '../src/core/Levels'
 import { guideTarget } from '../src/tutorial/FirstExperienceController'
+{
+  const board = Array(64).fill(0)
+  const burst = (center: number) => resolve(board, new Random(42), { center }).rounds
+  assert.deepEqual(burst(0)[0].hit.cells, [0, 1, 8, 9])
+  assert.deepEqual(burst(63)[0].hit.cells, [54, 55, 62, 63])
+  const rounds = burst(27)
+  assert.deepEqual(rounds[0].hit.cells, [18, 19, 20, 26, 27, 28, 34, 35, 36])
+  assert.equal(rounds[0].reward.points, 90)
+  assert.equal(rounds[1].center, undefined)
+  board.fill(-1)
+  assert.deepEqual(burst(27), [])
+}
 assert.equal(cheer(1, 1, false), '')
 assert.equal(cheer(2, 1, false), 'Good')
 assert.equal(cheer(1, 2, false), 'Great')

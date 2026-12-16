@@ -1,3 +1,4 @@
+import { burstAt } from '../feedback/YarnBurst'
 import { cutAt, cutFabric, sweepEnd } from '../feedback/ScissorCut'
 import { Round } from '../board/CascadeSystem'
 import { G, X, Y, block, pic, crop } from '../ui/Art'
@@ -14,6 +15,8 @@ export class YarnUnravelSystem {
   private arrivals: number[] = []
   private delay(i: number) {
     if (this.snip) return cutAt(i)
+    const center = this.round.center
+    if (center != null) return burstAt + Math.hypot(X(i) - X(center), Y(i) - Y(center)) * 0.78
     const hit = this.round.hit
     const order =
       hit.cells.length === 64
@@ -48,7 +51,7 @@ export class YarnUnravelSystem {
       space[c]--
     }
     this.speed = first ? 1.09 : 1 - 0.055 * Math.max(0, round.reward.level - 2)
-    this.hold = snip ? cutAt(0) : a.hold + (round.reward.level >= 4 ? 65 : 0)
+    this.hold = round.center != null ? burstAt : snip ? cutAt(0) : a.hold + (round.reward.level >= 4 ? 65 : 0)
     const cells = round.hit.cells
     this.duration = snip ? sweepEnd + 205 : Math.max(...cells.map((i) => this.delay(i))) + this.speed * a.tear
     for (const i of cells) {
@@ -66,7 +69,7 @@ export class YarnUnravelSystem {
       const x = X(i),
         y = Y(i),
         h = hit.rows.indexOf(i >> 3) >= 0
-      if (!h && hit.cols.indexOf(i % 8) < 0) {
+      if (!h && hit.cols.indexOf(i % 8) < 0 && (this.round.center == null || hit.cells.indexOf(i) < 0)) {
         const p = level > 1 ? wave((t - 95 - Math.hypot(x - 375, y - Y(32)) * 0.4) / 260) : 0
         block(g, c, x, y - 4 * p, 82 + p * level)
         continue
@@ -96,7 +99,7 @@ export class YarnUnravelSystem {
         }
       }
     }
-    if (t < this.hold) tension(thread, hit, t)
+    if (this.round.center == null && t < this.hold) tension(thread, hit, t)
   }
 
   // Flights outlive the tile animation and can overlap later cascades and moves.

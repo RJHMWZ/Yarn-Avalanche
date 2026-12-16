@@ -1,4 +1,4 @@
-import { label, layer, pic, layout, crop } from './Art'
+import { label, layer, pic, layout, crop, formatScore } from './Art'
 import { back, clamp, wave, Config } from '../core/GameConfig'
 import { last, Level, names } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
@@ -38,7 +38,7 @@ function button(
   }
   return btn
 }
-export type Screen = 'home' | 'album' | 'win' | 'over'
+export type Screen = 'home' | 'album' | 'win' | 'over' | 'ranking'
 export class Journey {
   node: Laya.Sprite
   page = 0
@@ -64,7 +64,7 @@ export class Journey {
   ) {
     this.node = layer(parent)
   }
-  private reset(mode: Screen) {
+  reset(mode: Screen) {
     this.node.visible = true
     this.node.destroyChildren()
     this.node.graphics.clear()
@@ -81,9 +81,10 @@ export class Journey {
       g = n.graphics,
       d = this.save.data
     const id = Math.min(last, d.cleared + 1)
-    pic(g, 'score', 375, 78, 218, 87)
-    pic(g, 'star', 312, 78, 51)
-    text(n, String(d.best), 399, 77, 37, ivory)
+    const total = formatScore(d.rankScore)
+    pic(g, 'score', 375, 78, 260, 87)
+    pic(g, 'star', 292, 78, 51)
+    text(n, total, 399, 77, Math.min(37, Math.floor(255 / total.length)), ivory)
     pic(g, 'badge0', 84, 83, 99, 101)
     pic(g, 'icon6', 84, 80, 66, 63)
     this.hero = layer(n)

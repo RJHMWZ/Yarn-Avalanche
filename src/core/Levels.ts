@@ -33,7 +33,7 @@ export function rules(id: number) {
     moves: routeMoves[id - 1] + spareMoves(id),
     weights: easy ? [46, 46, 8, 0] : [24 - 17 * t, 39 - 13 * t, 25 + 10 * t, 12 + 20 * t],
     density: easy ? 27 + id : 30 + Math.floor(t * 10),
-    boosts: easy ? [2, 2, 2, 2] : [1, 1, 1, 1],
+    boosts: easy ? [2, 2, 2, 2, 2] : [1, 1, 1, 1, 1],
     tier: easy ? 'Easy' : id <= 20 ? 'Hard' : id <= 35 ? 'Expert' : 'Master',
   }
 }

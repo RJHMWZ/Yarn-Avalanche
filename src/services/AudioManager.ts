@@ -1,40 +1,40 @@
 import { Config } from '../core/GameConfig'
 const key = 'YarnAvalanche.v1'
-export class SaveManager {
-  data = {
+function freshData() {
+  return {
     cleared: 0,
     stars: Array(50).fill(0) as number[],
     best: 0,
+    rankScore: 0,
     music: true,
     guide: false,
     shake: true,
     reduced: false,
     quality: 2,
   }
+}
+export class SaveManager {
+  data = freshData()
   constructor() {
     try {
       const saved = JSON.parse(Laya.LocalStorage.getItem(key) || '{}')
+      if (saved.rankScore == null) saved.rankScore = saved.best || 0
       delete saved.sound
       delete saved.reduced
       delete saved.quality
       Object.assign(this.data, saved)
     } catch {}
   }
-  private original: typeof this.data = null
-  get testing() {
-    return !!this.original
+  reset() {
+    this.data = freshData()
+    this.save()
   }
-  beginTest() {
-    if (this.original) return
-    this.original = this.data
-    this.data = { ...this.data, stars: this.data.stars.slice() }
-  }
-  endTest() {
-    if (this.original) this.data = this.original
-    this.original = null
+  setLevel(id: number) {
+    this.data.cleared = id - 1
+    this.data.guide = id > 1
+    this.save()
   }
   save() {
-    if (this.testing) return
     try {
       Laya.LocalStorage.setItem(key, JSON.stringify(this.data))
     } catch {}

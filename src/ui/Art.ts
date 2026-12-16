@@ -1,5 +1,6 @@
 import { frames } from './Atlas'
 export type G = Laya.Graphics
+export const formatScore = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 export const layout = { top: 274, spool: 1024, tray: 1117, trayHeight: 196, head: 0, tools: 1253, mid: 0 }
 export const X = (i: number) => 88 + (i & 7) * 82
 export const Y = (i: number) => layout.top + 41 + Math.floor(i / 8) * 82
@@ -52,6 +53,11 @@ export async function loadArt() {
   if (!atlas || !board || !cloth) throw Error('Missing yarn assets')
   if (!toys || !title || !patches || !panel || !strands || !revive) throw Error('Missing campaign art')
   textures.revive = revive
+  await Promise.all(
+    ['RankingPodium_1', 'RankingPodium_2', 'RankingPodium_3', 'Icon_Trophy_Gold_l'].map(async (name) => {
+      textures[name] = await Laya.loader.load(path + name + '.png', Laya.Loader.IMAGE)
+    }),
+  )
   textures.strands = strands
   textures.title = title
   for (let i = 0; i < 50; i++)
@@ -120,4 +126,19 @@ export function pill(g: G, x: number, y: number, w: number, h: number, c: string
   g.drawRect(x + r, y, w - h, h, c)
   g.drawCircle(x + r, y + r, r, c)
   g.drawCircle(x + w - r, y + r, r, c)
+}
+
+export function woundBall(g: G, x: number, y: number, size: number) {
+  if (size < 1) return
+  g.save()
+  g.translate(x, y)
+  g.scale(size / 100, size / 100)
+  pic(g, 'ball0', 0, 0, 100)
+  for (let i = 0; i < 4; i++) {
+    const path = [-44 + i * 6, -11 - i * 8, -9 + i * 7, -1 - i * 7, 9 + i * 9, 44 - i * 6]
+    g.drawCurves(0, 0, path, '#99172b', 10)
+    g.drawCurves(0, -1, path, '#ee3041', 8)
+    g.drawCurves(0, -3, path, '#ff8173', 2)
+  }
+  g.restore()
 }

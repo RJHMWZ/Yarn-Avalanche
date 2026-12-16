@@ -43,6 +43,7 @@ async function run() {
             for (let t = 0; t < 120 && !['win', 'over', 'ready'].includes(game.phase); t++) {
               game.acc = 145
               game.tick()
+              if (game.phase === 'ranking' && game.elapsed >= 2500) game.down(event(375, 1134))
             }
           }
           settle()

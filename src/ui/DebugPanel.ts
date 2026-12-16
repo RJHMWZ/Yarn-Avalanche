@@ -2,7 +2,7 @@ import { label, layer, layout, pic } from './Art'
 import { clamp } from '../core/GameConfig'
 import { last } from '../core/Levels'
 
-export type DebugAction = 'play' | 'auto' | 'moves' | 'tools' | 'win' | 'lose' | 'exit' | 'stop' | 'close'
+export type DebugAction = 'play' | 'auto' | 'moves' | 'tools' | 'win' | 'lose' | 'reset' | 'stop' | 'close'
 type Hit = { x: number; y: number; width: number; run: () => void }
 
 export class DebugPanel {
@@ -29,11 +29,11 @@ export class DebugPanel {
     this.panel = layer(parent)
     this.panel.visible = false
   }
-  layout(y: number, testing: boolean, progress: string, paused: boolean) {
+  layout(y: number, progress: string, paused: boolean) {
     this.button.visible = !paused
     this.button.pos(655, y)
     this.panel.y = layout.mid
-    this.caption.text = progress ? 'II  ' + progress : testing ? 'TEST' : 'DEBUG'
+    this.caption.text = progress ? 'II  ' + progress : 'DEBUG'
   }
   tap(
     x: number,
@@ -41,7 +41,6 @@ export class DebugPanel {
     id: number,
     ready: boolean,
     running: boolean,
-    testing: boolean,
     dispatch: (action: DebugAction, level: number) => void,
   ) {
     if (!this.opened) {
@@ -57,7 +56,7 @@ export class DebugPanel {
       return true
     }
     const n = this.panel
-    const draw = () => {
+    const draw = (confirmReset = false) => {
       n.destroyChildren()
       this.hits = []
       const g = n.graphics
@@ -84,8 +83,16 @@ export class DebugPanel {
         n.visible = false
         dispatch(action, this.selected)
       }
+      if (confirmReset) {
+        text('Reset game data?', 375, 480, 48)
+        text('Erase all levels, stars, scores and settings?', 375, 584, 28)
+        text('This cannot be undone.', 375, 642, 30, '#b13b27')
+        button('Cancel', 229, 797, 272, () => draw())
+        button('Reset all', 521, 797, 272, act('reset'), 1)
+        return
+      }
       text('Debug', 375, 241, 54)
-      text('Test progress is not saved', 375, 300, 26, '#895936')
+      text('Level changes and wins update your save', 375, 300, 26, '#895936')
       text('Level ' + this.selected, 375, 390, 37)
       for (const step of [-10, -1, 1, 10]) {
         const next = clamp(this.selected + step, 1, last)
@@ -102,7 +109,7 @@ export class DebugPanel {
           next !== this.selected,
         )
       }
-      button(this.selected === id && ready ? 'Restart' : 'Play level', 229, 499, 272, act('play'), 2)
+      button('Set level', 229, 499, 272, act('play'), 2)
       button('Auto play', 521, 499, 272, act('auto'))
       text('Auto play starts from the first move', 375, 564, 24)
       button(
@@ -131,11 +138,11 @@ export class DebugPanel {
       const live = ready && !running
       button('+5 moves', 229, 807, 272, act('moves'), 2, live && id > 2)
       button('Refill tools', 521, 807, 272, act('tools'), 2, live && id > 2)
-      button('Test win', 229, 901, 272, act('win'), 0, live)
-      button('Test loss', 521, 901, 272, act('lose'), 1, live && id > 2)
-      if (running) button('Take over', 229, 1047, 272, act('stop'), 1)
-      else if (testing) button('Exit test', 229, 1047, 272, act('exit'), 1)
-      button(running ? 'Resume' : 'Close', testing ? 521 : 375, 1047, testing ? 272 : 410, act('close'))
+      button('Win level', 229, 901, 272, act('win'), 0, live)
+      button('Lose level', 521, 901, 272, act('lose'), 1, live && id > 2)
+      button('Reset data', 375, 1000, 564, () => draw(true), 1)
+      if (running) button('Take over', 229, 1097, 272, act('stop'), 2)
+      button(running ? 'Resume' : 'Close', running ? 521 : 375, 1097, running ? 272 : 410, act('close'))
     }
     draw()
     return true

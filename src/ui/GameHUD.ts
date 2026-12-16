@@ -1,4 +1,4 @@
-import { label, layout, layer, pic, pill } from './Art'
+import { label, layout, layer, pic, pill, formatScore } from './Art'
 import { SaveManager } from '../services/AudioManager'
 import { wave } from '../core/GameConfig'
 export const menuRows = [
@@ -63,8 +63,8 @@ export class GameHUD {
     if (this.value !== total) {
       this.value = total
       this.age = 0
-      this.score.text = String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-      this.score.fontSize = total >= 100000 ? 28 : 32
+      this.score.text = formatScore(total)
+      this.score.fontSize = Math.min(32, Math.floor(218 / this.score.text.length))
     }
     if (!this.score.text) this.score.text = '0'
     this.age += dt
