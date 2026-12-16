@@ -1,3 +1,4 @@
+import { heads, imp } from '../ui/ImpFaces'
 import { burstAt } from '../feedback/YarnBurst'
 import { cutAt, cutFabric, sweepEnd } from '../feedback/ScissorCut'
 import { Round } from '../board/CascadeSystem'
@@ -87,6 +88,7 @@ export class YarnUnravelSystem {
       if (!h && hit.cols.indexOf(i % 8) < 0 && (this.round.center == null || hit.cells.indexOf(i) < 0)) {
         const p = level > 1 ? wave((t - 95 - Math.hypot(x - 375, y - Y(32)) * 0.4) / 260) : 0
         block(g, c, x, y - 4 * p, 82 + p * level)
+        if (heads(board).indexOf(i) >= 0) imp(g, c, x, y - 4 * p, 72)
         continue
       }
       const delay = this.delays[i]
@@ -97,6 +99,8 @@ export class YarnUnravelSystem {
         const d = 82 + 6 * clamp(t / this.hold) - 82 * pull
         if (ms > -130) pic(g, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
         block(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
+        if (heads(board).indexOf(i) >= 0)
+          imp(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d, ms < -60 ? 4 : 3)
         continue
       }
       if (prev < delay && (hit.cells.length <= 20 || (i + (i >> 3)) % 2 === 0))

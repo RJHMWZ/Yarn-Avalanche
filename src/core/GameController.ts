@@ -1,3 +1,4 @@
+import { addHead, heads, imp, glance } from '../ui/ImpFaces'
 import { Session, Rewards } from '../services/Session'
 import { drawScissors, sweepEnd } from '../feedback/ScissorCut'
 import { Level, startLevel, last, starsForWin } from './Levels'
@@ -653,7 +654,9 @@ export class GameController {
     if (this.history.length > 2) this.history.shift()
     this.session.log('first_place')
     this.moves--
-    this.board = place(this.board, d.piece, d.x, d.y)
+    const previous = this.board
+    this.board = place(previous, d.piece, d.x, d.y)
+    addHead(previous, this.board, d.piece, d.x + d.y * 8)
     this.hand[d.slot] = null
     this.addScore(shapes[d.piece.shape].offsets.length * Config.score.place)
     this.rounds = resolve(this.board).rounds
@@ -959,6 +962,22 @@ export class GameController {
       if (dragging) preview(g, d, this.now)
       if (hit?.count && !dragging) tension(f, hit, t)
     }
+    // Keep the tile cache while the eyes follow the held piece.
+    if (
+      face === 'tiles' &&
+      phase !== 'knit' &&
+      phase !== 'celebrate' &&
+      phase !== 'drop' &&
+      phase !== 'unravel'
+    ) {
+      for (const i of heads(this.board)) {
+        const c = this.board[i]
+        if (c < 0) continue
+        const active = hit?.cells.indexOf(i) >= 0
+        const mood = active ? 4 : dragging ? (d.cx < X(i) ? 1 : 2) : reduced ? 0 : glance(this.now, i)
+        imp(f, c, X(i), Y(i), active ? 80 : 72, mood)
+      }
+    }
     if (this.flights.length) {
       const trails = this.effects.graphics
       if (dragging) {
@@ -1026,7 +1045,15 @@ export class GameController {
       const u = back((this.now - this.dealt - i * 80) / 260),
         h = i === target?.slot ? hint : 0
       if (h) pic(b, 'halo', slotX(i), layout.tray, 222, 220, h)
-      drawPiece(b, p, slotX(i), layout.tray - h * 14, unit(p) * u * (1 + h * 0.045), 1 + h)
+      drawPiece(
+        b,
+        p,
+        slotX(i),
+        layout.tray - h * 14,
+        unit(p) * u * (1 + h * 0.045),
+        1 + h,
+        reduced ? 0 : glance(this.now, i + 3),
+      )
       if (h) pic(b, 'shine', slotX(i) + 51, layout.tray - 61, 33 * h)
     })
     if (dragging || phase === 'return') {

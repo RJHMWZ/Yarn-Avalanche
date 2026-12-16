@@ -1,3 +1,4 @@
+import { head, imp } from '../ui/ImpFaces'
 import { Board, legal, lines, place } from '../board/BoardModel'
 import { Piece, shapes } from '../board/PieceGenerator'
 import { Config, clamp, ease, back } from '../core/GameConfig'
@@ -5,7 +6,7 @@ import { block, layout, slotX, G } from '../ui/Art'
 const a = Config.anim
 export const unit = (p: Piece) =>
   Math.min(58, 195 / shapes[p.shape].w, (layout.trayHeight - 36) / shapes[p.shape].h)
-export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, shadow = 1) {
+export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, shadow = 1, mood = 0) {
   const s = shapes[p.shape]
   for (const i of s.offsets)
     block(
@@ -18,6 +19,8 @@ export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, 
       1,
       shadow,
     )
+  const j = head(p)
+  imp(g, p.color, cx + ((j % 8) - (s.w - 1) / 2) * size, cy + ((j >> 3) - (s.h - 1) / 2) * size, size, mood)
 }
 export class DragController {
   x = 0
@@ -77,6 +80,14 @@ export class DragController {
           ? 0.032 * Math.sin(Math.PI * clamp((this.age - this.changed) / 155))
           : 0)
     n.scale(1 - stretch, 1 + stretch)
-    drawPiece(n.graphics, this.piece, 0, 0, u + (82 - u) * k, 1 + 3 * k)
+    drawPiece(
+      n.graphics,
+      this.piece,
+      0,
+      0,
+      u + (82 - u) * k,
+      1 + 3 * k,
+      this.hit?.count ? 5 : this.valid ? 0 : 4,
+    )
   }
 }

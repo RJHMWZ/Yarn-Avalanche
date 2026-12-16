@@ -38,7 +38,7 @@ export const textures: Record<string, Laya.Texture> = {}
 export async function loadArt() {
   const path = 'resources/yarn/'
   const awards = ['RankingPodium_1', 'RankingPodium_2', 'RankingPodium_3', 'Icon_Trophy_Gold_l']
-  const [atlas, board, cloth, panel, toys, title, patches, strands, ...podium] = await Promise.all(
+  const [atlas, board, cloth, panel, toys, title, patches, strands, faces, ...podium] = await Promise.all(
     [
       'sprites.png',
       'board.png',
@@ -48,6 +48,7 @@ export async function loadArt() {
       'title.png',
       'patches.png',
       'strands.png',
+      'impFaces.png',
       ...awards.map((name) => name + '.png'),
     ].map((f) => Laya.loader.load(path + f, Laya.Loader.IMAGE)),
   )
@@ -57,6 +58,8 @@ export async function loadArt() {
     if (!podium[i]) throw Error('Missing ' + name)
     textures[name] = podium[i]
   })
+  for (let i = 0; i < 36; i++)
+    textures['imp' + i] = Laya.Texture.createFromTexture(faces, (i % 6) * 96, Math.floor(i / 6) * 96, 96, 96)
   textures.strands = strands
   textures.title = title
   for (let i = 0; i < 50; i++)

@@ -28,7 +28,7 @@ async function run() {
     const reload = async () => {
       await p.reload()
       await p.waitForFunction(() => window.scene?.getComponent(Yarn.Main)?.game)
-      await p.evaluate(() => (window.game = window.scene.getComponent(Yarn.Main).game))
+      await p.evaluate(() => { window.game = window.scene.getComponent(Yarn.Main).game })
       await wait('home')
     }
     await snap('home')

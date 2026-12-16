@@ -23,7 +23,7 @@ async function run() {
     })
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.waitForFunction(() => window.scene?.getComponent(Yarn.Main)?.game)
-    await page.evaluate(() => (window.game = window.scene.getComponent(Yarn.Main).game))
+    await page.evaluate(() => { window.game = window.scene.getComponent(Yarn.Main).game })
     const capture=process.argv.includes('--video')
     if(capture)await page.evaluate(()=>{
       window.chunks=[]

@@ -1,4 +1,5 @@
 import { G, layout, pic, textures, X, Y } from '../ui/Art'
+import { heads } from '../ui/ImpFaces'
 import { Board } from './BoardModel'
 import { clamp } from '../core/GameConfig'
 import { patternFace } from '../character/Pattern'
@@ -117,6 +118,7 @@ export class BoardTurn {
           if (board[i] < 0) continue
           this.paint(g, 'shadow', X(i) + 1, Y(i) + 3, 90, 90, 0.64)
           this.paint(g, 'b' + board[i], X(i), Y(i), 84)
+          if (heads(board).indexOf(i) >= 0) this.paint(g, 'imp' + board[i], X(i), Y(i), 72)
         }
       }
       this.shape(g, 346, 43, 'rgba(2,24,43,' + depth * depth * 0.38 + ')')

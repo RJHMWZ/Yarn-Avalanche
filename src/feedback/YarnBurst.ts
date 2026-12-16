@@ -1,3 +1,4 @@
+import { heads, imp } from '../ui/ImpFaces'
 import { Board } from '../board/BoardModel'
 import { patchCells, Round } from '../board/CascadeSystem'
 import { clamp, ease, wave } from '../core/GameConfig'
@@ -27,7 +28,10 @@ function stitches(g: G, center: number, time: number, valid = true) {
 export function previewBall(g: G, board: Board, center: number, time: number) {
   const cells = patchCells(board, center)
   g.drawRect(47, layout.top, 656, 656, 'rgba(10,16,37,0.38)')
-  for (const i of cells) block(g, board[i], X(i), Y(i))
+  for (const i of cells) {
+    block(g, board[i], X(i), Y(i))
+    if (heads(board).indexOf(i) >= 0) imp(g, board[i], X(i), Y(i), 72, 4)
+  }
   stitches(g, center, time, !!cells.length)
   if (cells.length) {
     const x = X(center),

@@ -39,6 +39,62 @@ function button(
   }
   return btn
 }
+// Faces are pinned to the yarn itself so the strands stay visible around the eyes.
+class YarnImp {
+  readonly node: Laya.Sprite
+  private lids: Laya.Sprite
+  private pupils: Laya.Sprite
+  constructor(
+    parent: Laya.Sprite,
+    private id: number,
+    private mood: 'peek' | 'cheer' | 'oops',
+  ) {
+    this.node = layer(parent)
+    const ink = '#35192b',
+      white = '#fffae6'
+    const face = this.node.graphics
+    for (const side of [-1, 1]) {
+      face.drawCircle(side * 29, 6, 5, '#fa7474')
+    }
+    if (mood === 'oops') {
+      if (id === 1) {
+        face.drawCircle(0, 14, 9, ink)
+        face.drawCircle(1, 18, 4, '#ff808e')
+      } else {
+        face.drawLines(0, 15, [-15, 1, -8, -3, -1, 2, 6, -3, 13, 1], ink, 5)
+      }
+    } else {
+      face.drawRoundRect(-15, 6, 31, 18, 3, 3, 13, 13, ink)
+      face.drawRoundRect(-7, 16, 17, 7, 4, 4, 4, 4, '#ff7388')
+      face.drawPoly(0, 6, [-11, 0, -2, 0, -6, 8], white)
+      if (id % 2) face.drawPoly(0, 6, [4, 0, 12, 0, 8, 7], white)
+    }
+    this.lids = layer(this.node)
+    this.lids.y = -10
+    this.pupils = layer(this.lids)
+    for (const side of [-1, 1]) {
+      const x = side * 16,
+        y = side === 1 ? -2 : 1
+      const r = side === (id % 2 ? 1 : -1) ? 18 : 14
+      const g = this.lids.graphics
+      g.drawCircle(x, y + 2, r + 2, '#703944')
+      g.drawCircle(x, y, r, white, ink, 3)
+      const p = this.pupils.graphics
+      const px = x - side * 2
+      p.drawCircle(px, y, r * 0.56, ink)
+      p.drawCircle(px - 2, y - 3, 3.3, '#ffffff')
+      if (mood === 'oops' && id !== 1) g.drawLine(x - 8, y - r + side * 4, x + 8, y - r - side * 4, ink, 4)
+    }
+  }
+  animate(t: number) {
+    const age = t + this.id * 397
+    const glance = wave((((age + 500) % 3600) - 1450) / 850)
+    const blink = wave(((age % 2970) - 2420) / 155)
+    this.lids.scale(1, 1 - 0.94 * blink)
+    this.pupils.pos((this.id % 2 ? -1 : 1) * (3 - 7 * glance), this.mood === 'oops' ? -4 : -2 + 4 * glance)
+    this.node.rotation = (this.id % 2 ? 1 : -1) * (9 + Math.sin(age * 0.005) * 4)
+  }
+}
 export type Screen = 'home' | 'win' | 'over' | 'ranking'
 export class Journey {
   node: Laya.Sprite
@@ -52,6 +108,8 @@ export class Journey {
   private sparks: Laya.Sprite
   private sheet: Laya.Sprite
   private tangle: Laya.Sprite
+  private imps: YarnImp[] = []
+  private strings: Laya.Sprite
   private knots = [new Laya.Point(), new Laya.Point(), new Laya.Point()]
   constructor(
     parent: Laya.Sprite,
@@ -61,6 +119,7 @@ export class Journey {
   }
   reset(mode: Screen) {
     this.node.visible = true
+    this.imps.length = 0
     this.node.destroyChildren()
     this.node.graphics.clear()
     this.node.y = layout.mid
@@ -84,6 +143,12 @@ export class Journey {
     this.hero = layer(n)
     pic(this.hero.graphics, 'title', 0, 0, 680)
     this.hero.pos(375, 580)
+    for (const side of [-1, 1]) {
+      const imp = new YarnImp(this.hero, this.imps.length, 'peek')
+      imp.node.pos(side < 0 ? -198 : 192, side < 0 ? -60 : -45)
+      imp.node.scale(1.22, 1.22)
+      this.imps.push(imp)
+    }
     this.action = button(n, 'Level ' + id, 375, this.playY, 474, 126, 0, 39)
     this.sparks = layer(n)
     for (const side of [-1, 1]) {
@@ -98,6 +163,7 @@ export class Journey {
     n.pivot(375, 665)
     n.pos(375, 665)
     pic(g, 'panel', 375, 683, 647, 921)
+    this.strings = win ? layer(n) : null
     const final = win && l.id === last
     button(
       n,
@@ -130,6 +196,7 @@ export class Journey {
       this.tangle = layer(this.hero)
       this.tangle.pos(0, 63)
       this.tangle.scale(1.2, 1.2)
+      for (let j = 0; j < 3; j++) this.imps.push(new YarnImp(this.tangle, j, 'oops'))
       this.roll(0)
       // Show the actual recovery before the player chooses it.
       const both = !moves && refill
@@ -147,8 +214,12 @@ export class Journey {
     if (win) {
       for (const side of [-1, 1]) {
         const x = 375 + side * 209
-        pic(g, 'ball' + (side < 0 ? 0 : 3), x, 325, 52)
-        pic(g, 'ball' + (side < 0 ? 1 : 2), x + side * 37, 341, 38)
+        const puppet = layer(n)
+        puppet.pos(x, 373)
+        pic(puppet.graphics, 'ball' + (side < 0 ? 0 : 3), 0, 0, 87)
+        const imp = new YarnImp(puppet, this.imps.length, 'cheer')
+        imp.node.scale(0.86, 0.86)
+        this.imps.push(imp)
       }
     }
     if (win && !final) {
@@ -186,6 +257,8 @@ export class Journey {
       const x = (j - 1) * 106 + Math.sin(j * 2 + t * 0.003) * 16,
         y = 73 + 23 * (j % 2) + Math.cos(j * 3 + t * 0.004) * 9
       this.knots[j].setTo(x, y)
+      this.imps[j].node.pos(x, y)
+      this.imps[j].node.scale(0.91, 0.91)
       const shade = Config.colors[[0, 3, 4][j]]
       const path = [
         x,
@@ -232,6 +305,35 @@ export class Journey {
     this.action.scale(b, b)
     const g = this.sparks.graphics
     g.clear()
+    if (win) this.strings.graphics.clear()
+    this.imps.forEach((imp, i) => {
+      imp.animate(t * k)
+      if (win) {
+        const hop = wave(((t + 400 * i) % 2300) / 490) * k
+        const puppet = imp.node.parent as Laya.Sprite
+        const side = i ? 1 : -1
+        puppet.y = 380 - 36 * hop
+        puppet.x = 375 + side * (209 + 9 * k * Math.sin(t * 0.004 + i))
+        const line = [
+          0,
+          0,
+          -side * 25,
+          27,
+          side * 8,
+          46,
+          side * (24 + 20 * hop),
+          64,
+          puppet.x - 375 - side * 209,
+          puppet.y - 264,
+        ]
+        const cord = this.strings.graphics
+        const anchor = 375 + side * 209
+        cord.drawCurves(anchor, 266, line, '#873e2d', 9)
+        cord.drawCurves(anchor, 264, line, Config.colors[i ? 3 : 0], 7)
+        cord.drawCurves(anchor - 1, 263, line, ivory, 1.5)
+        puppet.rotation = (i ? 1 : -1) * hop * 24
+      }
+    })
     if (reduced) return
     if (this.tangle) this.roll(t)
     if (win || home)

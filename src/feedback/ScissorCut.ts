@@ -1,6 +1,7 @@
 import type { Round } from '../board/CascadeSystem'
 import { clamp, wave, Config, ease } from '../core/GameConfig'
 import { block, crop, G, layout, pic, X, Y } from '../ui/Art'
+import { heads, imp } from '../ui/ImpFaces'
 import { toolX } from '../ui/ToolBar'
 import type { FeedbackSystem } from './FeedbackSystem'
 
@@ -94,7 +95,10 @@ export function cutFabric(g: G, r: Round, t: number, prev: number, fx: FeedbackS
   const focus = clamp(t / 155) * clamp((sweepEnd + 200 - t) / 200)
   for (let i = 0; i < 64; i++) {
     const c = r.board[i]
-    if (c >= 0 && i >> 3 !== row) block(g, c, X(i), Y(i), 82, 82, 1 - 0.42 * focus)
+    if (c >= 0 && i >> 3 !== row) {
+      block(g, c, X(i), Y(i), 82, 82, 1 - 0.42 * focus)
+      if (heads(r.board).indexOf(i) >= 0) imp(g, c, X(i), Y(i), 72)
+    }
   }
   g.save()
   g.alpha(focus)
@@ -113,6 +117,7 @@ export function cutFabric(g: G, r: Round, t: number, prev: number, fx: FeedbackS
     if (age < 0) {
       const puff = wave((age + 148) / 148)
       block(g, c, x, y, 82 + 6 * puff, 82 - 9 * puff)
+      if (heads(r.board).indexOf(i) >= 0) imp(g, c, x, y, 72, 4)
     } else {
       if (prev < at) {
         fx.burst(x, y, c, 9, 0)
