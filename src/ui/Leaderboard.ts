@@ -27,7 +27,7 @@ class Entry {
   constructor(parent: Laya.Sprite, player = false, podium = 0) {
     const n = (this.node = layer(parent))
     if (podium) {
-      n.pos([0, 375, 182, 568][podium], podium === 1 ? 449 : 489)
+      n.pos([0, 375, 182, 568][podium], podium === 1 ? 511 : 551)
       // Keep the fabric pennant and rod, trimming the rectangular stand behind them.
       const key = 'RankingPodium_' + podium
       crop(n.graphics, key, -94, 0, 188, 130, 0, 0, 1, 0.1)
@@ -75,10 +75,10 @@ class Entry {
       caption(n, -60, -30, 30, String(podium), cream)
     } else {
       const c = player ? cream : ink
-      pic(n.graphics, 'tray', 0, 0, 578, 94, 1, player ? '#19ad9c' : undefined)
+      pic(n.graphics, 'tray', 0, 0, 596, 76, 1, player ? '#19ad9c' : undefined)
       this.rank = caption(n, -233, -3, 33, '', c)
       this.face = layer(n)
-      this.face.pos(-146, -6)
+      this.face.pos(-146, -3)
       this.name = caption(n, -20, -3, 31, '', c)
       this.score = caption(n, 185, -3, 33, '', c)
     }
@@ -101,7 +101,7 @@ class Entry {
       this.avatar = avatar
       const g = this.face.graphics
       g.clear()
-      pic(g, 'toy' + avatar, 0, 0, this.rank ? 78 : 120)
+      pic(g, 'toy' + avatar, 0, 0, this.rank ? 69 : 120)
     }
   }
 }
@@ -113,11 +113,20 @@ export class Leaderboard {
   private earned: Laya.Text
   private gainBadge: Laya.Sprite
   private arrow: Laya.Sprite
+  private glints: Laya.Sprite[] = []
   private goldTips: Laya.Sprite[] = []
   private highlight: Laya.Sprite
   private highlightText: Laya.Text
   private sheen: Laya.Sprite
   private gain: Laya.Text
+  private unit: Laya.Text
+  private unitLight: Laya.Text
+  private unitShadow: Laya.Text
+  private laurels: Laya.Sprite[] = []
+  private rays: Laya.Sprite
+  private trim: Laya.Sprite
+  private shadow: Laya.Text
+  private mark: Laya.Sprite
   private rows: Entry[] = []
   private podium: Entry[] = []
   private player: Entry
@@ -141,41 +150,96 @@ export class Leaderboard {
     n.pivot(375, 667)
     n.pos(375, 667)
     const g = n.graphics
-    pic(g, 'panel', 375, 679, 710, 1168)
-    pic(g, 'patch0', 375, 133, 564, 129)
-    pic(g, 'Icon_Trophy_Gold_l', 168, 129, 91, 67)
-    this.title = caption(n, 413, 127, 50, 'Local ranking', cream)
+    pic(g, 'panel', 375, 667, 710, 1192)
+    pic(g, 'patch0', 375, 103, 564, 129)
+    pic(g, 'Icon_Trophy_Gold_l', 168, 99, 91, 67)
+    this.title = caption(n, 413, 97, 50, 'Leaderboard', cream)
     this.milestone = [1, 3, 10, 50, 100, 500].find((place) => this.start > place && this.end <= place)
-    pic(g, 'star', 163, 259, 66)
-    this.earned = caption(n, 311, 259, points >= 10000 ? 48 : 56, '', '#a4471d')
-    for (let i = -2; i <= 2; i++) {
-      g.drawLine(461, 255 + 12 * i, 461, 262 + 12 * i, '#cd9c69', 3)
+    // A stitched patch keeps the result separate from the moving list.
+    pic(g, 'tray', 375, 286, 621, 177, 1, '#087f78')
+    this.rays = layer(n)
+    for (const side of [-1, 1]) {
+      // A mirrored sprig unfolds from the bottom of the embroidered badge.
+      const sprig = layer(n)
+      this.laurels.push(sprig)
+      sprig.pos(375 + side * 238, 344)
+      const leaves = sprig.graphics
+      leaves.drawLines(0, 0, [0, 0, 21, -13, 34, -35, 39, -57, 37, -76], '#e29620', 5)
+      for (let i = 0; i < 5; i++) {
+        const angle = i * 0.32
+        const leaf = layer(sprig)
+        leaf.pos(40 * Math.sin(angle), -63 * (1 - Math.cos(angle)) - i * 5)
+        leaf.rotation = 52 - i * 16
+        for (const dir of [-1, 1]) {
+          const blade = layer(leaf)
+          blade.rotation = dir * 38
+          blade.graphics.drawPoly(
+            0,
+            0,
+            [0, 0, -6, -7, -7, -17, 0, -30, 6, -18, 6, -9],
+            '#ffc332',
+            '#7d4618',
+            2,
+          )
+          blade.graphics.drawPoly(0, 0, [0, -2, -5, -10, -5, -16, 0, -27], '#fff295')
+        }
+      }
+      for (const y of [-58, -24, 22, 54]) {
+        g.drawPoly(375, 285, [0, 0, side * 288, y - 9, side * 288, y + 9], 'rgba(255,251,186,0.09)')
+      }
+      for (let j = 0; j < 2; j++) {
+        const dy = j ? -46 : 46
+        this.rays.graphics.drawPoly(
+          375,
+          285,
+          [0, 0, side * 282, dy - 17, side * 282, dy + 17],
+          'rgba(255,224,114,0.34)',
+        )
+        const glint = layer(n)
+        glint.pos(375 + side * (j ? 229 : 258), j ? 343 : 245)
+        pic(glint.graphics, 'shine', 0, 0, j ? 20 : 34)
+        this.glints.push(glint)
+      }
     }
+    pic(g, 'tray', 375, 199, 324, 77)
+    pic(g, 'star', 258, 197, 47)
+    this.earned = caption(n, 397, 196, 39, '', '#95401c')
     this.gainBadge = layer(n)
-    this.gainBadge.pos(565, 259)
+    this.gainBadge.pos(375, 291)
     this.arrow = layer(this.gainBadge)
-    const chevron = (parent: Laya.Sprite, y: number, color: string, width = 11) => {
-      const g = parent.graphics
-      g.drawLine(-18, y + 6, 0, y - 7, color, width)
-      g.drawLine(0, y - 7, 18, y + 6, color, width)
-      for (const x of [-18, 0, 18]) g.drawCircle(x, y + (x ? 6 : -7), width / 2, color)
+    const chevron = (parent: Laya.Sprite, y: number, color: string, edge = false) => {
+      parent.graphics.drawPoly(
+        0,
+        y,
+        [-29, 0, 0, -21, 29, 0, 29, 21, 0, 1, -29, 21],
+        color,
+        edge ? '#482619' : null,
+        edge ? 9 : 0,
+      )
     }
-    this.gain = caption(this.gainBadge, 28, 0, 56, '', '#ffda43')
-    this.gain.stroke = 4
-    this.gain.strokeColor = '#914512'
-    // Keep the moving highlight within the glyphs and chevrons.
+    this.shadow = caption(this.gainBadge, 0, 6, 98, '', '#492518')
+    this.gain = caption(this.gainBadge, 0, 0, 98, '', '#ffdf48')
+    this.unitShadow = caption(this.gainBadge, 0, 6, 64, '', '#492518')
+    this.unit = caption(this.gainBadge, 0, 0, 64, '', cream)
+    for (const text of [this.shadow, this.gain, this.unitShadow, this.unit]) {
+      text.stroke = 6
+      text.strokeColor = '#492518'
+    }
+
     const surface = layer(this.gainBadge)
-    const mark = layer(surface)
-    for (const y of [11, -11]) {
-      chevron(this.arrow, y + 1, '#ab491a', 15)
-      chevron(this.arrow, y, '#f34730')
+    this.mark = layer(surface)
+    this.mark.scale(0.82, 0.82)
+    this.arrow.scale(0.82, 0.82)
+    for (const y of [15, -15]) {
+      chevron(this.arrow, y, '#ef5434', true)
+      chevron(this.arrow, y, '#ef5434')
       const gold = layer(this.arrow)
-      chevron(gold, y, '#ffcf27')
+      chevron(gold, y, '#ffd833')
       this.goldTips.push(gold)
-      chevron(mark, y, '#fffbd2')
+      chevron(this.mark, y, '#fffbd2')
     }
-    mark.pos(-39, 0)
-    this.highlightText = caption(surface, 28, 0, 56, '', '#fffbd2')
+    this.highlightText = caption(surface, 0, 0, 98, '', '#fffbd2')
+    this.unitLight = caption(surface, 0, 0, 64, '', '#fffefa')
     this.sheen = new Laya.Sprite()
     surface.mask = this.sheen
     this.highlight = surface
@@ -183,29 +247,47 @@ export class Leaderboard {
       this.sheen.graphics.drawPoly(
         0,
         0,
-        [25 - width, -48, 25 + width, -48, width - 25, 48, -width - 25, 48],
-        'rgba(255,251,202,0.09)',
+        [30 - width, -62, 30 + width, -62, width - 30, 62, -width - 30, 62],
+        'rgba(255,251,202,0.1)',
       )
     }
     for (const i of [1, 2, 3]) this.podium.push(new Entry(n, false, i))
-    for (let i = 0; i < 7; i++) this.rows.push(new Entry(n))
+    for (let i = 0; i < 8; i++) this.rows.push(new Entry(n))
     this.player = new Entry(n, true)
-    pic(g, 'patch0', 375, 1134, 432, 118)
-    caption(n, 375, 1128, 44, 'Continue', cream)
+    this.trim = layer(this.player.node)
+    this.trim.graphics.drawRoundRect(-294, -36, 588, 71, 18, 18, 18, 18, null, '#ffbe2b', 6)
+    this.trim.graphics.drawRoundRect(-292, -34, 584, 67, 16, 16, 16, 16, null, '#fff29c', 2)
+    pic(g, 'patch0', 375, 1153, 432, 118)
+    caption(n, 375, 1147, 44, 'Continue', cream)
     this.sparks = layer(n)
     this.draw(0)
   }
   closeAt(x: number, y: number) {
-    return Math.abs(x - 375) < 222 && Math.abs(y - 1134) < 65
+    return Math.abs(x - 375) < 222 && Math.abs(y - 1153) < 65
   }
   draw(t: number) {
     const bounce = wave((t - 1890) / 370)
-    const sweep = ((t - 2600) % 2800) / 860
+    const sweep = ((t - 2130) % 2800) / 860
     this.highlight.visible = this.sheen.visible = this.start > this.end && sweep >= 0 && sweep < 1
-    if (this.sheen.visible) this.sheen.x = 350 * sweep - 175
-    this.arrow.pos(-39, -5 * bounce)
+    if (this.sheen.visible) this.sheen.x = 610 * sweep - 305
+    const rising = this.start > this.end
+    const impact = rising ? wave((t - 1890) / 280) : 0
+    const windup = rising ? wave((t - 1700) / 190) : 0
+    this.mark.y = this.arrow.y = -8 * impact
+    this.rays.alpha = impact
+    this.laurels.forEach((sprig, i) => {
+      const open = rising ? back((t - 1890) / 500) : 0
+      sprig.scale((i ? 1 : -1) * open, open)
+      sprig.rotation = (i ? 1 : -1) * 28 * (1 - open)
+    })
+    this.trim.alpha = rising ? clamp((t - 1650) / 240) : 0
     // The lower chevron lights first, then the upper one takes over.
     const glow = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 1500)
+    this.glints.forEach((glint, i) => {
+      const pulse = Math.sin(t / 330 + i * 2.1)
+      glint.alpha = 0.72 + 0.28 * pulse
+      glint.rotation = 17 * pulse
+    })
     this.goldTips[0].alpha = glow
     this.goldTips[1].alpha = 1 - glow
     // Sweep from left to right, including after the ranking has settled.
@@ -224,8 +306,10 @@ export class Leaderboard {
     const score = this.before + Math.round(this.points * p)
     const rank = rankOf(score)
     const diff = this.start - rank
-    this.earned.text = '+' + formatScore(Math.round(this.points * ease((t - 175) / 610)))
-    this.arrow.visible = diff > 0
+    this.earned.text = '+' + formatScore(Math.round(this.points * ease((t - 175) / 610))) + ' PTS'
+
+    this.earned.fontSize = Math.min(39, Math.floor(382 / this.earned.text.length))
+    this.arrow.visible = this.mark.visible = diff > 0
     if (this.milestone && spin === 1) {
       const prominence =
         this.milestone === 1
@@ -240,11 +324,23 @@ export class Leaderboard {
       this.title.scale(1 + 0.13 * bounce * prominence, 1 + 0.13 * bounce * prominence)
       this.title.color = this.milestone <= 3 ? '#ffe979' : '#fff9db'
     }
-    this.gain.x = diff ? 28 : 0
-    this.gain.text = diff ? String(diff) : '#' + rank
-    this.gain.fontSize = diff ? (diff >= 100 ? 48 : 56) : 44
-    this.highlightText.text = this.gain.text
-    this.highlightText.fontSize = this.gain.fontSize
+    const advancing = diff > 0
+    const value = advancing ? String(diff) : '#' + formatScore(rank)
+    // Reserve the final digit count so the label never changes size mid-climb.
+    const size = !advancing ? 76 : this.start - this.end >= 100 ? 56 : 62
+    this.unitShadow.text =
+      this.unitLight.text =
+      this.unit.text =
+        advancing ? (diff === 1 ? 'PLACE' : 'PLACES') : ''
+    this.shadow.text = this.highlightText.text = this.gain.text = value
+    this.unitShadow.fontSize = this.unitLight.fontSize = this.unit.fontSize = size
+    this.shadow.fontSize = this.highlightText.fontSize = this.gain.fontSize = size
+    const left = -(this.gain.textWidth + this.unit.textWidth + 91) / 2
+    this.mark.x = this.arrow.x = left + 28
+    this.shadow.x = this.highlightText.x = this.gain.x = advancing ? left + 71 + this.gain.textWidth / 2 : 0
+    this.unitShadow.x = this.unitLight.x = this.unit.x = -left - this.unit.textWidth / 2
+    this.gainBadge.y = 287 + 5 * windup - 6 * impact
+    this.gainBadge.scale(1 - 0.07 * windup + 0.13 * impact, 1 - 0.13 * windup + 0.2 * impact)
     if (rank !== this.lastRank && t - this.lastTick >= 95) {
       this.lastRank = rank
       this.lastTick = t
@@ -260,7 +356,7 @@ export class Leaderboard {
     const upper = rivals[rank - 2]?.score
     const fraction = upper ? (score - lower) / (upper - lower) : 0
     const pos = rank === this.end ? rank : rank - fraction * clamp(spin * 10)
-    const first = clamp(pos - 1 - (this.end === this.start ? 0 : 2 * (1 - p)), 4, rivals.length - 2)
+    const first = clamp(pos - 1 - (this.end === this.start ? 0 : 2 * (1 - p)), 4, rivals.length - 3)
     // Move the camera up the list and slide each overtaken row into the gap.
     const base = Math.floor(first) - 3
     this.rows.forEach((row, j) => {
@@ -268,10 +364,10 @@ export class Leaderboard {
       const slot = i + 1 + clamp(i + 2 - pos) - first
       const rival = rivals[i]
       const place = i + 1 + Number(i + 1 >= rank)
-      row.node.visible = !!rival && slot > -0.5 && slot < 3.5 && place > 3
+      row.node.visible = !!rival && slot > -0.5 && slot < 4.5 && place > 3
       if (!row.node.visible) return
-      row.node.pos(375, 690 + slot * 101)
-      row.node.alpha = clamp(Math.min(slot + 0.5, 3.5 - slot) * 2)
+      row.node.pos(375, 728 + slot * 78)
+      row.node.alpha = clamp(Math.min(slot + 0.5, 4.5 - slot) * 2)
       row.set(place, rival.name, rival.score, rival.avatar)
     })
     this.podium.forEach((pod, i) => {
@@ -285,17 +381,29 @@ export class Leaderboard {
     const hero = this.player.node
     hero.visible = rank > 3
     const lift = this.end === this.start ? 0 : wave(spin)
-    const y = 690 + Math.max(0, pos - first) * 101 - 9 * bounce
+    const y = 728 + Math.max(0, pos - first) * 78 - 9 * bounce
     hero.pos(375, y)
     hero.scale(1 + 0.07 * lift + 0.055 * bounce, 1 + 0.08 * lift + 0.055 * bounce)
     this.player.set(rank, 'You', score, this.avatar)
     const g = this.sparks.graphics
     g.clear()
+    if (diff > 0) {
+      const flutter = clamp((t - 1880) / 920)
+      if (flutter > 0 && flutter < 1) {
+        for (let i = 0; i < 24; i++) {
+          const side = i % 2 ? -1 : 1
+          const x = 375 + side * (185 + (55 + ((i * 29) % 125)) * ease(flutter))
+          const py = 284 - (66 + ((i * 19) % 132)) * wave(flutter) + flutter * flutter * 195
+          const d = (i % 4 === 0 ? 44 : 23) * wave(flutter)
+          pic(g, i % 4 === 0 ? 'star' : 'shine', x, py, d, d * (0.75 + 0.25 * Math.cos(i + flutter * 15)))
+        }
+      }
+    }
     if (this.milestone && bounce > 0) {
       const count = this.milestone <= 3 ? 5 : this.milestone <= 10 ? 4 : this.milestone <= 50 ? 3 : 2
       for (let i = 0; i < count; i++) {
         const a = (Math.PI * (i + 0.5)) / count
-        pic(g, 'star', 375 + 210 * Math.cos(a), 115 - 84 * Math.sin(a) * bounce, 46 * bounce)
+        pic(g, 'star', 375 + 210 * Math.cos(a), 91 - 74 * Math.sin(a) * bounce, 46 * bounce)
       }
     }
     const cx = rank > 3 ? 375 : this.podium[rank - 1].node.x
@@ -321,23 +429,18 @@ export class Leaderboard {
           g.restore()
         }
       }
-    const f = clamp((t - 1890) / 1150)
-    if (f > 0 && f < 1)
-      for (let i = 0; i < 52; i++) {
-        const a = i * 2.4,
-          r = (122 + (i % 9) * 34) * ease(f)
-        const x = cx + r * Math.cos(a),
-          py = cy + r * Math.sin(a) - 260 * f + 475 * f * f
-        const d = (i % 4 === 0 ? 48 : 23) * wave(f * 0.83 + 0.17)
-        pic(
-          g,
-          i % 4 === 0 ? 'star' : i % 3 ? 'ball' + (i % 6) : 'shine',
-          x,
-          py,
-          d,
-          d * (0.7 + 0.3 * Math.cos(a + f * 17)),
-          1 - f * f,
-        )
+    // Gold threads race up from the player's row to the rank patch.
+    if (rising && t > 1260 && t < 2100) {
+      for (const side of [-1, 1]) {
+        for (let i = 12; i >= 0; i--) {
+          const u = clamp((t - 1260 - i * 14) / 630)
+          if (u <= 0 || u >= 1) continue
+          const x = 375 + side * (293 + 40 * wave(u) - 36 * u)
+          const py = cy + (282 - cy) * u
+          const w = i === 0 ? 55 : 15 - i
+          pic(g, i === 0 ? 'star' : 'shine', x, py, w, w, 1 - i / 14)
+        }
       }
+    }
   }
 }
