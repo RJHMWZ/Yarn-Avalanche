@@ -20,7 +20,21 @@ export class SaveManager {
       Object.assign(this.data, saved)
     } catch {}
   }
+  private original: typeof this.data = null
+  get testing() {
+    return !!this.original
+  }
+  beginTest() {
+    if (this.original) return
+    this.original = this.data
+    this.data = { ...this.data, stars: this.data.stars.slice() }
+  }
+  endTest() {
+    if (this.original) this.data = this.original
+    this.original = null
+  }
   save() {
+    if (this.testing) return
     try {
       Laya.LocalStorage.setItem(key, JSON.stringify(this.data))
     } catch {}

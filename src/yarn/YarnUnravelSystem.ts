@@ -1,3 +1,4 @@
+import { cutAt, cutFabric, sweepEnd } from '../feedback/ScissorCut'
 import { Round } from '../board/CascadeSystem'
 import { G, X, Y, block, pic, crop } from '../ui/Art'
 import { Config, clamp, wave } from '../core/GameConfig'
@@ -12,6 +13,7 @@ export class YarnUnravelSystem {
   private windingStarted = false
   private arrivals: number[] = []
   private delay(i: number) {
+    if (this.snip) return cutAt(i)
     const hit = this.round.hit
     const order =
       hit.cells.length === 64
@@ -28,6 +30,7 @@ export class YarnUnravelSystem {
     public round: Round,
     first: boolean,
     spools: YarnSpool[],
+    readonly snip = false,
   ) {
     // Reserve matching colors first, then route surplus to the largest gaps.
     const space = spools.map((s) => Math.max(0, s.capacity - s.wraps - s.pending))
@@ -45,15 +48,16 @@ export class YarnUnravelSystem {
       space[c]--
     }
     this.speed = first ? 1.09 : 1 - 0.055 * Math.max(0, round.reward.level - 2)
-    this.hold = a.hold + (round.reward.level >= 4 ? 65 : 0)
+    this.hold = snip ? cutAt(0) : a.hold + (round.reward.level >= 4 ? 65 : 0)
     const cells = round.hit.cells
-    this.duration = Math.max(...cells.map((i) => this.delay(i))) + this.speed * a.tear
+    this.duration = snip ? sweepEnd + 205 : Math.max(...cells.map((i) => this.delay(i))) + this.speed * a.tear
     for (const i of cells) {
       spools[this.destinations[i]].pending++
       this.arrivals[i] = this.delay(i) + a.fly + (7 - (i >> 3)) * 18
     }
   }
   draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem) {
+    if (this.snip) return cutFabric(g, this.round, t, prev, fx)
     const { board, hit, reward } = this.round
     const level = reward.level
     for (let i = 0; i < 64; i++) {
@@ -133,14 +137,14 @@ export class YarnUnravelSystem {
       const tail = clamp((u - 0.19) / 0.81)
       ribbon.thread(
         g,
-        h ? x - 41 + 82 * p : x,
+        this.snip ? x : h ? x - 41 + 82 * p : x,
         h ? y : y + 41 - 82 * p,
         spool.x,
         spool.threadY,
         bend,
         side,
         board[i],
-        hit.cells.length > 20 ? 6 : 10,
+        hit.cells.length > 20 ? 7 : 11,
         ms,
         fx.quality,
         head * tail * (2 - tail) * tail,

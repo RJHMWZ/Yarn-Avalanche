@@ -1,4 +1,7 @@
+import { drawScissors, sweepEnd } from '../feedback/ScissorCut'
 import { Level, startLevel, last, starsForWin } from './Levels'
+import { AutoPlay, autoTouch } from './AutoPlay'
+import { DebugAction, DebugPanel } from '../ui/DebugPanel'
 import { Journey } from '../ui/Journey'
 import { ToolBar } from '../ui/ToolBar'
 import { BoardTurn, previewTime, returnTime } from '../board/BoardTurn'
@@ -14,6 +17,8 @@ import { FirstExperienceController } from '../tutorial/FirstExperienceController
 import { AudioManager, SaveManager } from '../services/AudioManager'
 import { camera } from '../feedback/CameraEffects'
 import { FeedbackSystem } from '../feedback/FeedbackSystem'
+import { ToolEffects } from '../feedback/ToolEffects'
+import { Revival, dealAt, reviveTime } from '../feedback/Revival'
 import { YarnUnravelSystem } from '../yarn/YarnUnravelSystem'
 import { YarnSpool } from '../yarn/YarnSpool'
 import { YarnRibbon } from '../yarn/YarnRibbon'
@@ -26,6 +31,7 @@ type Phase =
   | 'win'
   | 'intro'
   | 'ready'
+  | 'tool'
   | 'drag'
   | 'return'
   | 'place'
@@ -35,16 +41,21 @@ type Phase =
   | 'flip'
   | 'knit'
   | 'celebrate'
+  | 'revive'
   | 'over'
 const a = Config.anim
 export class GameController {
   journey: Journey
   tools: ToolBar
+  private toolFx: ToolEffects
+  private revival: Revival
   level: Level
   moves = 0
   uses: number[] = []
   cutting = false
   history: {
+    slot: number
+    cell: number
     board: Board
     hand: Piece[]
     score: number
@@ -92,7 +103,15 @@ export class GameController {
   dealt = 0
   cachedBoard: Board = null
   acc = 0
+  private debug: DebugPanel
+  private auto: AutoPlay
   constructor(private host: Laya.Sprite) {
+    if (
+      Config.debug ||
+      Laya.LayaEnv?.isPreview ||
+      ['localhost', '127.0.0.1', '::1', '[::1]'].indexOf(globalThis.location?.hostname) >= 0
+    )
+      this.debug = new DebugPanel()
     const st = Laya.stage,
       E = Laya.Event
     st.designWidth = 750
@@ -116,9 +135,11 @@ export class GameController {
     this.bg.destroy()
   }
   private home() {
+    this.save.endTest()
     this.restart(Math.min(last, this.save.data.cleared + 1), true)
   }
   restart(id = this.level.id, home = false) {
+    this.auto = null
     const start = startLevel(id)
     this.level = start.level
     this.moves = this.level.moves
@@ -148,8 +169,11 @@ export class GameController {
     this.dragNode = layer(play)
     this.glint = layer(play)
     this.tools = new ToolBar(play)
+    this.toolFx = new ToolEffects()
+    this.revival = null
     this.journey = new Journey(this.root, this.save)
     this.hud.buildPanel(this.root)
+    this.debug?.attach(this.root)
     this.dynamic = [tiles, threads, tray, this.effects, this.dragNode, this.glint]
     this.knit = new KnittingSystem(this.level.goal)
     this.spools = Config.colors.map(
@@ -204,6 +228,7 @@ export class GameController {
     this.frame.graphics.clear()
     pic(this.frame.graphics, 'board', 375, layout.top + 328, 736)
     this.hud.layout()
+    this.updateDebug()
     if (this.paused && this.phase !== 'home') this.render(0, this.elapsed)
   }
   private out(e: Laya.Event) {
@@ -213,6 +238,7 @@ export class GameController {
     if (!Laya.stage.isVisibility) this.cancel()
   }
   private cancel() {
+    this.auto?.resetGesture()
     if (this.phase === 'drag' || this.settling) {
       this.drag = null
       this.released = false
@@ -222,15 +248,85 @@ export class GameController {
   private enter(state: Phase) {
     this.phase = state
     this.elapsed = 0
+    this.updateDebug()
+  }
+  private updateDebug() {
+    const y = this.phase === 'home' || this.phase === 'album' ? 83 + layout.mid : this.hud.pauseY
+    this.debug?.layout(y, this.save.testing, this.auto?.progress, this.paused)
+  }
+  private debugAction(action: DebugAction, id: number) {
+    if (action === 'close') return
+    if (action === 'exit') return this.home()
+    this.save.beginTest()
+    if (action === 'auto' || action === 'play') {
+      this.restart(id)
+      if (action === 'auto') this.auto = new AutoPlay(id)
+    } else if (action === 'stop') {
+      this.cancel()
+      this.auto = null
+    } else if (action === 'moves') this.moves += 5
+    else if (action === 'tools') this.uses = this.level.boosts.slice()
+    else if (action === 'win') {
+      this.knit.total = this.knit.shown = this.level.goal
+      for (const s of this.spools) s.wraps = s.capacity
+      this.finish()
+    } else if (action === 'lose') {
+      this.moves = 0
+      this.finish()
+    }
+    this.updateDebug()
+  }
+  private autoStep(dt: number) {
+    if (this.phase === 'win' && this.elapsed >= 2100) {
+      if (this.debug.continuous && this.level.id < last) this.debugAction('auto', this.level.id + 1)
+      else this.debugAction('stop', this.level.id)
+      return
+    }
+    if (this.phase === 'over') return this.debugAction('stop', this.level.id)
+    if (this.phase !== 'ready' && this.phase !== 'drag') return
+    const sample = this.auto.sample(dt * this.debug.speed, this.hand, !!this.drag)
+    if (!sample) return this.debugAction('stop', this.level.id)
+    if (sample.action === 'wait') return
+    const pointer = {
+      stageX: this.root.x + sample.x * this.root.scaleX,
+      stageY: this.root.y + sample.y * this.root.scaleY,
+      touchId: autoTouch,
+    } as Laya.Event
+    if (sample.action === 'pick') this.down(pointer)
+    else if (sample.action === 'move') this.move(pointer)
+    else {
+      if (!this.drag?.valid) return this.debugAction('stop', this.level.id)
+      this.up(pointer)
+    }
   }
   private down(e: Laya.Event) {
     const x = (e.stageX - this.root.x) / this.root.scaleX,
       y = (e.stageY - this.root.y) / this.root.scaleY
     const py = y - layout.mid
+    if (this.debug && !this.paused && e.touchId !== autoTouch) {
+      if (
+        (!this.drag || this.auto) &&
+        this.debug.tap(
+          x,
+          y,
+          this.level.id,
+          this.phase === 'ready',
+          !!this.auto,
+          this.save.testing,
+          (action, id) => this.debugAction(action, id),
+        )
+      )
+        return
+      if (this.auto) {
+        if (this.hud.hitsPause(x, y) && this.phase !== 'win') this.pause()
+        return
+      }
+    }
     if (this.paused) {
       if (x < 130 || x > 620) return
       if (Math.abs(py - resumeY) < 50) {
         this.paused = false
+        this.updateDebug()
         this.hud.show('')
         this.audio.music()
         return
@@ -332,8 +428,9 @@ export class GameController {
         this.rounds = resolve(this.board, this.rng, row).rounds
         this.roundIndex = 0
         this.tutorial.setStep(-1)
-        this.audio.play('Snip')
-        this.clear()
+        this.toolFx.press(1)
+        this.fx.dismissScore()
+        this.clear(true)
       } else {
         this.cutting = false
         this.audio.play('Invalid')
@@ -353,39 +450,47 @@ export class GameController {
   private pause() {
     this.cancel()
     this.paused = true
+    this.updateDebug()
     this.hud.show(this.phase === 'home' ? 'settings' : 'pause')
     this.audio.music(false)
   }
   private boost(i: number) {
+    if (i === 3 && this.toolFx.pendingMoves) return
     if (!this.uses[i] || (i === 2 && !this.history.length)) {
       this.audio.play('Invalid')
       return
     }
     if (i === 1) {
       this.cutting = !this.cutting
-      if (this.cutting) this.fx.popup('Tap a row to snip', layout.top + 145, 38)
+      this.toolFx.press(1)
       this.audio.play('Pickup')
       return
     }
     this.cutting = false
     if (i === 0) {
-      const free = this.hand.map(Boolean)
+      const seed = this.rng.seed
       let hand: Piece[]
       for (let n = 0; n < 24; n++) {
         const next = generate(this.rng, this.level.weights)
-        hand = free.map((v, j) => (v ? next[j] : null))
-        if (playable(this.board, hand) && hand.some((p, j) => p && p.shape !== this.hand[j].shape)) break
+        const candidate = this.hand.map((p, j) => (p ? next[j] : null))
+        if (!playable(this.board, candidate)) continue
+        if (!candidate.some((p) => p && !this.hand.some((old) => old?.shape === p.shape))) continue
+        hand = candidate
+        if (hand.every((p, j) => !p || p.shape !== this.hand[j].shape)) break
       }
-      if (!playable(this.board, hand)) {
+      if (!hand) {
+        this.rng.seed = seed
         this.audio.play('Invalid')
         return
       }
+      this.toolFx.motion = { kind: 'shuffle', old: this.hand }
       this.hand = hand
       this.history = []
       this.dealt = this.now
       this.tutorial.setStep(-1)
     } else if (i === 2) {
       const prev = this.history.pop()
+      this.toolFx.motion = { kind: 'undo', slot: prev.slot, cell: prev.cell }
       this.board = prev.board
       this.hand = prev.hand
       this.rng.seed = prev.seed
@@ -398,14 +503,16 @@ export class GameController {
       this.moves++
       this.score = prev.score
       this.streak = prev.streak
-      this.dealt = this.now
+      this.fx.dismissScore()
+      this.dealt = this.now - 500
     } else this.moves += 5
     this.uses[i]--
-    this.audio.play(['Shuffle', 'Snip', 'Undo', 'Combo1'][i])
-    this.fx.burst(375, layout.tray, 2, 24, 7)
-    this.fx.popup(['Fresh pieces!', '', 'One step back', '+5 moves'][i], layout.top + 334)
+    this.toolFx.press(i)
+    this.audio.play(['Unravel', 'Snip', 'Undo', 'Combo1'][i])
+    if (this.toolFx.motion) this.enter('tool')
   }
   private move(e: Laya.Event) {
+    if (this.debug?.opened) return
     const d = this.drag
     if (!d || this.released || (this.phase !== 'drag' && !this.settling) || e.touchId !== d.id) return
     const x = (e.stageX - this.root.x) / this.root.scaleX,
@@ -425,6 +532,7 @@ export class GameController {
     } else if (d.move(x, y)) this.audio.play('Snap')
   }
   private up(e: Laya.Event) {
+    if (this.debug?.opened) return
     if (
       !this.drag ||
       this.released ||
@@ -452,6 +560,8 @@ export class GameController {
       return
     }
     this.history.push({
+      slot: d.slot,
+      cell: d.x + d.y * 8,
       board: this.board,
       hand: this.hand.slice(),
       score: this.score,
@@ -487,9 +597,9 @@ export class GameController {
       this.save.save()
     }
   }
-  private clear() {
+  private clear(snip = false) {
     const r = this.rounds[this.roundIndex]
-    this.unravel = new YarnUnravelSystem(r, this.level.id <= 3 && this.knit.total === 0, this.spools)
+    this.unravel = new YarnUnravelSystem(r, this.level.id <= 3 && this.knit.total === 0, this.spools, snip)
     if (this.roundIndex === 0) {
       this.drag = null
       if (
@@ -503,7 +613,8 @@ export class GameController {
       }
     }
     this.flights.push(this.unravel)
-    this.fx.clear(r, ++this.streak, this.roundIndex === this.rounds.length - 1)
+    this.streak++
+    if (!snip) this.fx.clear(r, this.streak, this.roundIndex === this.rounds.length - 1)
     this.enter('unravel')
   }
   private finish() {
@@ -533,17 +644,18 @@ export class GameController {
   }
   private revive() {
     this.audio.reset()
-    if (this.moves <= 0) this.moves = 5
-    if (!playable(this.board, this.hand)) {
+    const extra = this.moves <= 0,
+      refill = !playable(this.board, this.hand)
+    if (extra) this.moves = 5
+    if (refill) {
       // A settled board always has a free cell, even if no larger shape fits.
       this.hand = this.hand.map((p, i) => ({ shape: 'one', color: p ? p.color : i }))
-      this.dealt = this.now
+      this.dealt = this.now + dealAt
     }
-    this.journey.node.visible = false
-    this.enter('ready')
-    this.audio.music()
-    this.audio.play('Snap')
-    this.fx.burst(375, layout.tray, 2, 20, 7)
+    this.fx.dismissScore()
+    this.revival = this.journey.startRevival(extra, refill)
+    this.enter('revive')
+    this.audio.play('Revive')
   }
   private result(win: boolean) {
     const id = this.level.id,
@@ -560,11 +672,12 @@ export class GameController {
     this.journey.result(win, this.level, this.knit.total, this.moves, stars)
   }
   private tick() {
-    if (this.paused) return
+    if (this.paused || this.debug?.opened) return
     this.acc += Math.min(64, Laya.timer.delta)
     if (this.acc < 1000 / Config.quality[this.save.data.quality].fps - 1.5) return
     const dt = this.acc
     this.acc = 0
+    if (this.auto) this.autoStep(dt)
     const prev = this.elapsed
     this.elapsed += dt
     this.now += dt
@@ -575,6 +688,20 @@ export class GameController {
     this.render(dt, prev)
     const t = this.elapsed
     switch (this.phase) {
+      case 'revive':
+        if (t >= reviveTime) {
+          this.journey.node.visible = false
+          this.revival = null
+          this.enter('ready')
+          this.audio.music()
+        }
+        break
+      case 'tool':
+        if (t >= this.toolFx.duration) {
+          this.toolFx.motion = null
+          this.enter('ready')
+        }
+        break
       case 'intro':
         if (t >= previewTime) this.enter('ready')
         break
@@ -596,7 +723,9 @@ export class GameController {
         if (prev < u.hold && t >= u.hold) {
           this.audio.play('Unravel')
         }
-        if (prev < 330 && t >= 330) {
+        const cue = u.snip ? sweepEnd : 330
+        if (prev < cue && t >= cue) {
+          if (u.snip) this.fx.clear(r, this.streak, this.rounds.length === 1)
           this.audio.play(
             'Combo' + Math.min(4, Math.max(this.streak - 1, r.reward.level - 1 + 2 * (r.reward.chain - 1))),
           )
@@ -716,6 +845,8 @@ export class GameController {
       )
       if (dragging) trails.restore()
     }
+    if (phase === 'unravel' && this.unravel.snip)
+      drawScissors(this.effects.graphics, this.unravel.round.hit.rows[0], t)
     if (this.settling && dragging) preview(this.glint.graphics, d, this.now)
     if (this.cutting) {
       for (let i = 0; i < 8; i++) {
@@ -723,7 +854,12 @@ export class GameController {
           const y = layout.top + i * 82 + 41
           pic(f, 'badge1', 54, y, 53, 54)
           pic(f, 'icon2', 54, y, 36, 34)
-          for (let j = 0; j < 19; j++) f.drawLine(89 + j * 32, y, 104 + j * 32, y, '#ffedac', 3)
+          const shift = reduced ? 0 : (this.now * 0.048) % 32
+          for (let j = 0; j < 19; j++) {
+            const sx = 81 + j * 32 + shift
+            f.drawLine(sx, y + 1, sx + 15, y + 1, '#673327', 5)
+            f.drawLine(sx, y, sx + 15, y, '#fff2be', 3)
+          }
         }
       }
     }
@@ -733,7 +869,7 @@ export class GameController {
         ? this.tutorial.draw(b, this.glint.graphics, this.hand[target.slot], dt, reduced, dragging)
         : 0
     this.hand.forEach((p, i) => {
-      if (!p || ((dragging || phase === 'return') && i === d.slot)) return
+      if (!p || this.toolFx.hides(i) || ((dragging || phase === 'return') && i === d.slot)) return
       const u = back((this.now - this.dealt - i * 80) / 260),
         h = i === target?.slot ? hint : 0
       if (h) pic(b, 'halo', slotX(i), layout.tray, 222, 220, h)
@@ -757,8 +893,16 @@ export class GameController {
       }
     }
     for (const s of this.spools) s.draw(b, dt, reduced)
+    this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx)
     this.fx.draw(this.effects.graphics, dt)
-    this.hud.update(this.save.data.best, this.moves, dt)
-    this.tools.update(this.uses, this.cutting, this.history.length > 0)
+    if (this.revival) {
+      this.journey.release(t)
+      this.revival.draw(t, this.hand)
+    }
+    const pending = this.revival ? this.revival.pending(t) : this.toolFx.pendingMoves
+    this.hud.update(this.save.data.best, this.moves - pending, dt)
+    const pop = 1 + (this.revival?.extra ? wave((t - 1240) / 350) : this.toolFx.movePulse) * 0.18
+    this.hud.counter.scale(pop, pop)
+    this.tools.update(this.uses, this.cutting, this.history.length > 0, this.toolFx)
   }
 }

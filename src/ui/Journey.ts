@@ -2,6 +2,7 @@ import { label, layer, pic, layout, crop } from './Art'
 import { back, clamp, wave, Config } from '../core/GameConfig'
 import { last, Level, names } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
+import { Revival } from '../feedback/Revival'
 const brown = '#723b26',
   ivory = '#fffbe7'
 function text(n: Laya.Sprite, v: string, x: number, y: number, size: number, c = brown) {
@@ -55,6 +56,7 @@ export class Journey {
   private sparks: Laya.Sprite
   private sheet: Laya.Sprite
   private tangle: Laya.Sprite
+  private knots = [new Laya.Point(), new Laya.Point(), new Laya.Point()]
   private stars: Laya.Sprite[] = []
   constructor(
     parent: Laya.Sprite,
@@ -182,6 +184,25 @@ export class Journey {
     text(n, win ? 'Home' : 'Try again', 375, 1064, 35, '#167161')
     this.sparks = layer(this.node)
   }
+  startRevival(extra: boolean, refill: boolean) {
+    this.sparks.graphics.clear()
+    const origins = this.knots.map((p) => this.tangle.localToGlobal(p, true, this.node))
+    return new Revival(this.sparks, extra, refill, origins)
+  }
+  release(t: number) {
+    const fade = clamp((t - 155) / 240)
+    const press = wave(t / 162)
+    this.action.scale(1 - 0.12 * press, 1 - 0.19 * press)
+    this.tangle.alpha = 1 - clamp((t - 125) / 35)
+    this.sheet.scale(1 - fade * 0.34, 1 - fade * 0.34)
+    this.sheet.alpha = 1 - fade
+    const g = this.node.graphics
+    g.clear()
+    g.save()
+    g.alpha(1 - clamp((t - 625) / 615))
+    g.drawRect(-1300, -1400, 3400, 4100, 'rgba(28,20,46,0.64)')
+    g.restore()
+  }
   private roll(t: number) {
     const g = this.tangle.graphics
     g.clear()
@@ -189,6 +210,7 @@ export class Journey {
     for (let j = 0; j < 3; j++) {
       const x = (j - 1) * 106 + Math.sin(j * 2 + t * 0.003) * 16,
         y = 73 + 23 * (j % 2) + Math.cos(j * 3 + t * 0.004) * 9
+      this.knots[j].setTo(x, y)
       const shade = Config.colors[[0, 3, 4][j]]
       const path = [
         x,

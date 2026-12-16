@@ -36,13 +36,23 @@ export function label(
 export const textures: Record<string, Laya.Texture> = {}
 export async function loadArt() {
   const path = 'resources/yarn/'
-  const [atlas, board, cloth, panel, toys, title, patches] = await Promise.all(
-    ['sprites.png', 'board.png', 'cloth.jpg', 'panel.png', 'toys.png', 'title.png', 'patches.png'].map((f) =>
-      Laya.loader.load(path + f, Laya.Loader.IMAGE),
-    ),
+  const [atlas, board, cloth, panel, toys, title, patches, strands, revive] = await Promise.all(
+    [
+      'sprites.png',
+      'board.png',
+      'cloth.jpg',
+      'panel.png',
+      'toys.png',
+      'title.png',
+      'patches.png',
+      'strands.png',
+      'revive.png',
+    ].map((f) => Laya.loader.load(path + f, Laya.Loader.IMAGE)),
   )
   if (!atlas || !board || !cloth) throw Error('Missing yarn assets')
-  if (!toys || !title || !patches || !panel) throw Error('Missing campaign art')
+  if (!toys || !title || !patches || !panel || !strands || !revive) throw Error('Missing campaign art')
+  textures.revive = revive
+  textures.strands = strands
   textures.title = title
   for (let i = 0; i < 50; i++)
     textures['toy' + (i + 1)] = Laya.Texture.createFromTexture(

@@ -14,6 +14,15 @@
 - 前两关不显示道具。第 3 至 5 关每种道具可用两次，此后每关可用一次。Shuffle 只重抽尚未使用的候选块。Snip 选中后点棋盘上有方块的一行，剪下现有毛线并正常触发重力。Undo 恢复上一步放置前的棋盘、手牌、随机状态、进度、得分和步数。换块和剪行会清空撤回记录。Moves 增加 5 步。
 - `src/ui/Journey.ts` 控制首页、选关、胜利和失败画面。`src/ui/GameHUD.ts` 负责局内关卡信息，`src/ui/ToolBar.ts` 负责底部道具。`src/character/Pattern.ts` 负责棋盘翻面、双针编织和成品展示。
 
+## 调试与自动打关
+
+在 LayaAir IDE 预览或本机 localhost、127.0.0.1 预览时，点右上角 DEBUG 打开面板。其他环境默认隐藏，真机测试可在 `src/core/GameConfig.ts` 把 `debug` 临时设为 `true`。调试操作使用临时存档，点 Exit test 或回首页恢复原有进度。
+
+- 用 ±1 和 ±10 选择关卡。Play level 从头手玩，Auto play 从头按无道具路线演示。One level 只演示当前选择的关卡，点它切换为 To level 50 可连续演示到第 50 关。
+- 自动拖动期间，右上角显示手数。点击暂停后可选 Resume 继续，或 Take over 接手。Speed 在 0.75、1、1.5 倍间切换，仅调整思考和拖动速度。消除、收线和编织仍按正常节奏播放。
+- 等待手动落块时，可测试胜利动画。第 3 关起还可增加 5 步、补满道具或测试失败。面板下半部的按钮只操作当前局。
+- 调整关卡或生成规则后，先复核 `routeMoves`，再运行 `node tools/campaign.cjs --routes` 更新 `src/core/DemoRoutes.ts`。运行 `npm.cmd --prefix tools run test:debug` 检查面板、存档隔离和全关自动拖动。
+
 ## 本地运行和回归
 
 在项目根目录使用 PowerShell。IDE 运行不依赖 tools 的 npm 包。新机器若要使用离线工具和自动测试，先运行 `npm.cmd --prefix tools ci`，浏览器测试需要本地 Chrome。

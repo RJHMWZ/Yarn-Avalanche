@@ -44,6 +44,10 @@ export class FeedbackSystem {
   get quality() {
     return this.save.data.quality
   }
+  dismissScore() {
+    this.noticeAge = Config.feedback.pop
+    this.level = 0
+  }
   popup(msg: string, y: number, size = 40, color = '#fff7c3') {
     this.isScore = false
     this.subScore.text = ''
