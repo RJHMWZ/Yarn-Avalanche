@@ -91,7 +91,8 @@ export class DebugPanel {
         button('Reset all', 521, 797, 272, act('reset'), 1)
         return
       }
-      text('Debug', 375, 241, 54)
+      pic(g, 'patch2', 375, 227, 326, 96)
+      text('Debug', 375, 222, 44, '#fffbed')
       text('Level changes and wins update your save', 375, 300, 26, '#895936')
       text('Level ' + this.selected, 375, 390, 37)
       for (const step of [-10, -1, 1, 10]) {

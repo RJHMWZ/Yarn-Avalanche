@@ -1,7 +1,7 @@
 import { back, clamp, ease, wave } from '../core/GameConfig'
 import { rivals, rankOf } from '../core/Ranking'
 import { AudioManager } from '../services/AudioManager'
-import { layer, label, pic, formatScore } from './Art'
+import { layer, label, pic, crop, formatScore } from './Art'
 
 const ink = '#713a24',
   cream = '#fff9db'
@@ -21,16 +21,56 @@ class Entry {
   private face: Laya.Sprite
   private name: Laya.Text
   private score: Laya.Text
+  private glaze: Laya.Sprite
+  private stripe: Laya.Sprite
   private avatar = 0
   constructor(parent: Laya.Sprite, player = false, podium = 0) {
     const n = (this.node = layer(parent))
     if (podium) {
       n.pos([0, 375, 182, 568][podium], podium === 1 ? 449 : 489)
-      pic(n.graphics, 'RankingPodium_' + podium, 0, 65, 188, 130)
+      // Keep the fabric pennant and rod, trimming the rectangular stand behind them.
+      const key = 'RankingPodium_' + podium
+      crop(n.graphics, key, -94, 0, 188, 130, 0, 0, 1, 0.1)
+      crop(n.graphics, key, -94, 0, 188, 130, 0.102, 0.1, 0.895, 0.73)
+      n.graphics.drawPoly(
+        0,
+        0,
+        [-74, 92, 74, 92, 74, 102, 0, 121, -74, 102],
+        ['', '#ffca28', '#aad4e9', '#c28b51'][podium],
+        '#69351e',
+        3,
+      )
+      n.graphics.drawPoly(
+        0,
+        0,
+        [-66, 93, 66, 93, 66, 97, 0, 114, -66, 97],
+        ['', '#ad2923', '#3066ad', '#508f2a'][podium],
+      )
       this.face = layer(n)
       this.face.y = -54
-      this.name = caption(n, 0, 33, 26, '', cream)
-      this.score = caption(n, 0, 68, 25, '', cream)
+      this.name = caption(n, 0, 31, 26, '', cream)
+      const g = n.graphics
+      const thread = ['', '#ffcf52', '#c1ebff', '#ffc290'][podium]
+      const cloth = ['', '#7c251c', '#183d66', '#29462b'][podium]
+      g.drawRoundRect(-83, 53, 166, 54, 17, 17, 17, 17, '#69351e')
+      g.drawRoundRect(-83, 50, 166, 53, 17, 17, 17, 17, cloth, thread, 4)
+      for (const y of [56, 97]) {
+        for (let x = -67; x < 67; x += 12) g.drawLine(x, y, x + 6, y, thread, 2)
+      }
+      this.score = caption(n, 0, 76, 36, '', podium === 1 ? '#ffdf55' : '#fff1a3')
+      this.score.stroke = 3
+      this.score.strokeColor = '#49200f'
+      this.glaze = layer(n)
+      this.glaze.pos(0, 76)
+      const mask = new Laya.Sprite()
+      mask.graphics.drawRoundRect(-83, -26, 166, 53, 17, 17, 17, 17, '#ffffff')
+      this.glaze.mask = mask
+      this.stripe = layer(this.glaze)
+      const light = this.stripe.graphics
+      for (const w of [31, 25, 19, 14, 10, 6]) {
+        light.drawPoly(0, 0, [16 - w, -28, 16 + w, -28, w - 16, 28, -16 - w, 28], 'rgba(255,249,200,0.085)')
+      }
+      light.drawPoly(0, 0, [48, -28, 52, -28, 20, 28, 16, 28], 'rgba(255,255,230,0.21)')
       pic(n.graphics, 'badge' + [0, 3, 2, 1][podium], -60, -28, 54, 55)
       caption(n, -60, -30, 30, String(podium), cream)
     } else {
@@ -43,10 +83,19 @@ class Entry {
       this.score = caption(n, 185, -3, 33, '', c)
     }
   }
+  sweep(age: number) {
+    this.glaze.visible = age >= 0 && age < 740
+    if (this.glaze.visible) this.stripe.x = -138 + (276 * age) / 740
+  }
   set(rank: number, name: string, score: number, avatar: number) {
     if (this.rank) this.rank.text = String(rank)
-    this.score.text = formatScore(score)
-    if (!this.rank) this.score.fontSize = Math.min(25, Math.floor(190 / this.score.text.length))
+    const value = formatScore(score)
+    if (!this.rank && this.score.text.length !== value.length) {
+      // Arial digits are tabular. A comma occupies half a digit.
+      const units = (value.length - Math.floor((value.length - 1) / 4) * 0.5) * 0.56
+      this.score.fontSize = Math.min(rank === 1 ? 39 : 36, Math.floor(143 / units))
+    }
+    this.score.text = value
     this.name.text = name
     if (avatar !== this.avatar) {
       this.avatar = avatar
@@ -59,9 +108,12 @@ class Entry {
 
 export class Leaderboard {
   private sheet: Laya.Sprite
+  private title: Laya.Text
+  private milestone: number
   private earned: Laya.Text
   private gainBadge: Laya.Sprite
   private arrow: Laya.Sprite
+  private goldTips: Laya.Sprite[] = []
   private highlight: Laya.Sprite
   private highlightText: Laya.Text
   private sheen: Laya.Sprite
@@ -92,7 +144,8 @@ export class Leaderboard {
     pic(g, 'panel', 375, 679, 710, 1168)
     pic(g, 'patch0', 375, 133, 564, 129)
     pic(g, 'Icon_Trophy_Gold_l', 168, 129, 91, 67)
-    caption(n, 413, 127, 51, 'Leaderboard', cream)
+    this.title = caption(n, 413, 127, 50, 'Local ranking', cream)
+    this.milestone = [1, 3, 10, 50, 100, 500].find((place) => this.start > place && this.end <= place)
     pic(g, 'star', 163, 259, 66)
     this.earned = caption(n, 311, 259, points >= 10000 ? 48 : 56, '', '#a4471d')
     for (let i = -2; i <= 2; i++) {
@@ -100,23 +153,27 @@ export class Leaderboard {
     }
     this.gainBadge = layer(n)
     this.gainBadge.pos(565, 259)
-    const teal = '#087c6c'
     this.arrow = layer(this.gainBadge)
-    const drawRise = (parent: Laya.Sprite, highlight = false) => {
+    const chevron = (parent: Laya.Sprite, y: number, color: string, width = 11) => {
       const g = parent.graphics
-      for (const y of [-11, 10]) {
-        const color = highlight ? '#fffbd2' : y < 0 ? teal : '#21aa8c'
-        g.drawLine(-18, y + 6, 0, y - 7, color, 10)
-        g.drawLine(0, y - 7, 18, y + 6, color, 10)
-        for (const x of [-18, 0, 18]) g.drawCircle(x, y + (x ? 6 : -7), 5, color)
-      }
+      g.drawLine(-18, y + 6, 0, y - 7, color, width)
+      g.drawLine(0, y - 7, 18, y + 6, color, width)
+      for (const x of [-18, 0, 18]) g.drawCircle(x, y + (x ? 6 : -7), width / 2, color)
     }
-    drawRise(this.arrow)
-    this.gain = caption(this.gainBadge, 28, 0, 56, '', teal)
+    this.gain = caption(this.gainBadge, 28, 0, 56, '', '#ffda43')
+    this.gain.stroke = 4
+    this.gain.strokeColor = '#914512'
     // Keep the moving highlight within the glyphs and chevrons.
     const surface = layer(this.gainBadge)
     const mark = layer(surface)
-    drawRise(mark, true)
+    for (const y of [11, -11]) {
+      chevron(this.arrow, y + 1, '#ab491a', 15)
+      chevron(this.arrow, y, '#f34730')
+      const gold = layer(this.arrow)
+      chevron(gold, y, '#ffcf27')
+      this.goldTips.push(gold)
+      chevron(mark, y, '#fffbd2')
+    }
     mark.pos(-39, 0)
     this.highlightText = caption(surface, 28, 0, 56, '', '#fffbd2')
     this.sheen = new Laya.Sprite()
@@ -147,6 +204,15 @@ export class Leaderboard {
     this.highlight.visible = this.sheen.visible = this.start > this.end && sweep >= 0 && sweep < 1
     if (this.sheen.visible) this.sheen.x = 350 * sweep - 175
     this.arrow.pos(-39, -5 * bounce)
+    // The lower chevron lights first, then the upper one takes over.
+    const glow = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 1500)
+    this.goldTips[0].alpha = glow
+    this.goldTips[1].alpha = 1 - glow
+    // Sweep from left to right, including after the ranking has settled.
+    const pass = (t - 460) % 3600
+    this.podium[1].sweep(pass)
+    this.podium[0].sweep(pass - 480)
+    this.podium[2].sweep(pass - 960)
     if (t > 3100 && this.landed) {
       this.sparks.graphics.clear()
       return
@@ -160,6 +226,20 @@ export class Leaderboard {
     const diff = this.start - rank
     this.earned.text = '+' + formatScore(Math.round(this.points * ease((t - 175) / 610)))
     this.arrow.visible = diff > 0
+    if (this.milestone && spin === 1) {
+      const prominence =
+        this.milestone === 1
+          ? 1
+          : this.milestone <= 3
+            ? 0.85
+            : this.milestone <= 10
+              ? 0.7
+              : this.milestone <= 50
+                ? 0.55
+                : 0.4
+      this.title.scale(1 + 0.13 * bounce * prominence, 1 + 0.13 * bounce * prominence)
+      this.title.color = this.milestone <= 3 ? '#ffe979' : '#fff9db'
+    }
     this.gain.x = diff ? 28 : 0
     this.gain.text = diff ? String(diff) : '#' + rank
     this.gain.fontSize = diff ? (diff >= 100 ? 48 : 56) : 44
@@ -173,6 +253,7 @@ export class Leaderboard {
     if (!this.landed && spin === 1) {
       this.landed = true
       this.audio.play(diff ? 'Stars3' : 'Stars1')
+      if (this.milestone) this.title.text = this.milestone === 1 ? 'No. 1!' : 'Top ' + this.milestone + '!'
     }
     // Follow actual score thresholds even when a single win crosses dozens of rows.
     const lower = rivals[rank - 1]?.score || 0
@@ -210,6 +291,13 @@ export class Leaderboard {
     this.player.set(rank, 'You', score, this.avatar)
     const g = this.sparks.graphics
     g.clear()
+    if (this.milestone && bounce > 0) {
+      const count = this.milestone <= 3 ? 5 : this.milestone <= 10 ? 4 : this.milestone <= 50 ? 3 : 2
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * (i + 0.5)) / count
+        pic(g, 'star', 375 + 210 * Math.cos(a), 115 - 84 * Math.sin(a) * bounce, 46 * bounce)
+      }
+    }
     const cx = rank > 3 ? 375 : this.podium[rank - 1].node.x
     const cy = rank > 3 ? y : this.podium[rank - 1].node.y - 54
     for (let i = 0; i < 12; i++) {

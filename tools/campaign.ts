@@ -58,7 +58,7 @@ function attempt(id: number, seed: number, trial: number) {
     }
     if (key < 0) return null
     path.push([slot, key])
-    const res = resolve(place(board, hand[slot], key % 8, key >> 3), rng)
+    const res = resolve(place(board, hand[slot], key % 8, key >> 3))
     board = res.board
     hand[slot] = null
     for (const a of res.rounds) yarn += a.hit.cells.length
@@ -100,10 +100,12 @@ for (let id = 1; id <= last; id++) {
   if (!search) {
     assert.equal(route.length, routeMoves[id - 1], 'Recheck move budget for level ' + id)
     const remaining = rules(id).moves - route.length
-    assert(id <= 2 ? remaining === 0 : remaining >= 3 && remaining <= 5)
+    assert(id <= 2 ? remaining === 0 : remaining >= 2 && remaining <= 4)
     assert.equal(starsForWin(id, remaining), 3)
     if (id > 2) {
-      assert.equal(starsForWin(id, remaining - 2), 2)
+      assert.equal(starsForWin(id, Math.floor(remaining / 2)), 2)
+      assert.equal(rules(id).bonusMoves, id === 3 ? 5 : 2)
+      assert(rules(id).boosts.every((n) => n === (id === 3 ? 2 : 1)))
       assert.equal(starsForWin(id, 0), 1)
     }
   }

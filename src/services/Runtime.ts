@@ -1,0 +1,45 @@
+import { clamp } from '../core/GameConfig'
+
+export function runtimeAPI() {
+  const host = globalThis as any
+  return host.TTMinis?.game ?? host.tt
+}
+export function insets(api: any, height: number) {
+  let info, menu
+  try {
+    info = api?.getSystemInfoSync?.()
+  } catch {}
+  try {
+    menu = api?.getMenuButtonBoundingClientRect?.() ?? api?.getMenuButtonLayout?.()
+  } catch {}
+  const h = info?.screenHeight || info?.windowHeight
+  if (!(h > 0)) return { top: 0, bottom: 0 }
+  const safe = info.safeArea
+  const top = Math.max(safe?.top || 0, menu?.bottom ? menu.bottom + 4 : 0)
+  return {
+    top: height * clamp(top / h, 0, 0.25),
+    bottom: height * clamp(1 - (safe?.bottom || h) / h, 0, 0.2),
+  }
+}
+
+// Count slow windows, not individual GC spikes. Recovery needs a longer stable period.
+export class FrameBudget {
+  private elapsed = 0
+  private frames = 0
+  private votes = 0
+  sample(ms: number, quality: number) {
+    if (ms <= 0 || ms > 250) return quality
+    this.elapsed += ms
+    this.frames++
+    if (this.elapsed < 1200) return quality
+    const mean = this.elapsed / this.frames
+    this.elapsed = this.frames = 0
+    const vote = mean > (quality === 2 ? 24 : 31) ? -1 : mean < 20 ? 1 : 0
+    this.votes = vote === 0 ? 0 : vote * this.votes > 0 ? this.votes + vote : vote
+    if (this.votes <= -2 || this.votes >= 5) {
+      this.votes = 0
+      return clamp(quality + vote, 0, 2)
+    }
+    return quality
+  }
+}

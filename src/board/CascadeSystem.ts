@@ -1,6 +1,5 @@
 import { Board, lines } from './BoardModel'
 import { GravitySystem } from './GravitySystem'
-import { Random } from '../core/GameConfig'
 import { combo } from '../feedback/ComboSystem'
 export function patchCells(board: Board, center: number) {
   if (center < 0 || center >= 64) return []
@@ -11,8 +10,8 @@ export function patchCells(board: Board, center: number) {
   }, [])
 }
 
-export function resolve(board: Board, r: Random, tool?: number | { center: number }) {
-  const gravity = new GravitySystem(r),
+export function resolve(board: Board, tool?: number | { center: number }) {
+  const gravity = new GravitySystem(),
     rounds: Round[] = []
   let hit = lines(board)
   if (typeof tool === 'object') {

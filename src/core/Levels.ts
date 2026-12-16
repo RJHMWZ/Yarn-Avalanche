@@ -9,19 +9,26 @@ export const names =
 export const last = names.length
 // Shortest observed booster-free routes from 1024 trials per fixed opening (tools/campaign.ts).
 export const routeMoves = [
-  1, 2, 4, 5, 7, 9, 10, 11, 13, 10,
-  14, 12, 13, 14, 15, 16, 18, 16, 16, 21,
-  16, 18, 19, 19, 21, 20, 22, 22, 22, 21,
-  25, 23, 25, 25, 29, 28, 28, 29, 26, 26,
-  27, 29, 31, 31, 34, 33, 31, 31, 35, 35,
+  1, 2, 8, 8, 12, 12, 16, 14, 14, 16, 18, 18, 20, 22, 24, 25, 23, 25, 28, 25, 26, 28, 28, 31, 37, 28, 34, 31,
+  31, 33, 34, 34, 38, 35, 37, 41, 38, 42, 37, 38, 43, 44, 42, 44, 47, 45, 43, 46, 47, 45,
+]
+// Extra turns above the verified route, grouped by chapters of ten.
+// Tune by opening: the same allowance can have very different effects after a cascade.
+// prettier-ignore
+const allowances = [
+  0, 0, 4, 2, 3, 2, 4, 2, 2, 2,
+  2, 3, 2, 4, 2, 2, 2, 2, 2, 3,
+  2, 2, 3, 2, 3, 4, 2, 2, 2, 2,
+  2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+  2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
 ]
 function spareMoves(id: number) {
-  return id <= 2 ? 0 : id <= 5 ? 3 : id <= 30 ? 4 : 5
+  return allowances[id - 1]
 }
 export function starsForWin(id: number, remaining: number) {
   if (id <= 2) return 3
   const margin = spareMoves(id)
-  return 1 + Number(remaining >= Math.floor(margin / 2)) + Number(remaining >= margin - 1)
+  return 1 + Number(remaining >= Math.floor(margin / 2)) + Number(remaining >= Math.max(2, margin - 1))
 }
 export function rules(id: number) {
   const easy = id <= 5,
@@ -33,8 +40,9 @@ export function rules(id: number) {
     moves: routeMoves[id - 1] + spareMoves(id),
     weights: easy ? [46, 46, 8, 0] : [24 - 17 * t, 39 - 13 * t, 25 + 10 * t, 12 + 20 * t],
     density: easy ? 27 + id : 30 + Math.floor(t * 10),
-    boosts: easy ? [2, 2, 2, 2, 2] : [1, 1, 1, 1, 1],
-    tier: easy ? 'Easy' : id <= 20 ? 'Hard' : id <= 35 ? 'Expert' : 'Master',
+    bonusMoves: id <= 3 ? 5 : 2,
+    boosts: id <= 3 ? [2, 2, 2, 2, 2] : [1, 1, 1, 1, 1],
+    tier: id <= 3 ? 'Easy' : id <= 20 ? 'Hard' : id <= 35 ? 'Expert' : 'Master',
   }
 }
 export type Level = ReturnType<typeof rules>
@@ -55,19 +63,19 @@ export function startLevel(id: number, seed = Config.seed || seeds[id - 1]) {
     return { level, rng, board, hand: [null, { shape: 'box', color: 2 }, null] }
   }
   if (id === 2) {
-    // Seven populated columns pull in two reserve cells after the first row clears.
-    // The next two rows fall away, leaving a vertical gap at the right edge.
+    // The first row releases two more rows from the existing fabric.
+    // Three rows remain open on the right for the second piece.
     const board = opening([
-      '00..11..',
-      '..33442.',
-      '2255002.',
-      '........',
+      '..22110.',
+      '00..4411',
+      '2255..2.',
+      '.33550..',
       '3..44551',
-      '550011..',
-      '4411..2.',
-      '1133552.',
+      '5..01122',
+      '4411122.',
+      '11335...',
     ])
-    return { level, rng, board, hand: [{ shape: 'bar2', color: 3 }, null, { shape: 'bar21', color: 2 }] }
+    return { level, rng, board, hand: [{ shape: 'bar2', color: 3 }, null, { shape: 'bar31', color: 2 }] }
   }
   if (id === 3) return { board: opening(), hand: Config.first.slice(), rng, level }
   // Colored groups read as connected bits of fabric. Non-empty spaces are chosen without replacement.
@@ -79,7 +87,34 @@ export function startLevel(id: number, seed = Config.seed || seeds[id - 1]) {
       const j = cells.splice(Math.floor(rng.next() * cells.length), 1)[0]
       board[j] = (Math.floor((j % 8) / 2) + 3 * Math.floor(j / 16) + id) % 6
     }
-    if (id <= 5) {
+    if (id === 6 || (id >= 10 && id % 10 === 0)) {
+      // One square joins two open rows and two columns.
+      const x = 2 + ((id / 2) % 3),
+        y = 2 + (id % 3)
+      for (let i = 0; i < 64; i++) {
+        const a = Math.abs((i % 8) - x - 0.5) < 1,
+          b = Math.abs((i >> 3) - y - 0.5) < 1
+        if (a || b) board[i] = a && b ? -1 : ((i % 8) + (i >> 3) + id) % 6
+      }
+      hand[1] = { shape: 'box', color: 3 }
+    } else if (id === 8 || (id % 10 === 5 && id > 5)) {
+      // Mirrored fabric with a paired opening in the lower half.
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) board[y * 8 + 7 - x] = board[y * 8 + x]
+      for (let x = 0; x < 8; x++) board[40 + x] = x === 3 || x === 4 ? -1 : (id + Math.min(x, 7 - x)) % 6
+      hand[0] = { shape: 'bar2', color: 2 }
+    } else if (id === 5 || (id > 10 && id % 10 === 2)) {
+      // Three terraced pairs, alternating the direction in later chapters.
+      const reverse = id === 22 || id === 42
+      for (let row = 0; row < 3; row++) {
+        for (let x = 0; x < 8; x++)
+          board[(row + 5) * 8 + (reverse ? 7 - x : x)] = x < 2 * (row + 1) ? (id + row) % 6 : -1
+      }
+      hand[0] = { shape: 'bar2', color: 2 }
+    } else if (id === 7 || id === 9) {
+      const col = id === 7 ? 2 : 5
+      for (let y = 0; y < 8; y++) board[y * 8 + col] = y >= 3 && y < 6 ? -1 : (id + (y >> 1)) % 6
+      hand[2] = { shape: 'bar31', color: 4 }
+    } else if (id <= 5) {
       const row = (id + 2) % 8,
         col = (id * 3) % 7
       for (let x = 0; x < 8; x++) board[row * 8 + x] = x === col || x === col + 1 ? -1 : (id + (x >> 1)) % 6

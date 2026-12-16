@@ -2,9 +2,23 @@ import { G, layout, pic, textures } from '../ui/Art'
 import { back, clamp, ease, wave } from '../core/GameConfig'
 import { YarnSpool } from '../yarn/YarnSpool'
 import { YarnRibbon } from '../yarn/YarnRibbon'
-import { needleTurns } from './NeedleTurns'
+import { needleTurns, outlines, swatches } from './NeedleTurns'
 
-export const sewingTime = 4050
+export const sewingTime = 3340
+
+// Eye positions in the first ten 200px atlas cells. Koala already has closed eyes.
+const eyes = [
+  [85, 144, 92],
+  [80, 135, 96],
+  [68, 130, 88],
+  [76, 135, 92],
+  [66, 124, 96],
+  [70, 145, 86],
+  [72, 131, 87],
+  [71, 132, 91],
+  null,
+  [54, 129, 88],
+]
 
 export function patternFace(
   g: G,
@@ -13,6 +27,7 @@ export function patternFace(
   lift: number,
   reduced: boolean,
   paint: typeof pic = pic,
+  seam = (x: number, y: number, u: number, v: number) => g.drawLine(x, y, u, v, '#a4dad7', 3),
 ) {
   const y = layout.top + 328
   const key = 'toy' + id
@@ -36,8 +51,43 @@ export function patternFace(
       paint(g, 'shine', 375 + r * Math.cos(a), cy + r * Math.sin(a), w, w, 1, '#fff5ac')
     }
   }
-  if (progress === 1) paint(g, key, 375, cy, size)
-  else paint(g, key, 375, cy, size, size, 0.32, '#a5d7df')
+  if (progress === 1) {
+    const hop = reduced ? 0 : wave((lift - 430) / 480)
+    const tilt = (id % 2 ? 1 : -1) * (0.043 + 0.012 * (id % 5)) * hop
+    const landing = reduced ? 0 : wave((lift - 845) / 205)
+    g.save()
+    g.translate(375, cy - (14 + (id % 4) * 4) * hop + 9 * landing)
+    g.scale(1 + 0.038 * landing, 1 - 0.038 * landing)
+    g.rotate(tilt)
+    if (!reduced && lift < 690) {
+      const glow = wave(lift / 690)
+      paint(g, key, 0, 0, size + 24 * glow, size + 24 * glow, 0.72 * glow, '#ffcf64')
+    }
+    paint(g, key, 0, 0, size)
+    const eye = eyes[id - 1]
+    if (eye && !reduced)
+      for (let i = 0; i < 2; i++) {
+        const sparkle = wave((lift - 535 - i * 92) / 360)
+        pic(g, 'shine', ((eye[i] - 102) * size) / 200, ((eye[2] - 103) * size) / 200, 38 * sparkle)
+      }
+    g.restore()
+    if (!reduced) {
+      const f = clamp((lift - 470) / 820)
+      for (const side of [-1, 1]) {
+        const k = wave(f) * (side === 1 ? 58 : 39)
+        pic(g, 'heart', 375 + side * (210 + 44 * f), cy - 95 - 150 * f + (side === 1 ? 0 : 42), k, k, wave(f))
+      }
+    }
+  } else {
+    paint(g, key, 375, cy, size, size, 0.3, '#000000')
+    const path = outlines[id - 1]
+    const left = 375 - size / 2,
+      top = cy - size / 2,
+      k = size / 200
+    for (let i = 0; i < path.length; i += 4) {
+      seam(left + path[i] * k, top + path[i + 1] * k, left + path[i + 2] * k, top + path[i + 3] * k)
+    }
+  }
 }
 
 // The leading edge follows the needle. Adjacent strips share vertices and UVs
@@ -104,7 +154,9 @@ export function sewPattern(
   }
   g.drawTriangles(tex, 0, 0, vertices, uv, indices, null, 1)
   const y = top + 520 * clamp(edge((x - 115) / 520), path[path.length - 1] / 200, path[1] / 200)
-  const beat = Math.sin(t * 0.041)
+  const beat = Math.sin(turn * Math.PI * 10)
+  const finish = clamp((t - (sewingTime - 500)) / 350)
+  const tension = (1 - finish) * (1 - 0.16 * Math.cos(turn * Math.PI * 2))
   for (const s of spools) {
     const c = s.color,
       local = t - c * 26
@@ -119,10 +171,10 @@ export function sewPattern(
       s.threadY,
       x + (c - 2.5) * 4,
       y,
-      -side * 45 * spread,
-      ((c - 2.5) * 52 + beat * 7) * spread,
+      -side * 45 * spread * tension,
+      ((c - 2.5) * 52 + beat * 7) * spread * tension,
       c,
-      13,
+      16 + 1.3 * Math.sin(turn * 4 + c),
       t,
       quality,
       tail,
@@ -139,14 +191,18 @@ export function sewPattern(
     if (offset > Math.abs(span * across * 2.6)) continue
     const px = x - slope * offset
     const py = top + 520 * edge((px - 115) / 520)
-    g.drawCurves(px, py, [-6, 0, 0, 15 - i, 6, 0], 'rgba(255,234,177,0.8)', 3)
+    const height = (18 - i * 2 + beat * 2) * (1 - finish)
+    const loop = [-7, 0, -5, height, 0, height, 6, height, 7, 0]
+    const color = swatches[id - 1][row * 6 + clamp(Math.floor(((px - 115) * 6) / 520), 0, 5)]
+    g.drawCurves(px, py + 1, loop, '#985324', 6)
+    g.drawCurves(px, py, loop, color, 4)
   }
   // Two polished needles cross at the active loop.
   for (const side of [-1, 1]) {
     const hx = clamp(x + side * (75 + beat * 10), 58, 692),
       hy = Math.max(layout.top + 14, y - 72 + side * beat * 16)
-    const tx = x - side * 11,
-      ty = y + 10
+    const tx = x - side * (11 + 7 * beat - finish * 25),
+      ty = y + 10 - 28 * finish
     g.drawLine(hx, hy, tx, ty, '#813f1e', 10)
     g.drawLine(hx, hy - 1, tx, ty - 1, '#e99442', 7)
     g.drawLine(hx, hy - 3, tx, ty - 3, '#ffe7a3', 3)
@@ -155,6 +211,6 @@ export function sewPattern(
     g.drawCircle(hx - 3, hy - 5, 3, '#fff6c7')
   }
   pic(g, 'halo', x, y, 110, 68, 0.9, '#ffda70')
-  pic(g, 'shine', x, y, 28 + 9 * beat)
+  pic(g, 'shine', x, y, 28 + 9 * beat + 56 * wave(finish))
   g.restore()
 }

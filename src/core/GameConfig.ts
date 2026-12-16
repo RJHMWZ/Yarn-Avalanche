@@ -4,12 +4,7 @@ export const Config = {
   colors: ['#ff5971', '#ffca39', '#39dc9e', '#41c8ff', '#bc88ff', '#ff8837'],
   weights: [30, 40, 20, 10],
   seed: 0,
-  // Reserves are budgeted per player move, not per line.
   advanced: true,
-  reserve: true,
-  reserveWaves: 1,
-  reserveDepth: 2,
-  reserveCap: 4,
   feedback: { pop: 900, celebrate: 1400, purr: 425, fastPurr: 190, fastKnit: 490, needle: 142 },
   score: { place: 5, cell: 10, lines: [1, 1.5, 2, 3, 4], chains: [1, 1.5, 2, 2.5, 3], empty: 500 },
   // Cumulative milestones for left ear, right ear, body and tail.
@@ -36,7 +31,6 @@ export const Config = {
     fall: 104,
     bounce: 148,
     slide: 172,
-    feed: 215,
     knit: 670,
     zoom: [0, 0.022, 0.034, 0.044, 0.05],
     shake: [0, 0, 3, 5, 7],

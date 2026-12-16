@@ -57,9 +57,10 @@ export class DragController {
     this.valid = ok
     this.x = x
     this.y = y
-    this.angle = clamp((cx - this.cx) * 0.12 + (cy - this.cy) * 0.025, -a.tilt, a.tilt)
-    this.cx = cx + (ok ? (47 + x * 82 + s.w * 41 - cx) * a.snap : 0)
-    this.cy = cy + (ok ? (layout.top + y * 82 + s.h * 41 - cy) * a.snap : 0)
+    this.angle = !this.age ? 0 : clamp((cx - this.cx) * 0.12 + (cy - this.cy) * 0.025, -a.tilt, a.tilt)
+    const snap = this.hit?.count ? 0.55 : a.snap
+    this.cx = cx + (ok ? (47 + x * 82 + s.w * 41 - cx) * snap : 0)
+    this.cy = cy + (ok ? (layout.top + y * 82 + s.h * 41 - cy) * snap : 0)
     return changed && ok
   }
   draw(n: Laya.Sprite, returnTime = -1) {
@@ -70,7 +71,11 @@ export class DragController {
     n.rotation = this.angle * k
     this.angle *= 0.72
     const u = unit(this.piece),
-      stretch = Math.sin(lift * Math.PI) * 0.05
+      stretch =
+        Math.sin(lift * Math.PI) * 0.068 -
+        (this.valid && returnTime < 0
+          ? 0.032 * Math.sin(Math.PI * clamp((this.age - this.changed) / 155))
+          : 0)
     n.scale(1 - stretch, 1 + stretch)
     drawPiece(n.graphics, this.piece, 0, 0, u + (82 - u) * k, 1 + 3 * k)
   }

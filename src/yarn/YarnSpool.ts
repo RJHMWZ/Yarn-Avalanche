@@ -99,7 +99,7 @@ export class YarnSpool {
     if (progress < 1) this.wind(0.7)
     else this.wound = 0
   }
-  draw(g: G, dt: number, reduced: boolean) {
+  draw(g: G, dt: number, reduced: boolean, finale = -1) {
     this.speed += (this.power - this.speed) * Math.min(1, dt / (this.power ? 55 : 175))
     this.power = 0
     this.angle += dt * 0.023 * this.speed
@@ -147,8 +147,14 @@ export class YarnSpool {
           pic(g, 'halo', x + Math.cos(a) * w * 0.35, y + 30 - height / 2, 16, height, clamp(k * 0.45))
       }
     }
-    if (this.full) tieBow(g, x, y, this.color, reduced ? 900 : this.fullAge)
-    else if (this.wound && this.thickness > 0.9 && !reduced)
+    if (this.full) {
+      const beat = reduced ? 0 : wave((finale - this.color * 66) / 270)
+      tieBow(g, x, y - 10 * beat, this.color, reduced ? 900 : this.fullAge)
+      if (beat > 0) {
+        pic(g, 'halo', x, y - 18, 128, 118, beat * 0.75, '#ffdc5c')
+        pic(g, 'shine', x + 25, y - 35 - 14 * beat, 51 * beat)
+      }
+    } else if (this.wound && this.thickness > 0.9 && !reduced)
       tieBow(g, x, y, this.color, 900, (1 - this.thickness) * 10)
   }
 }

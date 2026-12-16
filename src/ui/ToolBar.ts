@@ -7,7 +7,7 @@ export class ToolBar {
   values: Laya.Text[] = []
   badges: Laya.Sprite[] = []
   private shuffle: Laya.Sprite
-  constructor(parent: Laya.Sprite) {
+  constructor(parent: Laya.Sprite, bonusMoves: number) {
     const n = (this.node = layer(parent))
     for (let i = 0; i < badges.length; i++) {
       const b = layer(n)
@@ -22,7 +22,7 @@ export class ToolBar {
         pic(g, 'shine', 30, -31, 39)
       } else if (i === 3) {
         const t = label(b, 0, -3, 39)
-        t.text = '+5'
+        t.text = '+' + bonusMoves
         t.stroke = 3
         t.strokeColor = '#14594f'
       } else if (i === 0) {

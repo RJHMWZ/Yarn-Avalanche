@@ -21,17 +21,20 @@ export function tension(g: G, hit: Lines, time: number, strength = 1) {
     g.drawRoundRect(47, layout.top, 656, 656, 24, 24, 24, 24, null, '#ffe579', 6)
     return
   }
-  const sag = 16 * (1 - clamp(time / 170))
+  const sag = 18 * (1 - clamp(time / 170)) - 3 * wave((time - 170) / 120)
   function line(id: number, h: boolean) {
     const base = h ? Y(id * 8) : X(id),
       start = h ? 47 : layout.top
-    for (let j = 0; j < 16; j++) {
-      const x = start + j * 41,
-        y = base + sag * Math.sin((j * Math.PI) / 16),
-        ny = base + sag * Math.sin(((j + 1) * Math.PI) / 16)
-      pic(g, 'halo', h ? x + 20 : y, h ? y : x + 20, h ? 103 : 36, h ? 36 : 103, 0.64, '#ffeb63')
-      g.drawLine(h ? x : y, h ? y : x, h ? x + 41 : ny, h ? ny : x + 41, '#ffae28', 6 * strength)
-      g.drawLine(h ? x : y, h ? y : x, h ? x + 41 : ny, h ? ny : x + 41, '#fffacc', 2 * strength)
+    const steps = Math.abs(sag) < 0.01 ? 1 : 16
+    for (let j = 0; j < steps; j++) {
+      const step = 656 / steps,
+        x = start + j * step,
+        y = base + sag * Math.sin((j * Math.PI) / steps),
+        ny = base + sag * Math.sin(((j + 1) * Math.PI) / steps)
+      if (steps > 1)
+        pic(g, 'halo', h ? x + 20 : y, h ? y : x + 20, h ? 103 : 36, h ? 36 : 103, 0.64, '#ffeb63')
+      g.drawLine(h ? x : y, h ? y : x, h ? x + step : ny, h ? ny : x + step, '#ffae28', 6 * strength)
+      g.drawLine(h ? x : y, h ? y : x, h ? x + step : ny, h ? ny : x + step, '#fffacc', 2 * strength)
     }
     for (let j = 0; j < 8; j++) {
       const d = (time * 0.66 + j * 82) % 656,
@@ -39,10 +42,10 @@ export function tension(g: G, hit: Lines, time: number, strength = 1) {
       pic(g, 'halo', h ? start + d : y, h ? y : start + d, h ? 49 : 16, h ? 16 : 49, 0.96, '#fff4ac')
       for (let k = -1; k <= 1; k += 2) {
         const b = base + k * 40
-        for (let m = 0; m < 3; m++) {
-          const a = start + j * 82 + 5 + m * 27
-          g.drawLine(h ? a : b, h ? b : a, h ? a + 15 : b, h ? b : a + 15, '#ffbf37', 5 * strength)
-          g.drawLine(h ? a : b, h ? b : a, h ? a + 15 : b, h ? b : a + 15, '#fff9ab', 3 * strength)
+        for (let m = 0; m < 2; m++) {
+          const a = start + j * 82 + 6 + m * 41
+          g.drawLine(h ? a : b, h ? b : a, h ? a + 24 : b, h ? b : a + 24, '#ffbf37', 5 * strength)
+          g.drawLine(h ? a : b, h ? b : a, h ? a + 24 : b, h ? b : a + 24, '#fff9ab', 3 * strength)
         }
         const z = (time * 0.29 + j * 82) % 656
         pic(g, 'halo', h ? start + z : b, h ? b : start + z, 48, 48, 0.65, '#ffda44')
@@ -88,14 +91,19 @@ export function clearPreview(g: G, cx: number, cy: number, age: number, reduced:
     g.save()
     g.translate(375, top + 328)
     g.rotate((side * Math.PI) / 2)
-    for (let j = 0; j < 32; j++) {
-      const x = -310 + j * 20
-      const u = (t / 1200 + 1 - j / 32) % 1
-      g.drawLine(x, -321, x + 12, -321, '#fff1a8', 3)
+    for (let j = 0; j < 22; j++) {
+      const x = -310 + j * 29
+      const u = (t / 1200 + 1 - j / 22) % 1
+      g.drawLine(x, -317, x + 17, -324, u < 0.26 ? '#ffffff' : '#ffeb93', 4)
       if (u < 0.38) pic(g, 'halo', x, -330, 92, 85, 0.88 * (1 - u / 0.38), '#ffcf36')
     }
     const x = -317 + 634 * ((t % 1200) / 1200)
-    pic(g, 'shine', x, -331, 52, 64)
+    g.save()
+    g.translate(x, -331)
+    g.rotate(t / 86)
+    pic(g, 'ball' + [1, 0, 3, 2][side], 0, 0, 43)
+    g.restore()
+    pic(g, 'shine', x - 11, -345, 31, 37)
     pic(g, 'halo', -321, -320, 124, 124, 0.96, '#ffb329')
     pic(g, 'star', -321, -320, 45 + pulse * 10)
     for (let j = 0; j < 8; j++) {

@@ -31,6 +31,7 @@ class Ribbon {
     time: number,
     start: number,
     end: number,
+    golden: boolean,
   ) {
     const tex = textures.strands
     const uv = tex.uv
@@ -58,7 +59,8 @@ class Ribbon {
         dy = path[next + 1] - path[prev + 1]
       // Half of the texture width is soft fringe. Pinch the wool where it enters the stitch.
       const taper = 0.42 + 0.58 * clamp((length - distance[i]) / 145)
-      const radius = (width * taper) / Math.max(0.001, Math.hypot(dx, dy))
+      const twist = 1 + 0.067 * Math.sin(distance[i] * 0.135 + time * 0.014 + c)
+      const radius = (width * taper * twist) / Math.max(0.001, Math.hypot(dx, dy))
       const nx = -dy * radius,
         ny = dx * radius
       this.v[j] = path[k] + nx
@@ -75,9 +77,9 @@ class Ribbon {
         py = path[n * 2 + 1],
         color = Config.colors[c]
       const size = width * (1.7 + 0.7 * Math.sin(Math.PI * end))
-      pic(g, 'halo', px, py, size * 3, size * 3, 0.85, color)
-      g.drawCircle(px, py, size * 0.42, color)
-      g.drawCircle(px - size * 0.08, py - size * 0.09, size * 0.19, '#fff6d6')
+      pic(g, 'halo', px, py, size * 3, size * 3, 0.85, golden ? '#ffd634' : color)
+      pic(g, 'ball' + c, px, py, size * 0.9)
+      if (golden) pic(g, 'shine', px, py, size * 1.8)
     }
   }
 }
@@ -101,6 +103,7 @@ export class YarnRibbon {
     quality: number,
     start = 0,
     end = 1,
+    golden = false,
   ) {
     start = clamp(start)
     end = clamp(end)
@@ -109,6 +112,6 @@ export class YarnRibbon {
     let r = this.pool[this.cursor]
     if (!r || r.n !== n) this.pool[this.cursor] = r = new Ribbon(n)
     this.cursor++
-    r.draw(g, x, y, X, Y, bend, side, c, w, time, start, end)
+    r.draw(g, x, y, X, Y, bend, side, c, w, time, start, end, golden)
   }
 }

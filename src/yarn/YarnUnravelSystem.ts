@@ -13,11 +13,20 @@ export class YarnUnravelSystem {
   private age = 0
   private windingStarted = false
   private arrivals: number[] = []
+  private finale = -1
+  private delays: number[] = []
   private delay(i: number) {
     if (this.snip) return cutAt(i)
     const center = this.round.center
     if (center != null) return burstAt + Math.hypot(X(i) - X(center), Y(i) - Y(center)) * 0.78
     const hit = this.round.hit
+    if (hit.cells.length < 64 && hit.rows.length && hit.cols.length) {
+      const distance =
+        hit.rows.indexOf(i >> 3) >= 0
+          ? Math.min(...hit.cols.map((col) => Math.abs((i % 8) - col)))
+          : Math.min(...hit.rows.map((row) => Math.abs((i >> 3) - row)))
+      return this.hold + distance * a.step * this.speed
+    }
     const order =
       hit.cells.length === 64
         ? Math.hypot((i % 8) - 3.5, (i >> 3) - 3.5) * 3.8
@@ -34,6 +43,7 @@ export class YarnUnravelSystem {
     first: boolean,
     spools: YarnSpool[],
     readonly snip = false,
+    final = false,
   ) {
     // Reserve matching colors first, then route surplus to the largest gaps.
     const space = spools.map((s) => Math.max(0, s.capacity - s.wraps - s.pending))
@@ -53,11 +63,16 @@ export class YarnUnravelSystem {
     this.speed = first ? 1.09 : 1 - 0.055 * Math.max(0, round.reward.level - 2)
     this.hold = round.center != null ? burstAt : snip ? cutAt(0) : a.hold + (round.reward.level >= 4 ? 65 : 0)
     const cells = round.hit.cells
-    this.duration = snip ? sweepEnd + 205 : Math.max(...cells.map((i) => this.delay(i))) + this.speed * a.tear
+    let latest = 0
     for (const i of cells) {
+      const delay = (this.delays[i] = this.delay(i))
+      latest = Math.max(latest, delay)
       spools[this.destinations[i]].pending++
-      this.arrivals[i] = this.delay(i) + a.fly + (7 - (i >> 3)) * 18
+      this.arrivals[i] = delay + a.fly + (7 - (i >> 3)) * 18
+      if (final && (this.finale < 0 || this.arrivals[i] > this.arrivals[this.finale])) this.finale = i
     }
+    this.duration = snip ? sweepEnd + 205 : latest + this.speed * a.tear
+    if (final) this.arrivals[this.finale] += 110
   }
   draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem) {
     if (this.snip) return cutFabric(g, this.round, t, prev, fx)
@@ -74,27 +89,35 @@ export class YarnUnravelSystem {
         block(g, c, x, y - 4 * p, 82 + p * level)
         continue
       }
-      const delay = this.delay(i)
+      const delay = this.delays[i]
       const ms = (t - delay) / this.speed,
         p = clamp(ms / a.tear)
       if (ms < 0) {
-        const d = 82 + 6 * clamp(t / this.hold)
-        pic(g, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
-        block(g, c, x, y, d)
+        const pull = hit.cells.length === 64 ? wave(t / this.hold) * 0.048 : 0
+        const d = 82 + 6 * clamp(t / this.hold) - 82 * pull
+        if (ms > -130) pic(g, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
+        block(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
         continue
       }
-      if (prev < delay) fx.burst(x, y, c, 2 + level, 0)
-      // Unpick six staggered ribs from left to right or bottom to top.
+      if (prev < delay && (hit.cells.length <= 20 || (i + (i >> 3)) % 2 === 0))
+        fx.burst(x, y, c, hit.cells.length > 20 ? 2 : 2 + level, 0)
+      // Unpick staggered ribs from left to right or bottom to top.
       if (p < 1) {
         const key = 'b' + c
-        for (let j = 0; j < 6; j++) {
-          const lo = j / 6,
-            hi = (j + 1) / 6,
+        const ribs = hit.cells.length > 20 ? 2 + Math.min(1, fx.quality) : 4 + fx.quality
+        for (let j = 0; j < ribs; j++) {
+          const lo = j / ribs,
+            hi = (j + 1) / ribs,
             f = clamp(p + wave(p) * 0.074 * Math.sin(j * 3.5 + ms * 0.062))
           if (h) crop(g, key, x - 41, y - 41, 82, 82, f, lo, 1, hi)
           else crop(g, key, x - 41, y - 41, 82, 82, lo, 0, hi, 1 - f)
-          const ox = h ? x - 41 + 82 * f : x - 34 + j * 13.6,
-            oy = h ? y - 34 + j * 13.6 : y + 41 - 82 * f
+          const offset = 82 * ((lo + hi) / 2 - 0.5)
+          const ox = h ? x - 41 + 82 * f : x + offset,
+            oy = h ? y + offset : y + 41 - 82 * f
+          if (fx.quality > 0 && hit.cells.length <= 20 && (j & 1) === 0) {
+            const curl = wave(p) * (10 + 5 * Math.sin(i + j + ms * 0.03))
+            g.drawLine(ox, oy, ox + (h ? -curl : curl * 0.4), oy + (h ? curl * 0.4 : curl), '#fff0cf', 1.6)
+          }
           g.drawLine(ox, oy, h ? x - 41 + 82 * p : x, h ? y : y + 41 - 82 * p, Config.colors[c], 3)
         }
       }
@@ -120,13 +143,25 @@ export class YarnUnravelSystem {
         spool.pending--
         const wasFull = spool.full
         spool.wind(1.5, true)
+        if (i === this.finale) {
+          fx.audio.play('Spool')
+          fx.burst(spool.x, spool.threadY, 1, 16, 2)
+        }
         fx.burst(spool.x, spool.threadY, spool.color, !wasFull && spool.full ? 9 : 2, 2)
         continue
       }
       active = true
-      const delay = this.delay(i),
+      const delay = this.delays[i],
         ms = this.age - delay
       if (ms <= 0) continue
+      // Keep every arrival and the golden tip even when rendering a lighter full clear.
+      if (
+        hit.cells.length > 32 &&
+        i !== this.finale &&
+        fx.quality < 2 &&
+        (i + (i >> 3)) % (fx.quality === 0 ? 2 : 4) === 0
+      )
+        continue
       const h = hit.rows.indexOf(i >> 3) >= 0
       const p = clamp(ms / (this.speed * a.tear))
       const u = ms / (arrival - delay)
@@ -147,11 +182,12 @@ export class YarnUnravelSystem {
         bend,
         side,
         board[i],
-        hit.cells.length > 20 ? 7 : 11,
+        i === this.finale ? 19 : hit.cells.length > 20 ? 10 : 13,
         ms,
         fx.quality,
         head * tail * (2 - tail) * tail,
         head,
+        i === this.finale,
       )
     }
     return active

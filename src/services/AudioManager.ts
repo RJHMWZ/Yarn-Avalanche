@@ -1,4 +1,5 @@
 import { Config } from '../core/GameConfig'
+import { runtimeAPI } from './Runtime'
 const key = 'YarnAvalanche.v1'
 function freshData() {
   return {
@@ -18,7 +19,8 @@ export class SaveManager {
   constructor() {
     try {
       const saved = JSON.parse(Laya.LocalStorage.getItem(key) || '{}')
-      if (saved.rankScore == null) saved.rankScore = saved.best || 0
+      // Older personal bests could come from unfinished runs.
+      if (saved.rankScore == null) saved.rankScore = 0
       delete saved.sound
       delete saved.reduced
       delete saved.quality
@@ -43,6 +45,15 @@ export class SaveManager {
 export class AudioManager {
   private last: Record<string, number> = {}
   private playing = false
+  private lastBuzz = -1000
+  haptic(type: 'light' | 'medium' | 'heavy') {
+    const now = Laya.timer.currTimer
+    if (!this.save.data.shake || now - this.lastBuzz < 90) return
+    this.lastBuzz = now
+    try {
+      runtimeAPI()?.vibrateShort?.({ type, fail: () => {} })
+    } catch {}
+  }
   constructor(private save: SaveManager) {
     Laya.SoundManager.musicVolume = Config.audio.music
     Laya.SoundManager.soundVolume = Config.audio.sound
@@ -56,8 +67,11 @@ export class AudioManager {
   }
   play(id: string) {
     const now = Laya.timer.currTimer
-    if (!this.save.data.music || now - this.last[id] < Config.audio.interval) return
-    this.last[id] = now
+    const voice = id.startsWith('Cheer')
+    const group = voice ? 'voice' : id
+    const gap = voice ? 740 : id === 'Bounce' ? 96 : id === 'Snap' ? 72 : Config.audio.interval
+    if (!this.save.data.music || now - this.last[group] < gap) return
+    this.last[group] = now
     Laya.SoundManager.playSound('resources/audio/' + id + '.mp3')
   }
   reset() {

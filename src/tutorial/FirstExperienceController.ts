@@ -1,18 +1,58 @@
 import { Config, clamp, wave } from '../core/GameConfig'
-import { G, layout, pic, slotX } from '../ui/Art'
+import { G, layout, pic, slotX, X, Y } from '../ui/Art'
+import { Board, legal, lines, place } from '../board/BoardModel'
 import { Piece, shapes } from '../board/PieceGenerator'
 import { drawPiece, unit } from '../input/DragController'
 
 export function guideTarget(level: number, step: number) {
   if (level === 2) {
     if (step === 0) return { slot: 0, x: 1, y: 4 }
-    if (step === 1) return { slot: 2, x: 7, y: 6 }
+    if (step === 1) return { slot: 2, x: 7, y: 5 }
   }
   if ((level === 1 || level === 3) && step === 0) return Config.target
   return null
 }
 
 export class FirstExperienceController {
+  private suggestion: { slot: number; cell: number }
+  private idle = 0
+  resetIdle() {
+    this.idle = 0
+    this.suggestion = null
+  }
+  suggest(g: G, board: Board, hand: Piece[], dt: number) {
+    this.idle += dt
+    const delay = this.level <= 5 ? 4200 : 7200
+    if (this.idle < delay) return
+    if (!this.suggestion) {
+      let best = -1
+      hand.forEach((piece, slot) => {
+        if (!piece) return
+        for (let cell = 0; cell < 64; cell++) {
+          const x = cell % 8,
+            y = cell >> 3
+          if (!legal(board, piece, x, y)) continue
+          const value =
+            lines(place(board, piece, x, y)).cells.length * 100 + shapes[piece.shape].offsets.length * 8 + y
+          if (value > best) {
+            best = value
+            this.suggestion = { slot, cell }
+          }
+        }
+      })
+    }
+    if (!this.suggestion) return
+    const { slot, cell } = this.suggestion
+    const p = hand[slot]
+    const phase = (this.idle - delay) % 4400
+    if (!p || phase > 1800) return
+    const pulse = Math.sin((Math.PI * phase) / 1800) ** 2
+    pic(g, 'halo', slotX(slot), layout.tray, 246, 218, pulse, '#ffde79')
+    for (const offset of shapes[p.shape].offsets) {
+      pic(g, 'b' + p.color, X(cell + offset), Y(cell + offset), 78, 78, 0.47 * pulse)
+      pic(g, 'shine', X(cell + offset) - 28, Y(cell + offset) - 28, 22 * pulse)
+    }
+  }
   time = 0
   target: ReturnType<typeof guideTarget>
   constructor(readonly level: number) {
@@ -62,11 +102,21 @@ export class FirstExperienceController {
     }
     pic(g, 'shine', left + width, top, 25 + pulse * 17)
     if (dragging) return 0
-    const t = (this.time - Config.anim.hint) % 2550
+    const t = (this.time - (this.level === 1 ? 90 : Config.anim.hint)) % 2330
     if (!reduced && t > 0 && t < 1980) {
-      const u = clamp((t - 320) / 1160)
+      const u = clamp((t - 245) / 1030)
       const f = u * u * (3 - 2 * u)
       const px = slotX(slot) + (cx - slotX(slot)) * f
+      // A dashed trail follows the gesture and disappears before the hand lifts.
+      if (this.level < 3 && f > 0 && f < 1) {
+        for (let j = 1; j <= 7; j++) {
+          const u = f - j * 0.046
+          if (u <= 0) break
+          const x = slotX(slot) + (cx - slotX(slot)) * u,
+            y = layout.tray + (cy - layout.tray) * u
+          overlay.drawLine(x, y, x + (cx - slotX(slot)) * 0.021, y + (cy - layout.tray) * 0.021, '#ffeab1', 5)
+        }
+      }
       const py = layout.tray + (cy - layout.tray) * f
       const alpha = clamp(t / 140) * clamp((1980 - t) / 340)
       if (f > 0) {

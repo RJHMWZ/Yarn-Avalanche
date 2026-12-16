@@ -37,7 +37,8 @@ export function label(
 export const textures: Record<string, Laya.Texture> = {}
 export async function loadArt() {
   const path = 'resources/yarn/'
-  const [atlas, board, cloth, panel, toys, title, patches, strands, revive] = await Promise.all(
+  const awards = ['RankingPodium_1', 'RankingPodium_2', 'RankingPodium_3', 'Icon_Trophy_Gold_l']
+  const [atlas, board, cloth, panel, toys, title, patches, strands, ...podium] = await Promise.all(
     [
       'sprites.png',
       'board.png',
@@ -47,17 +48,15 @@ export async function loadArt() {
       'title.png',
       'patches.png',
       'strands.png',
-      'revive.png',
+      ...awards.map((name) => name + '.png'),
     ].map((f) => Laya.loader.load(path + f, Laya.Loader.IMAGE)),
   )
   if (!atlas || !board || !cloth) throw Error('Missing yarn assets')
-  if (!toys || !title || !patches || !panel || !strands || !revive) throw Error('Missing campaign art')
-  textures.revive = revive
-  await Promise.all(
-    ['RankingPodium_1', 'RankingPodium_2', 'RankingPodium_3', 'Icon_Trophy_Gold_l'].map(async (name) => {
-      textures[name] = await Laya.loader.load(path + name + '.png', Laya.Loader.IMAGE)
-    }),
-  )
+  if (!toys || !title || !patches || !panel || !strands) throw Error('Missing campaign art')
+  awards.forEach((name, i) => {
+    if (!podium[i]) throw Error('Missing ' + name)
+    textures[name] = podium[i]
+  })
   textures.strands = strands
   textures.title = title
   for (let i = 0; i < 50; i++)
@@ -81,6 +80,16 @@ export async function loadArt() {
     const a = frames[key]
     textures[key] = Laya.Texture.createFromTexture(atlas, a[0], a[1], a[2], a[3])
   }
+}
+// The heart is only used after a loss. The atlas heart covers slow or failed loads.
+export function warmRevival() {
+  textures.revive = textures.heart
+  Laya.loader
+    .load('resources/yarn/revive.png', Laya.Loader.IMAGE)
+    .then((image) => {
+      if (image) textures.revive = image
+    })
+    .catch(() => {})
 }
 export function pic(g: G, key: string, x: number, y: number, w: number, h = w, a = 1, color?: string) {
   if (w > 0 && h > 0) g.drawTexture(textures[key], x - w / 2, y - h / 2, w, h, null, a, color)

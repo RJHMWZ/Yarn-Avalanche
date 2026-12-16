@@ -1,6 +1,11 @@
 {
   "private": true,
   "scripts": {
+    "test:tt": "node tt-test.cjs && node tt-test.cjs --native",
+    "audit:runtime": "node audit.cjs",
+    "balance:full": "node balance.cjs launch --full",
+    "balance": "node balance.cjs",
+    "experience": "node experience.cjs",
     "preview": "node preview.cjs",
     "test": "tsc -p ../tsconfig.json --noEmit && node check.cjs && node campaign.cjs",
     "test:browser": "node browser-test.cjs",

@@ -3,9 +3,11 @@ import { Board } from './BoardModel'
 import { clamp } from '../core/GameConfig'
 import { patternFace } from '../character/Pattern'
 
-const duration = 760
-export const previewTime = 1000 + duration
-export const returnTime = 650 + duration
+const duration = 620
+const reveal = 470
+const bowDelay = 580
+export const previewTime = reveal + duration
+export const returnTime = bowDelay + duration
 
 class Strip {
   vertices: Float32Array
@@ -72,7 +74,7 @@ export class BoardTurn {
     g.drawPoly(0, 0, points, color)
   }
   draw(g: G, board: Board, id: number, elapsed: number, opening: boolean, reduced: boolean) {
-    const t = clamp((elapsed - (opening ? 1000 : 650)) / duration)
+    const t = clamp((elapsed - (opening ? reveal : bowDelay)) / duration)
     // Ease into the turn and carry a little angular velocity past the landing.
     const u = Math.min(1, t / 0.8),
       settle = (t - 0.8) / 0.2
@@ -98,7 +100,18 @@ export class BoardTurn {
       this.paint(g, 'board', 375, this.center, 736)
       if (pattern) {
         this.shape(g, 333, 34, '#12364b')
-        patternFace(g, id, 0, 0, false, this.paint)
+        patternFace(g, id, 0, 0, false, this.paint, (x, y, u, v) => {
+          const a = this.scaleAt(x - 375),
+            b = this.scaleAt(u - 375)
+          return g.drawLine(
+            this.projectX(x - 375, a),
+            this.center + (y - this.center) * a,
+            this.projectX(u - 375, b),
+            this.center + (v - this.center) * b,
+            '#a4dad7',
+            3 * this.cos,
+          )
+        })
       } else {
         for (let i = 0; i < 64; i++) {
           if (board[i] < 0) continue

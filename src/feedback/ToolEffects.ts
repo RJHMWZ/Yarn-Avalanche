@@ -42,6 +42,7 @@ function knitPiece(g: G, p: Piece, x: number, y: number, fill: number, scale: nu
 export type ToolMotion = { kind: 'shuffle'; old: Piece[] } | { kind: 'undo'; slot: number; cell: number }
 
 export class ToolEffects {
+  constructor(private readonly bonusMoves: number) {}
   motion: ToolMotion
   private bonusAge = 2000
   private pressAge = 2000
@@ -89,7 +90,8 @@ export class ToolEffects {
       const size = mix(82, unit(p), u) * (1 + 0.12 * wave((t - 560) / 120))
       if (u < 1) {
         pic(g, 'halo', x, y, 240, 240, 1 - u, '#bc82ff')
-        ribbon.thread(g, px, py, toolX(2), layout.tools, 56, 24, 4, 10 * clamp((1 - u) * 6), t, fx.quality)
+        ribbon.thread(g, x, y, px, py, 56, 24, p.color, 13 * clamp((1 - u) * 6), t, fx.quality, u * u, 1)
+        pic(g, 'halo', slotX(m.slot), layout.tray, 205, 165, arc, '#e1bbff')
       }
       drawPiece(g, p, px, py, size, 1 + arc * 3)
       if (t - dt < 575 && t >= 575) {
@@ -110,6 +112,27 @@ export class ToolEffects {
     const bx = toolX(0),
       by = layout.tools
     const pulse = wave((t - 375) / 390)
+    if (t < 390)
+      for (let i = 0; i < 3; i++) {
+        if (!old[i]) continue
+        const x = slotX(i),
+          y = layout.tray
+        const a = t * 0.016 + i
+        const w = wave(t / 390)
+        ribbon.thread(
+          g,
+          x - 79 * w,
+          y + 26 * Math.sin(a),
+          x + 79 * w,
+          y - 26 * Math.sin(a),
+          12,
+          0,
+          old[i].color,
+          10 * w,
+          t,
+          fx.quality,
+        )
+      }
     pic(g, 'halo', bx, by, 310, 300, pulse, '#67edff')
     if (t - dt < 545 && t >= 545) {
       fx.audio.play('Shuffle')
@@ -149,7 +172,7 @@ export class ToolEffects {
     const t = this.bonusAge,
       tx = 567,
       ty = layout.head + 176
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < this.bonusMoves; i++) {
       const a = t - i * 76,
         u = clamp(a / 560)
       if (a >= 560 && prev - i * 76 < 560) {
@@ -179,6 +202,6 @@ export class ToolEffects {
     for (const side of [-1, 1]) pic(g, 'shine', tx + side * 97, ty + side * 15, light * 40)
   }
   get pendingMoves() {
-    return 5 - clamp(1 + Math.floor((this.bonusAge - 560) / 76), 0, 5)
+    return this.bonusMoves - clamp(1 + Math.floor((this.bonusAge - 560) / 76), 0, this.bonusMoves)
   }
 }

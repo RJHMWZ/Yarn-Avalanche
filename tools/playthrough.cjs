@@ -29,7 +29,9 @@ async function run() {
       window.game = scene.getComponent(Yarn.Main).game
       game.save.data.music = false
     })
-    await page.mouse.click(225, 588)
+    const memory = []
+    const cdp = await page.context().newCDPSession(page)
+    await page.mouse.click(225, 624)
     for (let id = 1; id <= 50; id++) {
       const outcome = await page.evaluate(
         ({ id, route, shapes }) => {
@@ -71,11 +73,21 @@ async function run() {
       assert.equal(outcome[0], 'win')
       assert.equal(outcome[1], id)
       assert.equal(outcome[2], 3, 'Best route should earn three stars on level ' + id)
+      if (id === 1 || id % 5 === 0) {
+        await cdp.send('HeapProfiler.collectGarbage')
+        const heap = await cdp.send('Runtime.getHeapUsage')
+        memory.push({ id, bytes: heap.usedSize, buffers: heap.backingStorageSize })
+      }
       if (id === 1 || id === 50) await page.screenshot({ path: 'temp/win' + id + '.png' })
       await page.mouse.click(225, 569)
     }
-    await page.waitForFunction(() => game.phase === 'album')
+    await page.waitForFunction(() => game.phase === 'home')
+    assert.equal(await page.evaluate(() => game.level.id), 50)
     await page.screenshot({ path: 'temp/all50.png' })
+    require('fs').writeFileSync(
+      'temp/' + (process.argv[2] || 'campaign') + '-memory.json',
+      JSON.stringify(memory),
+    )
     console.log('Passed all 50 in order,', paths.flat().length, 'drops. Errors:', errors)
     assert.equal(errors.length, 0)
   } finally {

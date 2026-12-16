@@ -2,6 +2,7 @@ import { Config, clamp, back, wave } from '../core/GameConfig'
 import { G, layout, label, pic } from '../ui/Art'
 import { cheer } from './ComboSystem'
 import { AudioManager, SaveManager } from '../services/AudioManager'
+import { YarnRibbon } from '../yarn/YarnRibbon'
 import { Round } from '../board/CascadeSystem'
 class Particle {
   x = 0
@@ -62,7 +63,13 @@ export class FeedbackSystem {
   burst(x: number, y: number, c: number, count: number, kind: number) {
     const cap = Config.quality[this.quality].particles
     const rnd = Math.random
-    for (let i = 0; i < count * (this.save.data.reduced ? 0.25 : 1); i++) {
+    const amount = Math.min(
+      cap,
+      Math.ceil(
+        count * (this.save.data.reduced ? 0.25 : this.quality === 0 ? 0.45 : this.quality === 1 ? 0.75 : 1),
+      ),
+    )
+    for (let i = 0; i < amount; i++) {
       const p = this.pool[this.cursor++ % cap]
       p.kind = kind === 7 ? i % 8 : kind === 2 ? 3 + (i % 2) : i % 3
       p.x = x
@@ -101,7 +108,7 @@ export class FeedbackSystem {
     if (level >= 2) for (const x of [66, 684]) this.burst(x, layout.top + 410, 1, level * 7, 7)
     this.audio.play('Tension')
   }
-  draw(g: G, dt: number) {
+  draw(g: G, dt: number, ribbon: YarnRibbon) {
     this.age += dt
     const { level, age } = this
     this.noticeAge += dt
@@ -130,7 +137,7 @@ export class FeedbackSystem {
     if (level >= 2 && age < 475 && !this.save.data.reduced) {
       const u = age / 475
       const size = 35 + 370 * u
-      for (let j = 0; j < 28; j++) {
+      for (let j = 0; j < 28; j += this.quality === 2 ? 1 : 2) {
         const rad = (j * Math.PI) / 14
         pic(
           g,
@@ -146,7 +153,7 @@ export class FeedbackSystem {
     }
     if (level >= 2 && age < 690 && !this.save.data.reduced) {
       const f = age / 690
-      for (let i = 0; i < 52; i++) {
+      for (let i = 0; i < 52; i += 3 - this.quality) {
         const s = (i * 52 + age * 1.5) % 2624,
           u = s % 656,
           j = (s / 656) | 0
@@ -161,22 +168,30 @@ export class FeedbackSystem {
           Config.colors[i % 6],
         )
       }
-      if (level >= 4)
-        for (let c = 0; c < 6; c++)
-          for (let j = 0; j < 14; j++) {
-            const a = c * 1.047 + f * 7 - j * 0.046,
-              r = wave(f) * 285 - j * 5
-            pic(
-              g,
-              'halo',
-              375 + Math.cos(a) * r,
-              layout.top + 328 + Math.sin(a) * r,
-              27,
-              27,
-              (1 - j / 14) * wave(f),
-              Config.colors[c],
-            )
-          }
+      if (level >= 4) {
+        const head = clamp((f - 0.12) / 0.67)
+        const tail = clamp((f - 0.48) / 0.52)
+        for (let c = 0; c < 6; c++) {
+          const angle = (c * Math.PI) / 3 + f * 0.63
+          const cx = 375,
+            cy = layout.top + 328
+          ribbon.thread(
+            g,
+            cx,
+            cy,
+            cx + 306 * Math.cos(angle),
+            cy + 306 * Math.sin(angle),
+            80,
+            74 * Math.sin(angle),
+            c,
+            13,
+            age,
+            this.quality,
+            tail,
+            head,
+          )
+        }
+      }
     }
     for (const p of this.pool) {
       if (p.age >= p.life) continue
@@ -202,17 +217,14 @@ export class FeedbackSystem {
       }
       const dx = s * Math.sin(p.angle) * 0.6,
         dy = s * Math.cos(p.angle) * 0.6
-      g.save()
-      g.alpha(a)
       g.drawLine(
         x - dx,
         y - dy,
         x + dx,
         y + dy,
         k === 0 ? '#fff7e6' : c,
-        Math.max(0.3, s * (k === 0 ? 0.13 : k === 1 ? 0.23 : 0.52)),
+        Math.max(0.25, s * a * (k === 0 ? 0.13 : k === 1 ? 0.23 : 0.52)),
       )
-      g.restore()
     }
   }
 }
