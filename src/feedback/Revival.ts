@@ -1,5 +1,5 @@
 import { back, clamp, ease, wave } from '../core/GameConfig'
-import { G, crop, label, layout, pic, slotX } from '../ui/Art'
+import { G, crop, label, layout, pic, slotX, slotY } from '../ui/Art'
 import { YarnRibbon } from '../yarn/YarnRibbon'
 import type { Piece } from '../board/PieceGenerator'
 
@@ -39,7 +39,7 @@ export class Revival {
     const fill = clamp((t - 255) / 420)
     const beat = wave((t - 650) / 195) + 0.76 * wave((t - 880) / 165)
     const fly = smooth(clamp((t - 1030) / 360))
-    const x = 375 + (this.extra ? 192 * fly + 68 * wave(fly) : 0)
+    const x = 375 + (this.extra ? (layout.movesX - 375) * fly + 68 * wave(fly) : 0)
     const y = this.extra ? blend(center, layout.head + 176 - layout.mid, fly) : center
     const size = (219 + beat * 49) * (0.83 + 0.17 * back(fill)) * (1 - fly)
     if (t < 230) {
@@ -94,13 +94,13 @@ export class Revival {
       for (let j = 0; j < 5; j++) {
         const p = clamp((t - 1020 - 46 * j) / 230)
         if (p > 0 && p < 1) {
-          const bx = blend(375, 567, p) + wave(p) * (106 - 34 * j)
+          const bx = blend(375, layout.movesX, p) + wave(p) * (106 - 34 * j)
           const by = blend(cy, ty, p)
           pic(g, 'halo', bx, by, 95, 95, 0.78, '#ffdc69')
           pic(g, 'star', bx, by, 39)
         }
       }
-      this.landing(g, 567, ty, t - 1250, 140)
+      this.landing(g, layout.movesX, ty, t - 1250, 140)
     }
     if (this.refill && t > 960) {
       for (let i = 0; i < 3; i++) {
@@ -108,7 +108,7 @@ export class Revival {
         const p = clamp(age / (dealAt - 960))
         if (p > 0 && p < 1) {
           const bx = blend(375, slotX(i), ease(p)),
-            by = blend(cy, layout.tray - layout.mid, p * p)
+            by = blend(cy, slotY() - layout.mid, p * p)
           this.ribbon.thread(
             g,
             375,
@@ -126,7 +126,7 @@ export class Revival {
           )
           this.ball(g, bx, by, hand[i].color, 62 * back(p * 4), p * 7)
         }
-        this.landing(g, slotX(i), layout.tray - layout.mid, age - (dealAt - 960), 88)
+        this.landing(g, slotX(i), slotY() - layout.mid, age - (dealAt - 960), 88)
       }
     }
   }

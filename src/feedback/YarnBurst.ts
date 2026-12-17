@@ -2,7 +2,7 @@ import { heads, imp } from '../ui/ImpFaces'
 import { Board } from '../board/BoardModel'
 import { patchCells, Round } from '../board/CascadeSystem'
 import { clamp, ease, wave } from '../core/GameConfig'
-import { G, layout, pic, X, Y, block, woundBall } from '../ui/Art'
+import { G, layout, pic, X, Y, block } from '../ui/Art'
 import { toolX } from '../ui/ToolBar'
 import { YarnRibbon } from '../yarn/YarnRibbon'
 
@@ -37,13 +37,19 @@ export function previewBall(g: G, board: Board, center: number, time: number) {
     const x = X(center),
       y = Y(center) - 9 + 6 * Math.sin(time * 0.009)
     pic(g, 'halo', x, y, 140, 140, 1, '#ffeb87')
-    g.drawCircle(x, y, 33, '#fff4c7')
-    woundBall(g, x, y, 67)
-    pic(g, 'shine', x + 23, y - 21, 39)
+    pic(g, 'tool4', x, y, 89)
+    pic(g, 'shine', x + 24, y - 26, 34 + 12 * Math.sin(time * 0.022))
   }
 }
 
-export function drawBallBurst(g: G, round: Round, t: number, ribbon: YarnRibbon, quality: number) {
+export function drawBallBurst(
+  g: G,
+  round: Round,
+  t: number,
+  ribbon: YarnRibbon,
+  quality: number,
+  reduced: boolean,
+) {
   const k = round.center,
     cx = X(k),
     cy = Y(k)
@@ -68,21 +74,35 @@ export function drawBallBurst(g: G, round: Round, t: number, ribbon: YarnRibbon,
     pic(g, 'shine', tx, ty, 38 * wave((t - 475) / 300))
   }
   const squash = wave((t - 334) / 94) * 0.24 + wave((t - 525) / 79) * 0.18
-  const d = (62 + 56 * ease(flight) + 18 * bounce) * (1 - ease(p * 1.7))
+  const d = (81 + 63 * ease(flight) + 32 * bounce) * (1 - ease(p * 1.7))
   pic(g, 'halo', x, y, 2 * d, 2 * d, 0.8, '#ffdb67')
   g.save()
   g.translate(x, y)
   g.scale(1 + squash, 1 - squash)
-  g.rotate(-flight * 7 - bounce * 0.6)
-  woundBall(g, 0, 0, d)
+  if (!reduced) g.rotate((flight - 1) * 2.3 + bounce * 0.16 * Math.sin(t * 0.086))
+  pic(g, 'tool4', 0, 0, d)
+  pic(g, 'shine', d * 0.26, -d * 0.29, d * (0.46 + 0.15 * Math.cos(t * 0.05)))
   g.restore()
-  if (p > 0) {
+  if (p > 0 && p < 1) {
     pic(g, 'halo', cx, cy, 360, 360, 1 - p, '#ffef99')
-    pic(g, 'shine', cx, cy, 190 * (1 - p))
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6 + p * 0.45,
+    pic(g, 'shine', cx, cy, 155 * (1 - p))
+    if (reduced) return
+    // The wool flies apart, leaving a pair of startled floating eyes.
+    const n = 6 + quality * 3
+    for (let i = 0; i < n; i++) {
+      const a = (i * Math.PI * 2) / n + p * 0.45,
         r = (i % 2 ? 132 : 165) * ease(p)
-      pic(g, 'shine', cx + r * Math.cos(a), cy + r * Math.sin(a), 45 * wave(p))
+      const sx = cx + r * Math.cos(a),
+        sy = cy + r * Math.sin(a)
+      pic(g, i % 2 ? 'star' : 'ball' + (i % 6), sx, sy, (i % 2 ? 40 : 54) * wave(p))
+      pic(g, 'shine', sx - 9, sy - 11, 26 * wave(p))
+    }
+    for (const side of [-1, 1]) {
+      const sx = cx + side * (15 + 45 * p),
+        sy = cy - (side === 1 ? 50 : 83) * wave(p)
+      const size = (side === 1 ? 65 : 84) * wave(p)
+      pic(g, 'eye', sx, sy, size)
+      pic(g, 'frenzy', sx - side * size * 0.15, sy + Math.cos(p * 9) * size * 0.13, size * 0.48)
     }
   }
 }

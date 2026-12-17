@@ -35,23 +35,22 @@ function scissors(g: G, x: number, y: number, angle: number, opening: number, si
     g.drawPoly(0, 0, [12, 1, 75, 0, 57, 6, 12, 8], '#fffdf1')
     g.drawLine(-32, -12, -7, -1, '#ffbd47', 9)
     g.drawLine(-30, -15, -8, -4, '#ffe99a', 3)
-    const ring = (dy: number, r: number, color: string, w: number) =>
-      g.drawCircle(-48, -18 + dy, r, null, color, w)
-    ring(2, 17, '#632b25', 15)
-    ring(0, 17, '#ffdf9c', 13)
-    ring(0, 17, '#c02f2b', 10)
-    ring(-1, 17, '#ff6551', 7)
+    // The two handles are the eyes of the red scissor monster.
+    g.drawCircle(-48, -22, 27, '#fd353e', '#2f063b', 4)
+    g.drawCircle(-48, -22, 24, null, '#ff9984', 3)
     for (let j = 0; j < 10; j++) {
       const a = (j * Math.PI) / 5
       g.drawLine(
-        -48 + 17 * Math.cos(a),
-        -19 + 17 * Math.sin(a),
-        -48 + 17 * Math.cos(a + 0.27),
-        -19 + 17 * Math.sin(a + 0.27),
+        -48 + 23 * Math.cos(a),
+        -22 + 23 * Math.sin(a),
+        -48 + 23 * Math.cos(a + 0.27),
+        -22 + 23 * Math.sin(a + 0.27),
         '#ffe3ae',
         2,
       )
     }
+    pic(g, 'eye', -48, -22, 41)
+    pic(g, 'frenzy', -42, -22 + opening * 12, 21)
     g.restore()
   }
   g.drawCircle(0, 0, 12, '#a85b26', '#522e22', 2)
@@ -133,7 +132,7 @@ export function cutFabric(g: G, r: Round, t: number, prev: number, fx: FeedbackS
   }
 }
 
-export function drawScissors(g: G, row: number, t: number) {
+export function drawScissors(g: G, row: number, t: number, reduced: boolean) {
   const y = Y(row * 8),
     flight = clamp(t / lead),
     arrive = ease(flight)
@@ -161,5 +160,15 @@ export function drawScissors(g: G, row: number, t: number) {
     (0.62 + 0.38 * arrive + 0.14 * wave(flight)) * (1 - exit * exit),
   )
   const flash = (1 - beat) ** 3 * (1 - exit)
-  pic(g, 'shine', x + 47, cy, 60 * flash)
+  pic(g, 'shine', x + 47, cy, 69 * flash)
+  if (!reduced && pass > 0 && pass < 1) {
+    // A pair of little sparks shoots out each time the blades clap shut.
+    const kick = clamp((((pass * 4) % 1) - 0.35) / 0.65)
+    for (const side of [-1, 1]) {
+      const sx = x + 48 - kick * 84,
+        sy = cy + side * (12 + kick * 60)
+      pic(g, 'halo', sx, sy, 84, 84, wave(kick), '#ff8d45')
+      pic(g, 'star', sx, sy, 32 * wave(kick))
+    }
+  }
 }

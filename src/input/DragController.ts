@@ -1,11 +1,20 @@
 import { head, imp } from '../ui/ImpFaces'
-import { Board, legal, lines, place } from '../board/BoardModel'
+import { Board, legal, lines } from '../board/BoardModel'
+import { Plan, planMove, Weave } from '../board/Weave'
 import { Piece, shapes } from '../board/PieceGenerator'
-import { Config, clamp, ease, back } from '../core/GameConfig'
-import { block, layout, slotX, G } from '../ui/Art'
+import { Config, clamp, ease } from '../core/GameConfig'
+import { block, layout, slotX, slotY, G } from '../ui/Art'
 const a = Config.anim
-export const unit = (p: Piece) =>
-  Math.min(58, 195 / shapes[p.shape].w, (layout.trayHeight - 36) / shapes[p.shape].h)
+// Leave room for the rounded corners, block overdraw and shadow, even at peak bounce.
+const pocketHeight = () => (120 * layout.trayHeight) / 196
+export function unit(p: Piece, scale = 1) {
+  const { w, h } = shapes[p.shape]
+  const limit = Math.min((h === 1 ? 192 : 180) / w, pocketHeight() / h)
+  return Math.min(limit, Math.min(58, limit * 0.96) * scale)
+}
+export function trayLift(p: Piece, size: number, lift: number) {
+  return clamp((pocketHeight() - shapes[p.shape].h * size) / 2, 0, lift)
+}
 export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, shadow = 1, mood = 0) {
   const s = shapes[p.shape]
   for (const i of s.offsets)
@@ -31,6 +40,7 @@ export class DragController {
   age = 0
   valid = false
   hit: ReturnType<typeof lines> = null
+  plan: Plan = null
   clearsBoard = false
   changed = 0
   constructor(
@@ -38,23 +48,25 @@ export class DragController {
     public slot: number,
     public id: number,
     private board: Board,
+    readonly weave: Weave,
   ) {}
-  move(mx: number, my: number) {
+  move(mx: number, my: number, allowed = true) {
     const s = shapes[this.piece.shape]
     const cx = clamp(mx, 47 + s.w * 41, 703 - s.w * 41),
       cy = my - a.lift
     const x = Math.round((cx - 47 - s.w * 41) / 82),
       y = Math.round((cy - layout.top - s.h * 41) / 82)
-    const ok = mx >= 0 && mx <= 750 && legal(this.board, this.piece, x, y)
+    const ok = allowed && mx >= 0 && mx <= 750 && legal(this.board, this.piece, x, y)
     const changed = x !== this.x || y !== this.y || ok !== this.valid
     if (changed) {
       this.changed = this.age
       this.hit = null
+      this.plan = null
       this.clearsBoard = false
       if (ok) {
-        const next = place(this.board, this.piece, x, y)
-        this.hit = lines(next)
-        this.clearsBoard = next.every((c, i) => c < 0 || this.hit.cells.indexOf(i) >= 0)
+        this.plan = planMove(this.board, this.piece, x, y, this.weave)
+        this.hit = this.plan.hit
+        this.clearsBoard = this.plan.board.every((c, i) => c < 0 || this.hit.cells.indexOf(i) >= 0)
       }
     }
     this.valid = ok
@@ -69,13 +81,13 @@ export class DragController {
   draw(n: Laya.Sprite, returnTime = -1) {
     const home = slotX(this.slot),
       lift = ease(this.age / a.pickup),
-      k = returnTime >= 0 ? lift * (1 - back(returnTime / a.return)) : lift
-    n.pos(home + (this.cx - home) * k, layout.tray + (this.cy - layout.tray) * k)
+      k = returnTime >= 0 ? lift * (1 - ease(returnTime / a.return)) : lift
+    n.pos(home + (this.cx - home) * k, slotY() + (this.cy - slotY()) * k)
     n.rotation = this.angle * k
     this.angle *= 0.72
     const u = unit(this.piece),
       stretch =
-        Math.sin(lift * Math.PI) * 0.068 -
+        (returnTime < 0 ? Math.sin(lift * Math.PI) * 0.068 : 0) -
         (this.valid && returnTime < 0
           ? 0.032 * Math.sin(Math.PI * clamp((this.age - this.changed) / 155))
           : 0)

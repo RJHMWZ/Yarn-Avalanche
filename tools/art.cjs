@@ -74,48 +74,8 @@ function make(w, h, fn) {
 async function run() {
   let img = await loadImage('art/yarn.png'),
     cloth = await loadImage('art/cloth.png')
-  const bg = make(750, 1334, (g) => g.drawImage(cloth, 0, 0, 750, 1334))
-  fs.writeFileSync(dir + 'cloth.jpg', bg.toBuffer('image/jpeg', 86))
-  const board = make(736, 736, (g, r, grad, seam, grain) => {
-    g.shadowBlur = 12
-    g.shadowColor = '#70340cb0'
-    g.shadowOffsetY = 8
-    r(18, 18, 700, 700, 46, '#174455')
-    g.shadowColor = 'transparent'
-    r(18, 16, 700, 698, 46, grad(16, 697, '#5cbbb3', '#298c91', '#116673'))
-    r(23, 21, 690, 688, 42, '#134756', 3)
-    seam(29, 28, 678, 678, 37, '#ffe19a')
-    r(36, 36, 664, 664, 28, '#092939')
-    r(38, 38, 660, 660, 26, '#38677e')
-    for (let y = 40; y < 696; y += 82)
-      for (let x = 40; x < 696; x += 82) {
-        r(x + 1, y + 2, 80, 80, 15, '#538196')
-        r(x + 1, y, 80, 80, 15, grad(y, 80, '#091f33', '#143c54', '#17455d'))
-        r(x + 3, y + 4, 76, 75, 14, grad(y, 80, '#13344b', '#234866', '#244962'))
-      }
-    grain(16)
-  })
-  fs.writeFileSync(
-    dir + 'board.png',
-    await require('sharp')(board.toBuffer('image/png')).png({ palette: true, colours: 144 }).toBuffer(),
-  )
-  const panel = make(624, 794, (g, r, grad, seam, grain) => {
-    r(2, 8, 620, 782, 51, '#af7141')
-    r(2, 2, 620, 780, 51, grad(0, 776, '#fffdea', '#f2cc93', '#efbd80'))
-    r(9, 10, 606, 762, 43, '#ffebc9')
-    g.save()
-    g.clip()
-    g.drawImage(cloth, 196, 556, 566, 1030, 0, 0, 624, 794)
-    g.restore()
-    seam(20, 21, 584, 739, 35, '#fffbe3')
-    r(30, 32, 564, 715, 29, '#ffefcc78')
-  })
-  fs.writeFileSync(
-    dir + 'panel.png',
-    await require('sharp')(panel.toBuffer('image/png'))
-      .png({ palette: true, colours: 24, dither: 0 })
-      .toBuffer(),
-  )
+  await require('./monster.cjs')()
+  require('./yarn-faces.cjs')
   save(
     'tray',
     make(740, 222, (g, r, grad, seam, grain) => {

@@ -1,4 +1,4 @@
-import { label, layer, pic, layout, crop, formatScore } from './Art'
+import { label, layer, pic, layout, crop, formatScore, peek, block, pill } from './Art'
 import { back, clamp, wave, Config } from '../core/GameConfig'
 import { last, Level } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
@@ -11,7 +11,7 @@ function text(n: Laya.Sprite, v: string, x: number, y: number, size: number, c =
   t.text = v
   if (c === ivory) {
     t.stroke = Math.max(2, size * 0.075)
-    t.strokeColor = '#683321'
+    t.strokeColor = '#351442'
   }
   return t
 }
@@ -47,7 +47,7 @@ class YarnImp {
   constructor(
     parent: Laya.Sprite,
     private id: number,
-    private mood: 'peek' | 'cheer' | 'oops',
+    private mood: 'cheer' | 'oops',
   ) {
     this.node = layer(parent)
     const ink = '#35192b',
@@ -106,6 +106,7 @@ export class Journey {
   }
   private action: Laya.Sprite
   private sparks: Laya.Sprite
+  private crowd: Laya.Sprite
   private sheet: Laya.Sprite
   private tangle: Laya.Sprite
   private imps: YarnImp[] = []
@@ -126,7 +127,7 @@ export class Journey {
     this.age = 0
     this.mode = mode
     this.sheet = layer(this.node)
-    this.hero = this.action = this.tangle = null
+    this.crowd = this.hero = this.action = this.tangle = null
   }
   home() {
     this.reset('home')
@@ -135,34 +136,42 @@ export class Journey {
       d = this.save.data
     const id = Math.min(last, d.cleared + 1)
     const total = formatScore(d.rankScore)
-    pic(g, 'score', 375, 78, 260, 87)
+    pill(g, 240, 34, 270, 91, '#240b46')
+    pill(g, 244, 35, 262, 82, '#ea71c8')
+    pill(g, 248, 39, 254, 74, '#39135a')
     pic(g, 'star', 292, 78, 51)
     text(n, total, 399, 77, Math.min(37, Math.floor(255 / total.length)), ivory)
     pic(g, 'badge0', 84, 83, 99, 101)
-    pic(g, 'icon6', 84, 80, 66, 63)
+    pic(g, 'gear', 84, 80, 66, 63)
     this.hero = layer(n)
-    pic(this.hero.graphics, 'title', 0, 0, 680)
-    this.hero.pos(375, 580)
+    pic(this.hero.graphics, 'halo', 0, 44, 750, 760, 0.85, '#ff9beb')
+    pic(this.hero.graphics, 'title', 0, 0, 672)
+    this.hero.pos(375, 568)
+    this.action = button(n, 'Level ' + id, 375, this.playY, 482, 128, 0, 49)
     for (const side of [-1, 1]) {
-      const imp = new YarnImp(this.hero, this.imps.length, 'peek')
-      imp.node.pos(side < 0 ? -198 : 192, side < 0 ? -60 : -45)
-      imp.node.scale(1.22, 1.22)
-      this.imps.push(imp)
+      pic(this.action.graphics, 'star', side * 176, -5, 50)
     }
-    this.action = button(n, 'Level ' + id, 375, this.playY, 474, 126, 0, 39)
+    this.crowd = layer(n)
+    for (let i = 0; i < 7; i++) {
+      const tile = layer(this.crowd)
+      const color = [4, 2, 5, 1, 3, 0, 4][i]
+      const size = i % 2 ? 132 : 148
+      tile.x = 9 + i * 122
+      tile.rotation = [-17, 12, -9, 4, 15, -12, 16][i]
+      block(tile.graphics, color, 0, 0, size)
+      pic(tile.graphics, 'imp' + color, 0, -15, size * 0.76)
+    }
     this.sparks = layer(n)
-    for (const side of [-1, 1]) {
-      pic(this.action.graphics, 'ball' + (side < 0 ? 0 : 3), side * 179, -5, 45)
-    }
   }
   result(win: boolean, l: Level, yarn: number, moves: number, refill = false) {
     this.reset(win ? 'win' : 'over')
-    this.node.graphics.drawRect(-1300, -1400, 3400, 4100, 'rgba(28,20,46,0.64)')
+    this.node.graphics.drawRect(-1300, -1400, 3400, 4100, 'rgba(19,8,39,0.77)')
     const n = this.sheet,
       g = n.graphics
     n.pivot(375, 665)
     n.pos(375, 665)
     pic(g, 'panel', 375, 683, 647, 921)
+    peek(g, 219, 330)
     this.strings = win ? layer(n) : null
     const final = win && l.id === last
     button(
@@ -187,30 +196,24 @@ export class Journey {
     this.hero.pos(375, win ? winCenter : 520)
     const h = this.hero.graphics
     if (win) {
-      pic(h, 'halo', 0, 0, 550, 520, 1, '#ffd553')
+      pic(h, 'halo', 0, 0, 550, 520, 0.6, '#ffd553')
       pic(h, 'toy' + l.id, 0, 0, 490)
     } else {
-      pic(h, 'halo', 0, 0, 410, 352, 1, '#fff7e3')
-      pic(h, 'toy' + l.id, 0, 0, 372, 372, 0.48)
+      pic(h, 'halo', 0, 0, 410, 352, 0.44, '#edacff')
+      pic(h, 'toy' + l.id, 0, 0, 372, 372, 0.38)
       crop(h, 'toy' + l.id, -186, -186, 372, 372, 0, 1 - clamp(yarn / l.goal), 1, 1)
       this.tangle = layer(this.hero)
       this.tangle.pos(0, 63)
       this.tangle.scale(1.2, 1.2)
       for (let j = 0; j < 3; j++) this.imps.push(new YarnImp(this.tangle, j, 'oops'))
       this.roll(0)
-      // Show the actual recovery before the player chooses it.
-      const both = !moves && refill
-      if (!moves) {
-        const x = both ? 312 : 375
-        pic(g, 'patch0', x, 820, 118, 73)
-        text(n, '+5', x, 816, 36, ivory)
-      }
       if (refill) {
-        const x = both ? 440 : 375
-        for (let i = -1; i <= 1; i++) pic(g, 'b' + (i + 2), x + 43 * i, 816, 41)
+        for (let i = -1; i <= 1; i++) pic(g, 'b' + (i + 2), 375 + 43 * i, 816, 41)
       }
     }
-    this.action = button(n, win ? (final ? 'Home' : 'Next level') : 'Revive', 375, 948, 463, 128, 0, 46, !win)
+    const outOfMoves = !win && !moves
+    const actionTitle = win ? (final ? 'Home' : 'Next level') : outOfMoves ? '+5moves' : 'Revive'
+    this.action = button(n, actionTitle, 375, 948, 463, 128, 0, outOfMoves ? 40 : 46, !win)
     if (win) {
       for (const side of [-1, 1]) {
         const x = 375 + side * 209
@@ -227,7 +230,7 @@ export class Journey {
       pic(badge, 'toy' + (l.id + 1), 151, -4, 86, 86, 0.75, '#073f42')
       text(this.action, '?', 151, -6, 38, ivory)
     }
-    if (!final) text(n, win ? 'Home' : 'Try again', 375, 1064, 35, '#167161')
+    if (!final) text(n, win ? 'Home' : 'Try again', 375, 1064, 35, '#80ffe0')
     this.sparks = layer(this.node)
   }
   startRevival(extra: boolean, refill: boolean) {
@@ -246,7 +249,7 @@ export class Journey {
     g.clear()
     g.save()
     g.alpha(1 - clamp((t - 625) / 615))
-    g.drawRect(-1300, -1400, 3400, 4100, 'rgba(28,20,46,0.64)')
+    g.drawRect(-1300, -1400, 3400, 4100, 'rgba(19,8,39,0.77)')
     g.restore()
   }
   private roll(t: number) {
@@ -293,7 +296,12 @@ export class Journey {
     const zoom = reduced ? 1 : 0.68 + 0.32 * back(t / 370)
     if (home) {
       this.action.y = this.playY
-      this.hero.y = 580 + layout.mid * 0.18 + 3 * Math.sin((2 * Math.PI * t) / 3600) * k
+      this.hero.y = 568 + layout.mid * 0.14 + 9 * Math.sin((2 * Math.PI * t) / 3600) * k
+      this.crowd.y = 1334 + layout.mid
+      for (let i = 0; i < this.crowd.numChildren; i++) {
+        const tile = this.crowd.getChildAt(i) as Laya.Sprite
+        tile.y = -24 + (i % 2 ? 23 : -7) - 22 * k * wave(((t + 371 * i) % 3100) / 580)
+      }
     } else {
       this.sheet.scale(zoom, zoom)
       const bob = Math.sin(t * 0.0037) * k

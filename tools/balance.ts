@@ -2,9 +2,11 @@ import { startLevel } from '../src/core/Levels'
 import { guideTarget } from '../src/tutorial/FirstExperienceController'
 import { Random } from '../src/core/GameConfig'
 import { generate, shapes } from '../src/board/PieceGenerator'
-import { legal, place, playable } from '../src/board/BoardModel'
+import { legal, playable } from '../src/board/BoardModel'
 import { shuffleRemaining, rescue } from '../src/board/Assists'
-import { resolve, patchCells } from '../src/board/CascadeSystem'
+import { resolve, resolveMove, patchCells } from '../src/board/CascadeSystem'
+import { planMove, weaveFor } from '../src/board/Weave'
+import { weaveValue } from './weave-value'
 import fs from 'node:fs'
 
 // Four noisy policies without access to future hands or the solution table.
@@ -12,6 +14,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
   const game = startLevel(id),
     { level, rng } = game
   let { hand, board } = game
+  let weave = weaveFor(id, board, hand)
   const pick = new Random(id * 37991 + trial * 97187 + skill * 409)
   let yarn = 0,
     lines = 0,
@@ -49,7 +52,8 @@ function run(id: number, skill: number, trial: number, tool = -1) {
             }
           }
           if (best) {
-            const change = resolve(board, tool === 1 ? pickCell : { center: pickCell })
+            const change = resolve(board, tool === 1 ? pickCell : { center: pickCell }, weave)
+            weave = change.weave
             board = change.board
             for (const round of change.rounds) yarn += round.hit.cells.length
             if (yarn >= level.goal) break
@@ -83,6 +87,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
           if (hint && (j !== hint.slot || x !== hint.x || y !== hint.y)) continue
           if (!legal(board, hand[j], x, y)) continue
           let value = s.offsets.length * (1 + skill * 0.4) + y * 0.4
+          value += weaveValue(weave, board, count, i, s.offsets) * (0.55 + skill * 0.15)
           for (let a = 0; a < s.w; a++) {
             const n = col[a] + count[x + a]
             value += n === 8 ? 85 : n * n * 0.05
@@ -103,7 +108,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
         blocked = true
         break
       }
-      const result = resolve(place(board, hand[slot], cell % 8, cell >> 3))
+      const result = resolveMove(planMove(board, hand[slot], cell % 8, cell >> 3, weave))
       // Undo the first non-clearing placement while the next turn is still playable.
       if (available && tool === 2 && !hint && !result.rounds.length && used + 1 < limit) {
         const next = hand.slice()
@@ -118,13 +123,17 @@ function run(id: number, skill: number, trial: number, tool = -1) {
       }
       used++
       board = result.board
+      weave = result.weave
       hand[slot] = null
       chains += Math.max(0, result.rounds.length - 1)
       for (const r of result.rounds) {
         yarn += r.hit.cells.length
         lines += r.hit.count
       }
-      if (!hand.some(Boolean)) hand = generate(rng, level.weights)
+      if (!hand.some(Boolean)) {
+        hand = generate(rng, level.weights)
+        weave = weaveFor(id, board, hand, weave.deal + 1)
+      }
     }
   }
   play()

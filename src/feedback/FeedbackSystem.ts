@@ -23,10 +23,8 @@ export class FeedbackSystem {
   level = 0
   age = 9999
   private notice: Laya.Text
-  private subScore: Laya.Text
   private noticeAge = 9999
   private noticeY = 0
-  private isScore = false
   constructor(
     parent: Laya.Sprite,
     public audio: AudioManager,
@@ -37,22 +35,15 @@ export class FeedbackSystem {
     this.notice.pivot(370, 80)
     this.notice.strokeColor = '#693024'
     this.notice.visible = false
-    this.subScore = label(parent, 375, 0, 57, '#fff4bd')
-    this.subScore.stroke = 8
-    this.subScore.strokeColor = '#693024'
-    this.subScore.visible = false
   }
   get quality() {
     return this.save.data.quality
   }
-  dismissScore() {
+  dismissNotice() {
     this.noticeAge = Config.feedback.pop
     this.level = 0
   }
   popup(msg: string, y: number, size = 40, color = '#fff7c3') {
-    this.isScore = false
-    this.subScore.text = ''
-    this.subScore.visible = false
     this.notice.text = msg
     this.notice.fontSize = size
     this.notice.stroke = 7
@@ -85,7 +76,7 @@ export class FeedbackSystem {
     }
   }
   clear(r: Round, streak: number, last: boolean) {
-    const { level, points } = r.reward
+    const { level } = r.reward
     this.level = level
     this.age = 0
     const word = cheer(r.hit.count, streak, r.reward.empty)
@@ -99,11 +90,9 @@ export class FeedbackSystem {
         Perfect: '#fff28a',
       }
       this.popup(word + '!', layout.top + 229, word.length > 7 ? 99 : 113, colors[word])
-      this.subScore.text = String(points)
     } else {
-      this.popup(String(points), layout.top + 194, 88 + level * 6, '#fff3b8')
+      this.popup('Yum!', layout.top + 194, 88, '#fff3b8')
     }
-    this.isScore = true
     this.notice.stroke = 10
     if (level >= 2) for (const x of [66, 684]) this.burst(x, layout.top + 410, 1, level * 7, 7)
     this.audio.play('Tension')
@@ -119,21 +108,12 @@ export class FeedbackSystem {
       const motion = !this.save.data.reduced
       const k = motion ? 0.62 + 0.38 * back(progress * 5) : 1
       // Stretch upward, then settle with a soft sideways bounce.
-      const stretch = motion && this.isScore ? Math.sin(progress * 20) * Math.exp(-progress * 6) : 0
+      const stretch = motion ? Math.sin(progress * 20) * Math.exp(-progress * 6) : 0
       node.scale(k * (1 - stretch * 0.23), k * (1 + stretch * 0.32))
       node.rotation = -7 * stretch
       node.y = this.noticeY - (motion ? progress * 77 : 0)
       node.alpha = clamp((1 - progress) * 4)
-      if (this.subScore.text) {
-        const pop = motion ? 1 + 0.16 * wave(progress * 3.6) : 1
-        node.scaleX *= pop
-        node.scaleY *= pop
-        this.subScore.pos(375, node.y + 102)
-        this.subScore.scale(k, k)
-        this.subScore.alpha = node.alpha
-      }
     }
-    this.subScore.visible = node.visible && !!this.subScore.text
     if (level >= 2 && age < 475 && !this.save.data.reduced) {
       const u = age / 475
       const size = 35 + 370 * u

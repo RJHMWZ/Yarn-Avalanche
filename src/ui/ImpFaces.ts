@@ -31,8 +31,10 @@ export function head(p: Piece) {
   const cells = shapes[p.shape].offsets
   return cells[(cells.length - 1) >> 1]
 }
-export function addHead(before: Board, after: Board, p: Piece, cell: number) {
-  faces.set(after, [...heads(before), cell + head(p)])
+export function addHead(before: Board, after: Board, p: Piece, cell: number, echo?: number) {
+  const next = [...heads(before), cell + head(p)]
+  if (echo != null) next.push(echo)
+  faces.set(after, next)
 }
 export function dropHeads(r: Round) {
   const prev = heads(r.board)

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "../../README.md",
+  "assets": [
+    {
+      "id": "monster-boosters",
+      "role": "Shuffle, scissors, undo, moves, yarn bomb and flying lightning in the shared UI atlas",
+      "path": "assets/resources/yarn/patches.png",
+      "technical": {"dimensions":"1024x512","frames":6,"cell":"116x116","alpha":true,"anchor":"center","frames_defined_in":"src/ui/Art.ts"},
+      "source": {
+        "kind":"generated",
+        "url_or_tool":"OpenAI imagegen",
+        "prompt_or_source_record":"tools/art/boosters.png, original 3x2 sheet of six plush power-ups with googly eyes, yarn, bold symbols and cream edging.",
+        "processing":"tools/collection.cjs slices, resizes and packs all six into the existing patch atlas. The green monster mouth holds a live text label.",
+        "license":"Generated for this project. No third-party asset pack used for these icons."
+      },
+      "verification": {"native_scale_reviewed":true,"in_engine_reviewed":true,"technical_checks_passed":true,"device":"Chrome LayaAir preview, TT hardware untested"}
+    },
+    {
+      "id": "plush-monsters",
+      "role": "Knitting goals, results and leaderboard avatars ordered by level",
+      "path": "assets/resources/yarn/toys.png",
+      "technical": {"dimensions":"2000x1000","frames":50,"cell":"200x200","columns":10,"alpha":true,"anchor":"center"},
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "OpenAI imagegen",
+        "prompt_or_source_record": "tools/art/toys1.png and tools/art/toys2.png, two 5x5 transparent sheets of original goofy front-facing knitted wool monsters with asymmetrical eyes, crooked fangs, striped horns, tongues and unique silhouettes.",
+        "processing": "tools/collection.cjs isolates, trims alpha and packs the cutouts. tools/trace-patterns.cjs traces the silhouettes, yarn swatches and needle turns.",
+        "license": "Generated for this project. No third-party asset pack used for these characters."
+      },
+      "verification": {"native_scale_reviewed":true,"in_engine_reviewed":true,"technical_checks_passed":true,"device":"Chrome LayaAir preview, TT hardware untested"}
+    },
+    {
+      "id": "monster-awards",
+      "role": "Curtains, rows, metallic podiums, crown, winged banner, chevrons and rank lettering",
+      "path": "assets/resources/yarn/stage.png",
+      "technical": {"dimensions":"512x1024","frames":24,"alpha":true,"anchor":"center","frames_defined_in":"src/ui/Art.ts"},
+      "source": {
+        "kind":"authored",
+        "url_or_tool":"tools/stage.cjs",
+        "processing":"Canvas paths with gradients, packed offline to palette PNG",
+        "license":"Original project artwork, no external sprites."
+      },
+      "verification": {"native_scale_reviewed":true,"in_engine_reviewed":true,"technical_checks_passed":true,"device":"Chrome LayaAir preview, TT hardware untested"}
+    }
+  ]
+}

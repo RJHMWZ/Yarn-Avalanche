@@ -9,24 +9,25 @@ async function main() {
     .toFile(dest + 'title.png')
   const canvas = createCanvas(2000, 1000),
     g = canvas.getContext('2d')
+  // Measured gutters between the 5x5 plush monster cutouts on each source sheet.
   const rows = [
-    [0, 267, 513, 753, 990, 1254],
-    [0, 251, 502, 733, 978, 1254],
+    [0, 252, 498, 744, 992, 1254],
+    [0, 251, 499, 747, 993, 1254],
   ]
   const cols = [
     [
-      [0, 249, 510, 749, 983, 1254],
-      [0, 245, 504, 734, 1018, 1254],
-      [0, 275, 493, 733, 975, 1254],
-      [0, 245, 492, 730, 991, 1254],
-      [0, 254, 495, 747, 975, 1254],
+      [0, 265, 500, 757, 995, 1254],
+      [0, 251, 500, 757, 994, 1254],
+      [0, 260, 500, 752, 997, 1254],
+      [0, 265, 485, 751, 991, 1254],
+      [0, 252, 488, 749, 984, 1254],
     ],
     [
-      [0, 253, 493, 747, 1000, 1254],
-      [0, 245, 510, 752, 985, 1254],
-      [0, 244, 492, 764, 990, 1254],
-      [0, 260, 490, 738, 1000, 1254],
-      [0, 261, 498, 752, 980, 1254],
+      [0, 256, 503, 744, 1014, 1254],
+      [0, 249, 485, 759, 982, 1254],
+      [0, 250, 493, 743, 1011, 1254],
+      [0, 245, 492, 732, 995, 1254],
+      [0, 242, 493, 746, 981, 1254],
     ],
   ]
   for (let k = 0; k < 2; k++) {
@@ -60,9 +61,13 @@ async function main() {
           }
           if (region.length > biggest.length) biggest = region
         }
+      if (biggest.length < 15000) throw Error('Missing monster ' + (25 * k + i + 1))
       seen.fill(0)
       for (let j of biggest) seen[j] = 1
-      for (let j = 0; j < w * h; j++) if (!seen[j]) d[j * 4 + 3] = 0
+      for (let j = 0; j < w * h; j++) {
+        const alpha = j * 4 + 3
+        d[alpha] = seen[j] ? ((d[alpha] - 72) * 255) / 183 : 0
+      }
       c.putImageData(im, 0, 0)
       const s = 193 / Math.max(w, h),
         n = i + 25 * k
@@ -76,7 +81,7 @@ async function main() {
     }
   }
   await sharp(canvas.toBuffer('image/png'))
-    .png({ palette: true, colours: 256, dither: 0.45 })
+    .png({ palette: true, colours: 256, dither: 0.22 })
     .toFile(dest + 'toys.png')
   await require('./trace-patterns.cjs')()
   await sharp(canvas.toBuffer('image/png'))
@@ -133,36 +138,31 @@ async function main() {
   button(512, 0, 512, 140, 1, 62)
   button(0, 140, 512, 140, 2, 62)
   button(512, 140, 512, 140, 5, 45)
-  for (let i = 0; i < 6; i++) button(i * 144, 280, 144, 148, i, 67)
-  function icon(x, str, col = '#fffae8') {
-    ctx.save()
-    ctx.translate(x, 424)
-    const p = new Path2D(str)
-    ctx.lineWidth = 8
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = col
-    ctx.stroke(p)
-    ctx.restore()
-  }
-  icon(0, 'M33 11L77 68L44 68 M32 11L32 37 M77 68L77 38')
-  icon(
-    96,
-    'M16 23H24C47 23 47 64 69 64H79L67 52 M79 64L67 76 M16 64H24C47 64 47 23 69 23H79L67 11 M79 23L67 35',
-  )
-  icon(
-    192,
-    'M22 14L71 56 M74 14L29 56 M34 64A11 11 0 1 1 12 64A11 11 0 1 1 34 64 M84 64A11 11 0 1 1 62 64A11 11 0 1 1 84 64',
-  )
-  icon(288, 'M34 12L12 32L34 51 M13 32H52Q89 32 76 74Q71 51 49 53')
-  icon(384, 'M22 40V27A19 19 0 0 1 60 27V40 M15 40H67V75H15Z M41 55V60', '#865034')
-  icon(480, 'M11 43L47 12L83 43 M23 36V73H71V36 M43 72V54H52V72')
-  icon(
-    576,
+  for (let i = 0; i < 3; i++) button(i * 144, 280, 144, 148, i, 67)
+  ctx.save()
+  ctx.translate(0, 424)
+  const gear = new Path2D(
     'M50 19A25 25 0 1 1 49 19 M50 7V18 M50 70V81 M13 44H24 M76 44H87 M24 18L31 25 M69 63L76 70 M24 70L31 63 M69 25L76 18 M50 37A7 7 0 1 1 49 37',
   )
+  ctx.lineWidth = 8
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#fffae8'
+  ctx.stroke(gear)
+  ctx.restore()
+  // Reuse the old badge and icon strip. The bomb spark starts above the 512px grid line.
+  for (let i = 0; i < 6; i++) {
+    const top = i < 3 ? 0 : i === 4 ? 500 : 512
+    const height = i < 3 ? (i === 1 ? 500 : 512) : 1024 - top
+    const sprite = await sharp('art/boosters.png')
+      .extract({ left: (i % 3) * 512, top, width: 512, height })
+      .linear([1, 1, 1, 1.1], [0, 0, 0, -23])
+      .resize(112, 112, { fit: 'contain', background: '#00000000' })
+      .png()
+      .toBuffer()
+    ctx.drawImage(await loadImage(sprite), 442 + (i % 5) * 116, i < 5 ? 282 : 398)
+  }
   await sharp(sheet.toBuffer('image/png'))
-    .png({ palette: true, colours: 192 })
+    .png({ palette: true, colours: 256, dither: 0.18 })
     .toFile(dest + 'patches.png')
 }
 main()

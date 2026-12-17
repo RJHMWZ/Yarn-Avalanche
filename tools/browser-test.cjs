@@ -124,13 +124,13 @@ async function run() {
     await page.waitForFunction(() => game.ranking.podium[2].glaze.visible)
     await page.waitForFunction(() => game.elapsed > 3100)
     assert.deepEqual(await podiumScores(), expected)
-    assert(await page.evaluate(() => game.phase === 'ranking' && game.ranking.start - game.ranking.end === 57 &&
-      game.save.data.rankScore === game.score && game.journey.mode === 'ranking'))
+    assert(await page.evaluate(() => game.phase === 'ranking' && game.ranking.start - game.ranking.end === 56 &&
+      game.score === 3000 && game.save.data.rankScore === game.score && game.journey.mode === 'ranking'))
     await snap('ranking')
-    await page.waitForFunction(() => !game.ranking.sheen.visible)
-    await page.waitForFunction(() => game.ranking.sheen.visible && game.ranking.sheen.x < -40)
-    await page.waitForFunction(() => game.ranking.sheen.visible && game.ranking.sheen.x > 40)
-    assert(await page.evaluate(() => game.ranking.gainBadge.scaleX === 1 && game.ranking.gain.scaleX === 1))
+    await page.waitForFunction(() => !game.ranking.banner.sheen.visible)
+    await page.waitForFunction(() => game.ranking.banner.sheen.visible && game.ranking.banner.sheen.x < -40)
+    await page.waitForFunction(() => game.ranking.banner.sheen.visible && game.ranking.banner.sheen.x > 40)
+    assert(await page.evaluate(() => game.ranking.banner.node.scaleX === 1 && game.ranking.banner.count === 56))
     await click(375, 948 + mid)
     assert.equal((await state())[0], 'ranking')
     await click(375, 1134 + mid)
@@ -166,8 +166,8 @@ async function run() {
     await wait('ready')
     await snap('lesson3')
     const total = await page.evaluate(() => game.save.data.rankScore)
-    assert.equal(total, 4025)
-    assert.equal(await page.evaluate(() => game.hud.score.text), '4,025')
+    assert.equal(total, 6000)
+    assert.equal(await page.evaluate(() => game.hud.score.text), '6,000')
     // Release the next piece during a cascade. It should land once, on the settled board.
     await drop(1, 3, 3, 2, 2)
     await wait('unravel')
@@ -179,19 +179,19 @@ async function run() {
     await snap('drag-in-flight')
     await page.mouse.up()
     await wait('ready')
-    assert.deepEqual(await state(), ['ready', 265, 15, 1])
+    assert.deepEqual(await state(), ['ready', 0, 15, 1])
     await click(375, await page.evaluate(() => game.tools.badges[0].y))
     await wait('ready')
-    assert.deepEqual(await state(), ['ready', 245, 15, 2])
-    assert.deepEqual(await page.evaluate(() => [game.hud.score.text, game.hud.pending.text]), ['4,025', '+245'])
-    await snap('pending-score')
+    assert.deepEqual(await state(), ['ready', 0, 15, 2])
+    assert.deepEqual(await page.evaluate(() => [game.hud.score.text, game.save.data.rankScore]), ['6,000', 6000])
+    await snap('banked-score')
     assert(
       await page.evaluate(
         () => game.spools.every((s) => !s.pending) && game.spools.reduce((n, s) => n + s.wraps, 0) === 15,
       ),
     )
     await restart()
-    assert.deepEqual(await page.evaluate(() => [game.hud.score.text, game.hud.pending.visible]), ['4,025', false])
+    assert.deepEqual(await page.evaluate(() => [game.hud.score.text, game.save.data.rankScore]), ['6,000', 6000])
     const cdp = await page.context().newCDPSession(page)
     const touch = async (type, positions) =>
       cdp.send('Input.dispatchTouchEvent', {
@@ -215,7 +215,7 @@ async function run() {
     await page.waitForFunction(() => !game.flights.length)
     assert.equal(await page.evaluate(() => game.spools.reduce((n, s) => n + s.wraps, 0)), 15)
     await snap('collected')
-    assert.deepEqual(await state(), ['ready', 245, 15, 2])
+    assert.deepEqual(await state(), ['ready', 0, 15, 2])
     assert.deepEqual(
       await page.evaluate(() => [
         game.world.scaleX,
@@ -246,17 +246,17 @@ async function run() {
     await wait('ready')
     await drop(0, 2, 4, 2, 3)
     await wait('ready')
-    assert.deepEqual(await state(), ['ready', 245, 15, 2])
+    assert.deepEqual(await state(), ['ready', 0, 15, 2])
     await drop(0, 0, 0, 2, 3)
     await wait('ready')
-    assert.deepEqual(await state(), ['ready', 265, 15, 1])
+    assert.deepEqual(await state(), ['ready', 0, 15, 1])
     assert.deepEqual(
       await page.evaluate(() => [game.board[0], game.board[8], game.board[16], game.board[17]]),
       [0, 0, 0, 0],
     )
     await drop(2, 3, 0, 3, 2)
     await wait('ready')
-    assert.deepEqual(await state(), ['ready', 285, 15, 3])
+    assert.deepEqual(await state(), ['ready', 0, 15, 3])
     console.log('resize, blur, invalid, floating L and T, new hand OK')
     await click(80, hy)
     const pausedAt = await page.evaluate(() => game.elapsed)
@@ -307,7 +307,7 @@ async function run() {
     assert.deepEqual(await page.evaluate(() => game.uses), [1, 1, 1, 1, 2])
     assert(await page.evaluate(() => game.knit.total >= 6))
     const best = await page.evaluate(() => game.save.data.best)
-    assert(best >= 645)
+    assert.equal(best, 3000)
     await restart()
     await click(665, toolbar)
     await click(665, toolbar)
@@ -339,19 +339,19 @@ async function run() {
     await page.waitForTimeout(660)
     await snap('over')
     assert(!audio.has('Defeat.mp3'))
-    assert.deepEqual(await state(), ['over', 5, 0, 1])
+    assert.deepEqual(await state(), ['over', 0, 0, 1])
     const blockedBoard = await page.evaluate(() => game.board)
     await click(375, 948)
     await wait('revive')
     await click(375, 948)
     await wait('ready')
     assert(!audio.has('Revive.mp3'))
-    assert.deepEqual(await state(), ['ready', 5, 0, 3])
+    assert.deepEqual(await state(), ['ready', 0, 0, 3])
     assert.deepEqual(await page.evaluate(() => game.board), blockedBoard)
     assert(await page.evaluate(() => game.hand.every(p => p.shape === 'one')))
     await drop(2, 3, 0, 1, 1)
     await wait('ready')
-    assert.deepEqual(await state(), ['ready', 10, 0, 2])
+    assert.deepEqual(await state(), ['ready', 0, 0, 2])
     await restart()
     await restart()
     await drop(1, 3, 3, 2, 2)
@@ -402,7 +402,7 @@ async function run() {
     await wait('win')
     await page.waitForTimeout(1170)
     await snap('win')
-    assert.deepEqual(await state(), ['win', 585, 49, 1])
+    assert.deepEqual(await state(), ['win', 3000, 49, 1])
     assert.deepEqual(
       await page.evaluate(() => [game.save.data.cleared, game.moves, game.board.every((v) => v < 0)]),
       [3, 0, true],
@@ -421,7 +421,6 @@ async function run() {
     await page.evaluate(() => {
       game.moves = 1
       game.board.fill(-1)
-      game.score = 9000
     })
     await drop(0, 3, 0, 2, 1)
     await wait('over')
@@ -435,8 +434,8 @@ async function run() {
     await wait('ready')
     assert(audio.has('Revive.mp3'))
     assert.equal(await page.evaluate(() => game.moves), 5)
-    assert.deepEqual(await state(), ['ready', 9010, 0, 2])
-    assert.deepEqual(await page.evaluate(() => [game.hud.score.text, game.hud.pending.text]), ['4,610', '+9,010'])
+    assert.deepEqual(await state(), ['ready', 0, 0, 2])
+    assert.deepEqual(await page.evaluate(() => [game.hud.score.text, game.save.data.rankScore]), ['9,000', 9000])
     await page.evaluate(() => (game.moves = 1))
     await drop(1, 0, 0, 1, 1)
     await wait('over')
@@ -455,6 +454,14 @@ async function run() {
     await click(375, 1040)
     await wait('ready')
     assert.equal(await page.evaluate(() => game.level.id), 4)
+    // The green monster awards two moves here, and stays dim after the last use.
+    const movesBefore = await page.evaluate(() => game.moves)
+    await click(520, await page.evaluate(() => game.tools.badges[3].y))
+    await page.waitForFunction(() => game.hud.counter.text === 'Moves ' + game.moves)
+    assert.deepEqual(await page.evaluate(() => [
+      game.moves, game.uses[3], game.tools.values[3].text, game.tools.faces[3].alpha < 0.5,
+    ]), [movesBefore + 2, 0, '0', true])
+    await snap('moves2')
     if(capture){
       const data=await page.evaluate(()=>new Promise(resolve=>{
         recording.onstop=()=>{const file=new FileReader();file.onload=()=>resolve(file.result.split(',')[1]);file.readAsDataURL(new Blob(chunks))}
@@ -469,12 +476,108 @@ async function run() {
         const d = scene.getComponent(Yarn.Main).game.save.data
         return [d.best, d.guide, d.music, d.shake, d.cleared, d.rankScore]
       }),
-      [best, true, false, false, 3, total + 585],
+      [best, true, false, false, 3, total + 3000],
     )
     console.log('last move clear, win, continue, reload OK', Array.from(audio))
     assert(audio.has('Unravel.mp3') && audio.has('Knit.mp3'))
     assert(audio.has('Winding.mp3') && audio.has('Victory.mp3'))
     assert(!audio.has('CheerCombo.mp3'))
+    // A nest works without a line and never refunds a move. Undo restores it.
+    await page.evaluate(() => {
+      window.game = scene.getComponent(Yarn.Main).game
+      game.restart(10)
+      game.moves = 2
+    })
+    await wait('ready')
+    await layout()
+    const boardState = () => page.evaluate(() => [
+      game.hud.levelText.text, game.weave.nests.map(n => n.cell), game.moves, game.save.data.rankScore, game.knit.total,
+    ])
+    assert.deepEqual(await boardState(), ['Level 10', [52], 2, 9000, 0])
+    // The ghost must never consume a turn. Only the indicated piece and square can commit.
+    await page.waitForFunction(() => game.tutorial.demonstration?.triggers[0]?.kind === 'bomb')
+    await click(375, ty)
+    await click(520, await page.evaluate(() => game.tools.badges[0].y))
+    assert(await page.evaluate(() => game.phase === 'ready' && game.tutorial.scripted &&
+      !game.drag && game.uses[3] === 1 && game.tools.node.alpha < 0.5))
+    await drop(0, 6, 7, 2, 1)
+    await wait('ready')
+    assert.deepEqual(await boardState(), ['Level 10', [52], 2, 9000, 0])
+    assert(await page.evaluate(() => game.tutorial.scripted && game.history.length === 0))
+    await drop(0, 4, 6, 2, 1)
+    await wait('ready')
+    assert(await page.evaluate(() => !game.tutorial.scripted && !game.tutorial.target && game.tools.node.alpha === 1))
+    const after = await boardState()
+    assert.deepEqual(after.slice(0,4), ['Level 10', [], 1, 9000])
+    assert(after[4] >= 5)
+    await click(375, await page.evaluate(() => game.tools.badges[0].y))
+    await wait('ready')
+    assert.deepEqual(await boardState(), ['Level 10', [52], 2, 9000, 0])
+    await drop(0, 4, 6, 2, 1)
+    await wait('ready')
+    assert.deepEqual(await boardState(), after)
+    await page.evaluate(() => {
+      game.save.data.reduced = true
+      game.restart(5)
+    })
+    await wait('ready')
+    await layout()
+    assert.deepEqual((await boardState()).slice(0, 2), ['Level 5', []])
+    await page.waitForFunction(() => game.tutorial.demonstration?.echoes.length === 4)
+    await drop(1, 1, 3, 2, 2, false)
+    await page.evaluate(() => game.up({touchId:game.drag.id, nativeEvent:{type:'touchcancel'}}))
+    await page.mouse.up()
+    assert(await page.evaluate(() => game.tutorial.scripted && game.moves === game.level.moves && game.phase === 'ready'))
+    await drop(1, 1, 3, 2, 2, false)
+    assert.deepEqual(await page.evaluate(() => game.drag.plan.echoes), [30, 29, 38, 37])
+    await page.mouse.up()
+    await wait('ready')
+    assert((await boardState())[4] >= 16)
+    // Sample the same 44-place climb as a real second win, including the fast path.
+    for (const reduced of [false, true]) {
+      const trace = await page.evaluate(reduced => {
+        game.save.data.reduced = reduced
+        game.save.data.rankScore = 3000
+        game.restart(2)
+        game.result(true)
+        const r = game.ranking
+        return [0, 500, 980, 1200, 1560, 1900, 2110, 2350, 4000].map(t => {
+          r.draw(t)
+          return [r.banner.count, r.player.lastPlace, r.player.lastScore, r.player.node.y,
+            r.wake.graphics.cmds.length, r.banner.node.scaleX]
+        })
+      }, reduced)
+      for (const [i, [count, rank, score, y, effects]] of trace.entries()) {
+        assert.equal(count, 944 - rank)
+        if (i) assert(count >= trace[i - 1][0])
+        if (reduced || i >= 6) assert.deepEqual([count, rank, score], [44, 900, 6000])
+        if (reduced) assert.deepEqual([y, effects], [trace[0][3], 0])
+      }
+      if (!reduced) {
+        assert(trace[0][3] > trace[3][3] && trace[3][3] > trace[6][3])
+        assert(trace[3][4] > 0 && trace[7][5] > 1 && trace[8][5] === 1)
+      }
+    }
+    await page.evaluate(() => { game.save.data.reduced = false })
+    // Tie each podium score exactly, then verify promotion and defending first place.
+    for (const [before, expected, jumps] of [
+      [185996, 3, true], [186331, 2, true], [186665, 1, true],
+      [188996, 1, true], [189350, 1, true], [190777, 1, false],
+    ]) {
+      const result = await page.evaluate((before) => {
+        game.save.data.rankScore = before
+        game.restart(1)
+        game.result(true)
+        const r = game.ranking
+        r.draw(1800)
+        const jumping = r.jumper.visible
+        r.draw(3700)
+        const winners = r.podium.map((entry) => entry.name.text)
+        return [jumping, r.end, winners.indexOf('You') + 1, r.player.node.visible,
+          r.jumper.visible, game.save.data.rankScore, r.banner.count === r.start - r.end]
+      }, before)
+      assert.deepEqual(result, [jumps, expected, expected, false, false, before + 3000, true])
+    }
   } finally {
     console.log('errors', errors)
     await browser.close()

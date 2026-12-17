@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Config, Random } from '../src/core/GameConfig'
 import { rankOf, rivals } from '../src/core/Ranking'
 assert.equal(rankOf(0), rivals.length + 1)
-assert.equal(rankOf(0) - rankOf(3080), 57)
+assert.equal(rankOf(0) - rankOf(Config.winPoints.normal), 56)
 for (const [index, rival] of rivals.entries()) {
   assert.equal(rankOf(rival.score), index + 1)
   assert.equal(rankOf(rival.score - 1), index + 2)
@@ -13,8 +13,158 @@ import { opening, legal, place, lines, playable } from '../src/board/BoardModel'
 import { resolve } from '../src/board/CascadeSystem'
 import { cheer, combo } from '../src/feedback/ComboSystem'
 import { generate, shapes } from '../src/board/PieceGenerator'
+import { unit, trayLift } from '../src/input/DragController'
+import { layout, slotY } from '../src/ui/Art'
+{
+  const oldHeight = layout.trayHeight
+  // Measure the rendered corners against the rounded wells in tools/monster.cjs.
+  for (const height of [191.52, 196, 208, 220, 240]) {
+    layout.trayHeight = height
+    const sy = height / 196
+    for (const shape of Object.values(shapes)) {
+      const p = { shape: shape.id, color: 0 }
+      for (const scale of [0.5, 1, 1.045, 1.08, 1.12]) {
+        const size = unit(p, scale)
+        for (const lift of [0, 14]) {
+          const cy = slotY() - trayLift(p, size, lift)
+          const y = Math.abs((cy - layout.tray) / sy + 5) + ((shape.h + 0.025) * size) / (2 * sy)
+          const x = ((shape.w + 0.025) * size) / 2
+          assert(Math.hypot(Math.max(0, x - 75), Math.max(0, y - 35)) < 31, shape.id)
+        }
+      }
+    }
+  }
+  layout.trayHeight = oldHeight
+}
 import { startLevel } from '../src/core/Levels'
-import { guideTarget } from '../src/tutorial/FirstExperienceController'
+import { planMove, weaveFor, Weave } from '../src/board/Weave'
+import { resolveMove } from '../src/board/CascadeSystem'
+import { GravitySystem } from '../src/board/GravitySystem'
+{
+  const empty = () => Array(64).fill(-1)
+  const piece = { shape: 'one', color: 2 }
+  const blank: Weave = { direction: 'down', deal: 0, nests: [] }
+  let lastMirror = 0
+  for (let id = 1; id <= 50; id++) {
+    const { board, hand } = startLevel(id)
+    const weave = weaveFor(id, board, hand)
+    assert.deepEqual(weaveFor(id, board, hand), weave)
+    if (id < 5) assert(!weave.mirror && !weave.nests.length && weave.direction === 'down')
+    if (id < 10) assert.equal(weave.nests.length, 0)
+    if (id === 10) {
+      assert.deepEqual(weave.nests, [{ kind: 'bomb', cell: 52 }])
+      assert(!weave.mirror)
+    }
+    if (weave.mirror === 'x') lastMirror = id
+    if (id >= 5) assert(id - lastMirror <= 2, 'Long gap between horizontal mirrors at ' + id)
+    for (const { cell } of weave.nests) {
+      assert.equal(board[cell], -1)
+      assert(
+        hand.some(
+          (p) =>
+            p &&
+            shapes[p.shape].offsets.some((offset) => {
+              const i = cell - offset
+              return legal(board, p, i % 8, i >> 3)
+            }),
+        ),
+      )
+    }
+  }
+  // A mirror stitches through an open square, never over an occupied one.
+  const board = empty()
+  board[7] = 4
+  const echo = planMove(board, { shape: 'bar2', color: 3 }, 0, 0, { ...blank, mirror: 'x' })
+  assert.deepEqual(echo.echoes, [6])
+  assert.deepEqual(echo.board.slice(0, 8), [3, 3, -1, -1, -1, -1, 3, 4])
+  assert.equal(board[0], -1)
+  for (const [id, slot, x, y, copies, cleared] of [
+    [5, 1, 1, 3, 4, 16],
+    [7, 2, 2, 3, 3, 16],
+    [8, 0, 1, 5, 2, 8],
+    [40, 1, 3, 1, 4, 16],
+  ]) {
+    const { board, hand } = startLevel(id)
+    const plan = planMove(board, hand[slot], x, y, weaveFor(id, board, hand))
+    assert.equal(plan.echoes.length, copies)
+    assert.equal(plan.hit.cells.length, cleared)
+    assert.equal(resolveMove(plan).rounds[0].hit, plan.hit)
+  }
+  // A reflected block can ignite a second monster across an otherwise empty gap.
+  const paired: Weave = {
+    ...blank,
+    mirror: 'x',
+    nests: [
+      { kind: 'bolt', cell: 7 },
+      { kind: 'bomb', cell: 3 },
+    ],
+  }
+  board[7] = -1
+  board[10] = 5
+  board[11] = 4
+  board[13] = 3
+  const plan = planMove(board, piece, 0, 0, paired)
+  assert.deepEqual(
+    plan.triggers.map((n) => n.kind),
+    ['bolt', 'bomb'],
+  )
+  assert.deepEqual(plan.hit.cells, [0, 7, 10, 11])
+  assert.equal(resolveMove(plan).weave.nests.length, 0)
+  assert.equal(paired.nests.length, 2)
+  const colors = planMove(board, { shape: 'one', color: 4 }, 3, 0, {
+    ...blank,
+    nests: [{ kind: 'chomp', cell: 3 }],
+  })
+  assert.deepEqual(colors.hit.cells, [3, 11])
+  // The same nest may be reached after a tool or a line has started gravity.
+  const falling = empty()
+  falling[0] = 2
+  falling[8] = 3
+  const drop = new GravitySystem().settle
+  const target = drop(falling.map((v, i) => (i === 8 ? -1 : v))).moves[0].to
+  const chain = resolve(falling, 1, { ...blank, nests: [{ kind: 'bomb', cell: target }] })
+  assert.equal(chain.rounds.length, 2)
+  assert.equal(chain.rounds[1].triggers[0].cell, target)
+  assert.deepEqual(chain.board, empty())
+  for (const [i, direction] of (['up', 'right', 'down', 'left'] as const).entries()) {
+    assert.equal(weaveFor(45, empty(), [], i).direction, direction)
+    const next = drop(falling, direction).next
+    assert.deepEqual(
+      next.filter((c) => c >= 0),
+      [2, 3],
+    )
+    next.forEach((c, i) => {
+      if (c < 0) return
+      if (direction === 'up') assert(i < 16)
+      if (direction === 'down') assert(i >= 48)
+      if (direction === 'left') assert(i % 8 === 0)
+      if (direction === 'right') assert(i % 8 === 7)
+    })
+  }
+}
+import { FirstExperienceController, guideTarget } from '../src/tutorial/FirstExperienceController'
+{
+  const triggers = { 10: 'bomb', 15: 'bolt', 25: 'chomp', 35: 'bolt,bomb', 50: 'bolt,chomp' }
+  for (let id = 3; id <= 50; id++) {
+    const { board, hand } = startLevel(id)
+    const weave = weaveFor(id, board, hand)
+    const tutorial = new FirstExperienceController(id, board, hand, weave)
+    assert.equal(tutorial.scripted, id % 5 === 0)
+    if (!tutorial.scripted) continue
+    const { slot, x, y } = tutorial.target
+    assert(legal(board, hand[slot], x, y))
+    assert(tutorial.lesson.hit.cells.length > 0)
+    if (id === 5 || id === 40) assert.equal(tutorial.lesson.echoes.length, 4)
+    if (id in triggers) assert.equal(tutorial.lesson.triggers.map((t) => t.kind).join(','), triggers[id])
+    if (id === 20 || id === 30 || id === 45) {
+      const { rounds } = resolveMove(tutorial.lesson)
+      assert(rounds[0].drop.moves.some((m) => (id === 30 ? m.from % 8 > m.to % 8 : m.from >> 3 > m.to >> 3)))
+    }
+    assert.equal(guideTarget(id, 1), null)
+    tutorial.setStep(-1)
+    assert(!tutorial.scripted && !tutorial.target && !tutorial.lesson)
+  }
+}
 {
   const board = Array(64).fill(0)
   const burst = (center: number) => resolve(board, { center }).rounds

@@ -1,7 +1,7 @@
 import { demoRoutes } from './DemoRoutes'
 import { Config, clamp } from './GameConfig'
 import { Piece, shapes } from '../board/PieceGenerator'
-import { layout, slotX } from '../ui/Art'
+import { layout, slotX, slotY } from '../ui/Art'
 
 export const autoTouch = -101
 export class AutoPlay {
@@ -26,7 +26,7 @@ export class AutoPlay {
     const x = 47 + ((code & 7) + piece.w / 2) * 82
     const y = layout.top + (((code >> 3) & 7) + piece.h / 2) * 82 + Config.anim.lift
     const sx = slotX(slot),
-      sy = layout.tray
+      sy = slotY()
     const distance = Math.hypot(x - sx, y - sy)
     const think = 530 + ((code * 31 + this.index * 87) % 350)
     const travel = 415 + distance * 0.42

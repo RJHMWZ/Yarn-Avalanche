@@ -1,7 +1,9 @@
 import { startLevel, last, rules, routeMoves, starsForWin } from '../src/core/Levels'
-import { legal, place, lines, playable } from '../src/board/BoardModel'
+import { legal, lines, playable } from '../src/board/BoardModel'
 import { generate, shapes } from '../src/board/PieceGenerator'
-import { resolve } from '../src/board/CascadeSystem'
+import { resolveMove } from '../src/board/CascadeSystem'
+import { planMove, weaveFor } from '../src/board/Weave'
+import { weaveValue } from './weave-value'
 import { guideTarget } from '../src/tutorial/FirstExperienceController'
 import { Random } from '../src/core/GameConfig'
 import { seeds } from '../src/core/LevelSeeds'
@@ -11,9 +13,10 @@ import { demoRoutes } from '../src/core/DemoRoutes'
 function attempt(id: number, seed: number, trial: number) {
   let { level, board, hand, rng } = startLevel(id, seed)
   const pick = new Random(trial * 135798 + 99)
-  let yarn = 0
+  let yarn = 0,
+    weave = weaveFor(id, board, hand)
   const path: number[][] = []
-  for (let move = 1; move <= level.moves; move++) {
+  for (let move = 1; move <= (measure ? 78 : level.moves); move++) {
     let best = -Infinity,
       key = -1,
       slot = -1
@@ -41,6 +44,7 @@ function attempt(id: number, seed: number, trial: number) {
         if (target && (j !== target.slot || x !== target.x || y !== target.y)) continue
         if (!legal(board, p, x, y)) continue
         let value = pick.next() * (trial % 4) * 6 + s.offsets.length * (trial % 2 ? 1 : 2) + y * 0.45
+        value += weaveValue(weave, board, counts, k, s.offsets)
         for (let a = 0; a < s.w; a++) {
           const n = counts[x + a] + cols[a]
           value += n === 8 ? 86 : n * n * 0.05
@@ -58,16 +62,21 @@ function attempt(id: number, seed: number, trial: number) {
     }
     if (key < 0) return null
     path.push([slot, key])
-    const res = resolve(place(board, hand[slot], key % 8, key >> 3))
+    const res = resolveMove(planMove(board, hand[slot], key % 8, key >> 3, weave))
     board = res.board
+    weave = res.weave
     hand[slot] = null
     for (const a of res.rounds) yarn += a.hit.cells.length
     if (yarn >= level.goal) return path
-    if (!hand.some(Boolean)) hand = generate(rng, level.weights)
+    if (!hand.some(Boolean)) {
+      hand = generate(rng, level.weights)
+      weave = weaveFor(id, board, hand, weave.deal + 1)
+    }
   }
   return null
 }
 const search = process.argv.includes('--search'),
+  measure = process.argv.includes('--measure'),
   chosen = [],
   routes = [],
   layouts = new Set<string>()
@@ -97,7 +106,7 @@ for (let id = 1; id <= last; id++) {
   else assert.equal(lines(board).count, 0)
   assert(playable(board, hand))
   if (id > 2) assert(rules(id).goal > rules(id - 1).goal)
-  if (!search) {
+  if (!search && !measure) {
     assert.equal(route.length, routeMoves[id - 1], 'Recheck move budget for level ' + id)
     const remaining = rules(id).moves - route.length
     assert(id <= 2 ? remaining === 0 : remaining >= 2 && remaining <= 4)
@@ -122,7 +131,7 @@ if (search)
     '// Verified with tools/campaign.ts\nexport const seeds:number[]=' + JSON.stringify(chosen) + '\n',
   )
 fs.writeFileSync('temp/routes.json', JSON.stringify(routes))
-if (!search) {
+if (!search && !measure) {
   const packed = routes.map((path) => path.map(([slot, cell]) => slot * 64 + cell))
   if (process.argv.includes('--routes')) {
     fs.writeFileSync(

@@ -12,7 +12,7 @@
     "test:debug": "node debug-test.cjs",
     "test:levels": "node playthrough.cjs",
     "test:ide": "node ide-test.cjs",
-    "art": "node art.cjs && node collection.cjs && node strands.cjs",
+    "art": "node art.cjs && node stage.cjs && node collection.cjs && node strands.cjs",
     "sounds": "node sounds.cjs"
   },
   "dependencies": {

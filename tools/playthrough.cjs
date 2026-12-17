@@ -66,12 +66,13 @@ async function run() {
             game.acc = 145
             game.tick()
           }
-          return [game.phase, game.save.data.cleared, game.save.data.stars[id - 1]]
+          return [game.phase, game.save.data.cleared, game.save.data.stars[id - 1], game.save.data.rankScore]
         },
         { id, route: paths[id - 1], shapes },
       )
       assert.equal(outcome[0], 'win')
       assert.equal(outcome[1], id)
+      assert.equal(outcome[3], 3000 * (id + Math.floor(id / 5)))
       assert.equal(outcome[2], 3, 'Best route should earn three stars on level ' + id)
       if (id === 1 || id % 5 === 0) {
         await cdp.send('HeapProfiler.collectGarbage')

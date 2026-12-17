@@ -1,10 +1,21 @@
 import { frames } from './Atlas'
 export type G = Laya.Graphics
 export const formatScore = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-export const layout = { top: 274, spool: 1024, tray: 1117, trayHeight: 196, head: 0, tools: 1253, mid: 0 }
+export const layout = {
+  movesX: 610,
+  top: 274,
+  spool: 1024,
+  tray: 1117,
+  trayHeight: 196,
+  head: 0,
+  tools: 1253,
+  mid: 0,
+}
 export const X = (i: number) => 88 + (i & 7) * 82
 export const Y = (i: number) => layout.top + 41 + Math.floor(i / 8) * 82
 export const slotX = (i: number) => 145 + i * 230
+// The 212 × 132 recess in monster.png is centered at y=93 in the 196px tray.
+export const slotY = () => layout.tray - (5 * layout.trayHeight) / 196
 export const spoolX = (i: number) => 90 + 114 * i
 export function layer(parent: Laya.Sprite) {
   const n = new Laya.Sprite()
@@ -37,29 +48,49 @@ export function label(
 export const textures: Record<string, Laya.Texture> = {}
 export async function loadArt() {
   const path = 'resources/yarn/'
-  const awards = ['RankingPodium_1', 'RankingPodium_2', 'RankingPodium_3', 'Icon_Trophy_Gold_l']
-  const [atlas, board, cloth, panel, toys, title, patches, strands, faces, ...podium] = await Promise.all(
-    [
-      'sprites.png',
-      'board.png',
-      'cloth.jpg',
-      'panel.png',
-      'toys.png',
-      'title.png',
-      'patches.png',
-      'strands.png',
-      'impFaces.png',
-      ...awards.map((name) => name + '.png'),
-    ].map((f) => Laya.loader.load(path + f, Laya.Loader.IMAGE)),
-  )
-  if (!atlas || !board || !cloth) throw Error('Missing yarn assets')
+  const [atlas, board, cloth, panel, toys, title, patches, strands, faces, fur, monster, stage] =
+    await Promise.all(
+      [
+        'sprites.png',
+        'board.png',
+        'cloth.jpg',
+        'panel.png',
+        'toys.png',
+        'title.png',
+        'patches.png',
+        'strands.png',
+        'impFaces.png',
+        'fur.jpg',
+        'monster.png',
+        'stage.png',
+      ].map((f) => Laya.loader.load(path + f, Laya.Loader.IMAGE)),
+    )
+  if (!monster || !fur || !faces || !atlas || !board || !cloth) throw Error('Missing yarn assets')
   if (!toys || !title || !patches || !panel || !strands) throw Error('Missing campaign art')
-  awards.forEach((name, i) => {
-    if (!podium[i]) throw Error('Missing ' + name)
-    textures[name] = podium[i]
-  })
+  if (!stage) throw Error('Missing awards stage')
+  textures.stage = Laya.Texture.createFromTexture(stage, 0, 0, 512, 380)
+  textures.rankRow = Laya.Texture.createFromTexture(stage, 0, 384, 504, 56)
+  textures.youRow = Laya.Texture.createFromTexture(stage, 0, 444, 504, 68)
+  textures.crown = Laya.Texture.createFromTexture(stage, 0, 678, 128, 85)
+  textures.champion = Laya.Texture.createFromTexture(stage, 134, 678, 356, 86)
+  for (let i = 0; i < 10; i++)
+    textures['digit' + i] = Laya.Texture.createFromTexture(stage, i * 50, 768, 50, 70)
+  textures.places = Laya.Texture.createFromTexture(stage, 0, 840, 180, 66)
+  textures.place = Laya.Texture.createFromTexture(stage, 180, 840, 152, 66)
+  textures.rankUp = Laya.Texture.createFromTexture(stage, 332, 840, 180, 66)
+  textures.sash = Laya.Texture.createFromTexture(stage, 0, 910, 250, 114)
+  textures.wing = Laya.Texture.createFromTexture(stage, 252, 910, 130, 114)
+  textures.chevron = Laya.Texture.createFromTexture(stage, 384, 910, 72, 48)
+  for (let i = 0; i < 3; i++)
+    textures['drum' + (i + 1)] = Laya.Texture.createFromTexture(stage, i * 170, 520, 168, 152)
   for (let i = 0; i < 36; i++)
     textures['imp' + i] = Laya.Texture.createFromTexture(faces, (i % 6) * 96, Math.floor(i / 6) * 96, 96, 96)
+  textures.fur = fur
+  textures.pockets = Laya.Texture.createFromTexture(monster, 0, 0, 736, 196)
+  textures.eye = Laya.Texture.createFromTexture(monster, 0, 199, 160, 160)
+  textures.iris = Laya.Texture.createFromTexture(monster, 172, 225, 108, 108)
+  textures.frenzy = Laya.Texture.createFromTexture(monster, 282, 225, 108, 108)
+  textures.horn = Laya.Texture.createFromTexture(monster, 400, 205, 140, 150)
   textures.strands = strands
   textures.title = title
   for (let i = 0; i < 50; i++)
@@ -72,10 +103,12 @@ export async function loadArt() {
     )
   for (let i = 0; i < 4; i++)
     textures['patch' + i] = Laya.Texture.createFromTexture(patches, (i % 2) * 512, (i >> 1) * 140, 512, 140)
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 3; i++)
     textures['badge' + i] = Laya.Texture.createFromTexture(patches, i * 144, 280, 144, 148)
-  for (let i = 0; i < 7; i++)
-    textures['icon' + i] = Laya.Texture.createFromTexture(patches, i * 96, 424, 96, 88)
+  textures.gear = Laya.Texture.createFromTexture(patches, 0, 424, 96, 88)
+  for (let i = 0; i < 5; i++)
+    textures['tool' + i] = Laya.Texture.createFromTexture(patches, 440 + i * 116, 280, 116, 116)
+  textures.bolt = Laya.Texture.createFromTexture(patches, 440, 396, 116, 116)
   textures.panel = panel
   textures.board = board
   textures.cloth = cloth
@@ -129,6 +162,10 @@ export function crop(
     e,
   ])
 }
+// The upper half of the home logo doubles as the mascot behind panel headers.
+export function peek(g: G, bottom: number, size: number) {
+  crop(g, 'title', 375 - size / 2, bottom - size * 0.48, size, size, 0, 0, 1, 0.48)
+}
 export function block(g: G, c: number, x: number, y: number, w = 82, h = w, a = 1, shadow = 1) {
   if (shadow) pic(g, 'shadow', x + 1, y + 3 * shadow, w * 1.1, h * 1.1, a * 0.64)
   pic(g, 'b' + c, x, y, w * 1.025, h * 1.025, a)
@@ -138,19 +175,4 @@ export function pill(g: G, x: number, y: number, w: number, h: number, c: string
   g.drawRect(x + r, y, w - h, h, c)
   g.drawCircle(x + r, y + r, r, c)
   g.drawCircle(x + w - r, y + r, r, c)
-}
-
-export function woundBall(g: G, x: number, y: number, size: number) {
-  if (size < 1) return
-  g.save()
-  g.translate(x, y)
-  g.scale(size / 100, size / 100)
-  pic(g, 'ball0', 0, 0, 100)
-  for (let i = 0; i < 4; i++) {
-    const path = [-44 + i * 6, -11 - i * 8, -9 + i * 7, -1 - i * 7, 9 + i * 9, 44 - i * 6]
-    g.drawCurves(0, 0, path, '#99172b', 10)
-    g.drawCurves(0, -1, path, '#ee3041', 8)
-    g.drawCurves(0, -3, path, '#ff8173', 2)
-  }
-  g.restore()
 }

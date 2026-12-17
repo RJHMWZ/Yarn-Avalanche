@@ -6,18 +6,18 @@ import { needleTurns, outlines, swatches } from './NeedleTurns'
 
 export const sewingTime = 3340
 
-// Eye positions in the first ten 200px atlas cells. Koala already has closed eyes.
+// Pupil highlights in local atlas coordinates. Each pair belongs to one eye.
 const eyes = [
-  [85, 144, 92],
-  [80, 135, 96],
-  [68, 130, 88],
-  [76, 135, 92],
-  [66, 124, 96],
-  [70, 145, 86],
-  [72, 131, 87],
-  [71, 132, 91],
-  null,
-  [54, 129, 88],
+  [85, 86, 122, 79],
+  [102, 82],
+  [78, 84, 114, 86],
+  [59, 58, 97, 40, 141, 54],
+  [84, 73, 111, 74],
+  [81, 95, 117, 95],
+  [86, 68, 112, 68],
+  [100, 83],
+  [85, 77, 114, 77],
+  [84, 97, 115, 97],
 ]
 
 export function patternFace(
@@ -66,9 +66,9 @@ export function patternFace(
     paint(g, key, 0, 0, size)
     const eye = eyes[id - 1]
     if (eye && !reduced)
-      for (let i = 0; i < 2; i++) {
-        const sparkle = wave((lift - 535 - i * 92) / 360)
-        pic(g, 'shine', ((eye[i] - 102) * size) / 200, ((eye[2] - 103) * size) / 200, 38 * sparkle)
+      for (let i = 0; i < eye.length; i += 2) {
+        const sparkle = wave((lift - 535 - i * 46) / 360)
+        pic(g, 'shine', ((eye[i] - 102) * size) / 200, ((eye[i + 1] - 103) * size) / 200, 38 * sparkle)
       }
     g.restore()
     if (!reduced) {

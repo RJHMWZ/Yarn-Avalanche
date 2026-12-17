@@ -21,6 +21,9 @@ export class YarnUnravelSystem {
     const center = this.round.center
     if (center != null) return burstAt + Math.hypot(X(i) - X(center), Y(i) - Y(center)) * 0.78
     const hit = this.round.hit
+    for (const n of this.round.triggers) {
+      if (n.targets.indexOf(i) >= 0) return this.hold + Math.hypot(X(i) - X(n.cell), Y(i) - Y(n.cell)) * 0.42
+    }
     if (hit.cells.length < 64 && hit.rows.length && hit.cols.length) {
       const distance =
         hit.rows.indexOf(i >> 3) >= 0
@@ -85,7 +88,7 @@ export class YarnUnravelSystem {
       const x = X(i),
         y = Y(i),
         h = hit.rows.indexOf(i >> 3) >= 0
-      if (!h && hit.cols.indexOf(i % 8) < 0 && (this.round.center == null || hit.cells.indexOf(i) < 0)) {
+      if (this.delays[i] === undefined) {
         const p = level > 1 ? wave((t - 95 - Math.hypot(x - 375, y - Y(32)) * 0.4) / 260) : 0
         block(g, c, x, y - 4 * p, 82 + p * level)
         if (heads(board).indexOf(i) >= 0) imp(g, c, x, y - 4 * p, 72)

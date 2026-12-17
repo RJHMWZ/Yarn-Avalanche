@@ -1,3 +1,5 @@
+import { Weave, weaveFor } from '../board/Weave'
+import { drawWeave, drawTriggers } from '../feedback/WeaveEffects'
 import { addHead, heads, imp, glance } from '../ui/ImpFaces'
 import { Session, Rewards } from '../services/Session'
 import { drawScissors, sweepEnd } from '../feedback/ScissorCut'
@@ -12,11 +14,11 @@ import { BoardTurn, previewTime, returnTime } from '../board/BoardTurn'
 import { patternFace, sewingTime, sewPattern } from '../character/Pattern'
 import { back, Config, clamp, Random, wave } from './GameConfig'
 import { shuffleRemaining, rescue } from '../board/Assists'
-import { Board, place, playable } from '../board/BoardModel'
+import { Board, playable } from '../board/BoardModel'
 import { generate, Piece, shapes } from '../board/PieceGenerator'
-import { resolve, Round, patchCells } from '../board/CascadeSystem'
+import { resolve, resolveMove, Round, patchCells } from '../board/CascadeSystem'
 import { DropView } from '../board/BoardView'
-import { DragController, drawPiece, unit } from '../input/DragController'
+import { DragController, drawPiece, trayLift, unit } from '../input/DragController'
 import { preview, tension, clearPreview } from '../input/PlacementPreview'
 import { FirstExperienceController } from '../tutorial/FirstExperienceController'
 import { AudioManager, SaveManager } from '../services/AudioManager'
@@ -30,7 +32,7 @@ import { YarnSpool } from '../yarn/YarnSpool'
 import { YarnRibbon } from '../yarn/YarnRibbon'
 import { KnittingSystem } from '../character/KnittingSystem'
 import { GameHUD, menuRows, navigationY, resumeY } from '../ui/GameHUD'
-import { layer, layout, block, pic, slotX, X, Y } from '../ui/Art'
+import { layer, layout, block, pic, slotX, slotY, X, Y } from '../ui/Art'
 type Phase =
   | 'home'
   | 'win'
@@ -55,6 +57,7 @@ export class GameController {
   tools: ToolBar
   private toolFx: ToolEffects
   private revival: Revival
+  weave: Weave
   level: Level
   moves = 0
   uses: number[] = []
@@ -66,7 +69,7 @@ export class GameController {
     cell: number
     board: Board
     hand: Piece[]
-    score: number
+    weave: Weave
     streak: number
     seed: number
     yarn: number
@@ -183,6 +186,7 @@ export class GameController {
     this.auto = null
     const start = startLevel(id)
     this.level = start.level
+    this.weave = weaveFor(id, start.board, start.hand)
     this.moves = this.level.moves
     this.uses = this.level.boosts.slice()
     this.history = []
@@ -224,8 +228,8 @@ export class GameController {
         new YarnSpool(i, Math.floor((this.level.goal + Config.colors.length - 1 - i) / Config.colors.length)),
     )
     this.rng = start.rng
-    this.tutorial = new FirstExperienceController(id)
-    this.tools.node.visible = !this.tutorial.scripted
+    this.tutorial = new FirstExperienceController(id, start.board, start.hand, this.weave)
+    this.tools.node.visible = id > 2
     this.streak = this.score = this.now = this.acc = 0
     this.dealt = previewTime - 410
     this.rounds = []
@@ -259,11 +263,12 @@ export class GameController {
     layout.tools = 1272 + extra * 0.93
     layout.mid = extra / 2
     this.journey.node.y = this.hud.panel.y = layout.mid
+    this.ranking?.resize()
     this.tools.layout()
     const g = this.bg.graphics
     g.clear()
     const bw = Math.max(w, (h * 750) / 1334)
-    pic(g, 'cloth', w / 2, h / 2, bw, (bw * 1334) / 750)
+    pic(g, this.phase === 'home' ? 'cloth' : 'fur', w / 2, h / 2, bw, (bw * 1334) / 750)
     this.frame.graphics.clear()
     pic(this.frame.graphics, 'board', 375, layout.top + 328, 736)
     this.hud.layout()
@@ -318,7 +323,6 @@ export class GameController {
     } else if (action === 'moves') this.moves += 5
     else if (action === 'tools') this.uses = this.level.boosts.slice()
     else if (action === 'win') {
-      if (!this.score) this.addScore(this.level.goal * Config.score.cell)
       this.knit.total = this.knit.shown = this.level.goal
       for (const s of this.spools) s.wraps = s.capacity
       this.finish()
@@ -473,9 +477,10 @@ export class GameController {
     const slot = Math.round((x - 145) / 230),
       p = this.hand[slot]
     if (!p || (this.tutorial.scripted && slot !== this.tutorial.target?.slot)) return
+    if (this.tutorial.lesson) this.tutorial.resetGesture()
     this.audio.music()
     this.audio.play('Pickup')
-    this.drag = new DragController(p, slot, e.touchId, board)
+    this.drag = new DragController(p, slot, e.touchId, board, this.weave)
     if (!this.settling) this.enter('drag')
     this.move(e)
   }
@@ -489,16 +494,17 @@ export class GameController {
   private clearTool(target: number | { center: number }) {
     const i = this.selectedTool
     this.cancelTool()
-    const { rounds } = resolve(this.board, target)
+    const { rounds, weave } = resolve(this.board, target, this.weave)
     if (!rounds.length) return this.audio.play('Invalid')
     this.session.log('tool', ['shuffle', 'snip', 'undo', 'moves', 'ball'][i])
     this.uses[i]--
     this.history = []
+    this.weave = weave
     this.rounds = rounds
     this.roundIndex = 0
     this.tutorial.setStep(-1)
     this.toolFx.press(i)
-    this.fx.dismissScore()
+    this.fx.dismissNotice()
     if (i === 4) this.audio.play('Pickup')
     this.clear(i === 1)
   }
@@ -552,9 +558,9 @@ export class GameController {
         s.wraps = prev.wraps[i]
       })
       this.moves++
-      this.score = prev.score
+      this.weave = prev.weave
       this.streak = prev.streak
-      this.fx.dismissScore()
+      this.fx.dismissNotice()
       this.dealt = this.now - 500
     } else this.moves += this.level.bonusMoves
     this.session.log('tool', ['shuffle', 'snip', 'undo', 'moves', 'ball'][i])
@@ -586,11 +592,7 @@ export class GameController {
       const cy = layout.top + (target.y + shape.h / 2) * 82
       if (Math.abs(x - cx) < 70 && y >= cy - 26 && y <= cy + Config.anim.lift + 54) {
         if (d.move(cx, cy + Config.anim.lift)) this.audio.play('Snap')
-      } else {
-        d.move(x, y)
-        d.valid = false
-        d.hit = null
-      }
+      } else d.move(x, y, false)
     } else if (d.move(x, y)) this.audio.play('Snap')
   }
   private up(e: Laya.Event) {
@@ -645,7 +647,7 @@ export class GameController {
       cell: d.x + d.y * 8,
       board: this.board,
       hand: this.hand.slice(),
-      score: this.score,
+      weave: this.weave,
       streak: this.streak,
       seed: this.rng.seed,
       yarn: this.knit.total,
@@ -655,18 +657,20 @@ export class GameController {
     this.session.log('first_place')
     this.moves--
     const previous = this.board
-    this.board = place(previous, d.piece, d.x, d.y)
-    addHead(previous, this.board, d.piece, d.x + d.y * 8)
+    this.board = d.plan.board
+    addHead(previous, this.board, d.piece, d.x + d.y * 8, d.plan.echoes[0])
     this.hand[d.slot] = null
-    this.addScore(shapes[d.piece.shape].offsets.length * Config.score.place)
-    this.rounds = resolve(this.board).rounds
+    const result = resolveMove(d.plan)
+    this.rounds = result.rounds
+    this.weave = result.weave
     if (!this.rounds.length) this.streak = 0
     this.roundIndex = 0
-    this.tutorial.setStep(this.tutorial.scripted ? this.level.moves - this.moves : -1)
+    this.tutorial.setStep(this.level.id <= 2 ? this.level.moves - this.moves : -1)
     if (this.level.id === 1 && this.rounds.length) {
       this.save.data.guide = true
       this.save.save()
     }
+    for (const i of d.plan.echoes) this.fx.burst(X(i), Y(i), d.piece.color, 5, 0)
     this.audio.play('Place')
     if (!this.auto) this.audio.haptic('light')
     this.enter('place')
@@ -675,8 +679,10 @@ export class GameController {
       this.fx.burst(X(j), Y(j), d.piece.color, 4, 0)
     }
   }
-  private addScore(n: number) {
-    this.score += n
+  private deal(board: Board) {
+    this.hand = generate(this.rng, this.level.weights)
+    this.weave = weaveFor(this.level.id, board, this.hand, this.weave.deal + 1)
+    this.dealt = this.now
   }
   private clear(snip = false) {
     const r = this.rounds[this.roundIndex]
@@ -697,10 +703,10 @@ export class GameController {
         this.knit.total + this.rounds.reduce((sum, round) => sum + round.hit.cells.length, 0) <
           this.level.goal
       ) {
-        this.hand = generate(this.rng, this.level.weights)
-        this.dealt = this.now
+        this.deal(this.rounds[this.rounds.length - 1].drop.next)
       }
     }
+    for (const n of r.triggers) this.fx.burst(X(n.cell), Y(n.cell), n.color, 16, 5)
     this.flights.push(this.unravel)
     if (!this.auto)
       this.audio.haptic(
@@ -733,10 +739,7 @@ export class GameController {
       this.enter(this.flights.length ? 'collect' : 'flip')
       return
     }
-    if (!this.hand.some(Boolean)) {
-      this.hand = generate(this.rng, this.level.weights)
-      this.dealt = this.now
-    }
+    if (!this.hand.some(Boolean)) this.deal(this.board)
     if (this.moves <= 0 || !playable(this.board, this.hand)) {
       if (this.flights.length) this.enter('collect')
       else this.result(false)
@@ -750,7 +753,7 @@ export class GameController {
     this.hand = hand
     this.history = []
     if (refill) this.dealt = this.now + dealAt
-    this.fx.dismissScore()
+    this.fx.dismissNotice()
     this.revival = this.journey.startRevival(extra, refill)
     this.enter('revive')
     this.audio.play('Revive')
@@ -774,12 +777,23 @@ export class GameController {
     if (win) {
       d.cleared = Math.max(d.cleared, id)
       d.stars[id - 1] = Math.max(d.stars[id - 1], stars)
+      this.score = id % 5 === 0 ? Config.winPoints.special : Config.winPoints.normal
       const before = d.rankScore
       d.best = Math.max(d.best, this.score)
       d.rankScore += this.score
+      this.hud.setScore(d.rankScore)
       this.save.save()
       this.journey.reset('ranking')
-      this.ranking = new Leaderboard(this.journey.node, before, this.score, id, this.audio)
+      this.ranking = new Leaderboard(
+        this.journey.node,
+        before,
+        this.score,
+        id,
+        this.audio,
+        this.save.data.reduced,
+        this.save.data.quality,
+        !this.auto,
+      )
       if (!this.auto) this.audio.haptic('heavy')
       this.audio.play('Stars1')
       return
@@ -859,7 +873,6 @@ export class GameController {
         }
         if (t >= u.duration) {
           if (r.reward.level === 5) for (const s of this.spools) s.wind(2)
-          this.addScore(r.reward.points)
           this.knit.add(r.hit.cells.length)
           this.knit.shown = this.knit.total
           this.drop = new DropView(r)
@@ -920,12 +933,21 @@ export class GameController {
     camera(this.world, zoom ? t / this.unravel.duration : 0, zoom, this.save.data.shake, reduced, 1)
     const face =
       intro || phase === 'flip' ? this.turn.draw(g, this.board, this.level.id, t, intro, reduced) : 'tiles'
+    this.hud.watch(
+      this.now,
+      dragging ? d.cx : 375,
+      dragging ? d.cy : layout.tray,
+      !!hit?.count || zoom > 0,
+      reduced,
+    )
     this.frame.visible = face !== 'turn'
     if (face === 'pattern') patternFace(g, this.level.id, 0, 0, reduced)
     else if (phase === 'knit') sewPattern(g, this.level.id, t, this.spools, this.ribbon, this.fx.quality)
     else if (phase === 'celebrate') patternFace(g, this.level.id, 1, t, reduced)
-    else if (phase === 'unravel') this.unravel.draw(g, f, t, prev, this.fx)
-    else if (phase === 'drop') this.drop.draw(g, t, prev, this.fx)
+    else if (phase === 'unravel') {
+      this.unravel.draw(g, f, t, prev, this.fx)
+      drawTriggers(f, this.unravel.round.triggers, t, reduced)
+    } else if (phase === 'drop') this.drop.draw(g, t, prev, this.fx)
     else if (face === 'tiles' && !reuse) {
       if (hit?.count) g.drawRect(47, layout.top, 656, 656, 'rgba(7,14,37,0.12)')
       for (let i = 0; i < 64; i++) {
@@ -992,17 +1014,18 @@ export class GameController {
       if (dragging) trails.restore()
     }
     if (phase === 'unravel' && this.unravel.snip)
-      drawScissors(this.effects.graphics, this.unravel.round.hit.rows[0], t)
+      drawScissors(this.effects.graphics, this.unravel.round.hit.rows[0], t, reduced)
     if (this.settling && dragging) preview(this.glint.graphics, d, this.now)
     if (phase === 'unravel' && this.unravel.round.center != null)
-      drawBallBurst(this.effects.graphics, this.unravel.round, t, this.ribbon, this.fx.quality)
-    if (this.selectedTool === 4 && this.aimCell >= 0) previewBall(f, this.board, this.aimCell, this.now)
+      drawBallBurst(this.effects.graphics, this.unravel.round, t, this.ribbon, this.fx.quality, reduced)
+    if (this.selectedTool === 4 && this.aimCell >= 0)
+      previewBall(f, this.board, this.aimCell, reduced ? 0 : this.now)
     if (this.selectedTool === 0) {
       this.hand.forEach((piece, i) => {
         if (piece) pic(f, 'halo', slotX(i), layout.tray, 235, 208, 0.8, '#bbfaff')
       })
     } else if (this.selectedTool === 3) {
-      pic(f, 'halo', 567, layout.head + 176, 340, 138, 0.76, '#fff4a1')
+      pic(f, 'halo', layout.movesX, layout.head + 176, 340, 138, 0.76, '#fff4a1')
     } else if (this.selectedTool === 2 && this.history.length) {
       const last = this.history[this.history.length - 1]
       for (const offset of shapes[last.hand[last.slot].shape].offsets) {
@@ -1020,8 +1043,7 @@ export class GameController {
             if (this.aimCell >> 3 !== i) continue
             f.drawRoundRect(47, y - 40, 656, 80, 10, 10, 10, 10, 'rgba(255,192,90,0.26)', '#fff3b4', 4)
           }
-          pic(f, 'badge1', 54, y, 53, 54)
-          pic(f, 'icon2', 54, y, 36, 34)
+          pic(f, 'tool1', 54, y, 62)
           const shift = reduced ? 0 : (this.now * 0.048) % 32
           for (let j = 0; j < 19; j++) {
             const sx = 81 + j * 32 + shift
@@ -1039,21 +1061,28 @@ export class GameController {
         ? this.tutorial.draw(b, this.glint.graphics, this.hand[target.slot], dt, reduced, dragging)
         : 0
     if (phase === 'ready' && !this.auto && !target && this.selectedTool < 0)
-      this.tutorial.suggest(b, this.board, this.hand, dt)
+      this.tutorial.suggest(b, this.board, this.hand, dt, this.weave)
     this.hand.forEach((p, i) => {
       if (!p || this.toolFx.hides(i) || ((dragging || phase === 'return') && i === d.slot)) return
       const u = back((this.now - this.dealt - i * 80) / 260),
-        h = i === target?.slot ? hint : 0
+        h = i === target?.slot ? hint : 0,
+        size = unit(p, u * (1 + h * 0.045))
       if (h) pic(b, 'halo', slotX(i), layout.tray, 222, 220, h)
+      const dim = this.tutorial.lesson && i !== target.slot
+      if (dim) {
+        b.save()
+        b.alpha(0.23)
+      }
       drawPiece(
         b,
         p,
         slotX(i),
-        layout.tray - h * 14,
-        unit(p) * u * (1 + h * 0.045),
+        slotY() - trayLift(p, size, h * 14),
+        size,
         1 + h,
         reduced ? 0 : glance(this.now, i + 3),
       )
+      if (dim) b.restore()
       if (h) pic(b, 'shine', slotX(i) + 51, layout.tray - 61, 33 * h)
     })
     if (dragging || phase === 'return') {
@@ -1072,17 +1101,34 @@ export class GameController {
         } else tension(this.glint.graphics, hit, d.age - d.changed)
       }
     }
+    if (this.settling && !dragging) {
+      // A new tray can already be ready for buffered input while the old one is still falling.
+      drawWeave(f, this.rounds[this.roundIndex].weave, null, this.now, reduced, false)
+    } else if (
+      face === 'tiles' &&
+      (intro || dragging || placing || phase === 'ready' || phase === 'return' || phase === 'tool')
+    ) {
+      drawWeave(
+        this.glint.graphics,
+        placing ? d.weave : this.weave,
+        (dragging && d.valid) || placing ? d.plan : phase === 'ready' ? this.tutorial.demonstration : null,
+        this.now,
+        reduced,
+        placing,
+      )
+    }
     for (const s of this.spools) s.draw(b, dt, reduced, phase === 'flip' ? t : -1)
-    this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx)
+    this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx, reduced)
     this.fx.draw(this.effects.graphics, dt, this.ribbon)
     if (this.revival) {
       this.journey.release(t)
       this.revival.draw(t, this.hand)
     }
     const pending = this.revival ? this.revival.pending(t) : this.toolFx.pendingMoves
-    this.hud.update(this.score, this.moves - pending, dt)
+    this.hud.update(this.moves - pending)
     const pop = 1 + (this.revival?.extra ? wave((t - 1240) / 350) : this.toolFx.movePulse) * 0.18
     this.hud.counter.scale(pop, pop)
-    this.tools.update(this.uses, this.selectedTool, this.history.length > 0, this.toolFx)
+    this.tools.node.alpha = this.tutorial.lesson ? 0.22 : 1
+    this.tools.update(this.uses, this.selectedTool, this.history.length > 0, this.toolFx, this.now, reduced)
   }
 }

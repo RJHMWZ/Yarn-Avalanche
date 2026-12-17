@@ -40,8 +40,8 @@ async function run() {
     await snap('end')
     const data = await page.evaluate(() => Laya.LocalStorage.getItem('YarnAvalanche.v1'))
     console.log(data)
-    assert.equal(JSON.parse(data).best, 3080)
-    assert.equal(JSON.parse(data).rankScore, 3080)
+    assert.equal(JSON.parse(data).best, 3000)
+    assert.equal(JSON.parse(data).rankScore, 3000)
     assert.equal(errors.length, 0)
   } finally {
     await browser.close()

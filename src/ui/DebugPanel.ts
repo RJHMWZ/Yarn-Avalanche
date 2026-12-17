@@ -63,7 +63,7 @@ export class DebugPanel {
       g.clear()
       g.drawRect(-1500, -1500, 3750, 4200, 'rgba(20,18,26,0.62)')
       pic(g, 'panel', 375, 667, 674, 1030)
-      const text = (s: string, x: number, y: number, size = 32, color = '#693d28', width = 640) => {
+      const text = (s: string, x: number, y: number, size = 32, color = '#fff8df', width = 640) => {
         label(n, x, y, size, color, width).text = s
       }
       const button = (
@@ -76,7 +76,7 @@ export class DebugPanel {
         enabled = true,
       ) => {
         pic(g, 'patch' + color, x, y, width, 83, enabled ? 1 : 0.33)
-        text(s, x, y - 3, 29, enabled ? (color === 3 ? '#794529' : '#fffdf4') : '#936f56', width)
+        text(s, x, y - 3, 29, enabled ? (color === 3 ? '#794529' : '#fffdf4') : '#dab7ce', width)
         if (enabled) this.hits.push({ x, y, width, run })
       }
       const act = (action: DebugAction) => () => {
@@ -86,14 +86,14 @@ export class DebugPanel {
       if (confirmReset) {
         text('Reset game data?', 375, 480, 48)
         text('Erase all levels, stars, scores and settings?', 375, 584, 28)
-        text('This cannot be undone.', 375, 642, 30, '#b13b27')
+        text('This cannot be undone.', 375, 642, 30, '#ff9fa5')
         button('Cancel', 229, 797, 272, () => draw())
         button('Reset all', 521, 797, 272, act('reset'), 1)
         return
       }
       pic(g, 'patch2', 375, 227, 326, 96)
       text('Debug', 375, 222, 44, '#fffbed')
-      text('Level changes and wins update your save', 375, 300, 26, '#895936')
+      text('Level changes and wins update your save', 375, 300, 26, '#e9c0ff')
       text('Level ' + this.selected, 375, 390, 37)
       for (const step of [-10, -1, 1, 10]) {
         const next = clamp(this.selected + step, 1, last)
