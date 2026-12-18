@@ -81,6 +81,8 @@ export class GameController {
   glint: Laya.Sprite
   root: Laya.Sprite
   bg: Laya.Sprite
+  private borders: Laya.Sprite
+  private margin = 0
   private turn = new BoardTurn()
   frame: Laya.Sprite
   world: Laya.Sprite
@@ -173,6 +175,8 @@ export class GameController {
       E = Laya.Event
     st.designWidth = 750
     st.designHeight = 1334
+    // Keep the stage aligned with the window. Fit the portrait game without rotating input.
+    st.screenMode = Laya.Stage.SCREEN_NONE
     st.scaleMode = Laya.Stage.SCALE_FULL
     st.on(E.RESIZE, this, this.resize)
     st.on(E.BLUR, this, this.cancel)
@@ -242,7 +246,7 @@ export class GameController {
       threads = layer(this.world),
       tray = layer(play)
     this.effects = layer(play)
-    this.fx = new FeedbackSystem(play, this.audio, this.save)
+    this.fx = new FeedbackSystem(this.audio, this.save)
     this.dragNode = layer(play)
     this.glint = layer(play)
     this.tools = new ToolBar(play, this.level.bonusMoves)
@@ -251,6 +255,8 @@ export class GameController {
     this.journey = new Journey(this.root, this.save)
     this.hud.buildPanel(this.root)
     this.debug?.attach(this.root)
+    // Above every overlay, including the leaderboard, full-board flashes and debug dimmer.
+    this.borders = layer(this.root)
     this.dynamic = [tiles, threads, tray, this.effects, this.dragNode, this.glint]
     this.knit = new KnittingSystem(this.level.goal)
     this.spools = Config.colors.map(
@@ -281,9 +287,12 @@ export class GameController {
     this.cachedBoard = null
     const w = Laya.stage.width,
       h = Laya.stage.height
+    if (w <= 0 || h <= 0) return
     const { top, bottom } = insets(this.platform, h)
-    const s = Math.min(w / 750, (h - top - bottom) / 1318)
-    const extra = clamp((h - top - bottom) / s - 1334, -16, 340)
+    const viewportWidth = Math.min(w, (h * 750) / 1334)
+    this.margin = (w - viewportWidth) / 2
+    const s = Math.min(viewportWidth / 750, (h - top - bottom) / 1334)
+    const extra = clamp((h - top - bottom) / s - 1334, 0, 340)
     this.root.scale(s, s)
     this.root.pos((w - 750 * s) / 2, top + (h - top - bottom - s * (1334 + extra)) / 2)
     layout.head = extra * 0.22
@@ -298,8 +307,14 @@ export class GameController {
     this.tools.layout()
     const g = this.bg.graphics
     g.clear()
-    const bw = Math.max(w, (h * 750) / 1334)
-    pic(g, this.phase === 'home' ? 'cloth' : 'fur', w / 2, h / 2, bw, (bw * 1334) / 750)
+    pic(g, this.phase === 'home' ? 'cloth' : 'fur', w / 2, h / 2, (h * 750) / 1334, h)
+    const bars = this.borders.graphics
+    bars.clear()
+    if (this.margin > 0) {
+      const left = -this.root.x / s, y = -this.root.y / s
+      bars.drawRect(left, y, this.margin / s, h / s, '#000000')
+      bars.drawRect(left + (w - this.margin) / s, y, this.margin / s, h / s, '#000000')
+    }
     this.frame.graphics.clear()
     pic(this.frame.graphics, 'board', 375, layout.top + 328, 736)
     this.hud.layout()
@@ -389,6 +404,7 @@ export class GameController {
   }
   private down(e: Laya.Event) {
     if (this.hidden || this.pendingLevel) return
+    if (e.stageX < this.margin || e.stageX > Laya.stage.width - this.margin) return
     if (this.rewards.pending) {
       // Allow a restart to abandon an unanswered local provider.
       if (
@@ -754,7 +770,8 @@ export class GameController {
     this.streak++
     this.session.log('first_clear')
     if (this.streak > 1) this.session.log('first_chain')
-    if (!snip && r.center == null) this.fx.clear(r, this.streak, this.roundIndex === this.rounds.length - 1)
+    if (!snip && r.center == null)
+      this.fx.clear(r, this.streak, this.roundIndex === this.rounds.length - 1, this.unravel.hold)
     this.enter('unravel')
   }
   private finish() {
@@ -915,7 +932,6 @@ export class GameController {
           this.audio.play(
             'Combo' + Math.min(4, Math.max(this.streak - 1, r.reward.level - 1 + 2 * (r.reward.chain - 1))),
           )
-          if (r.reward.level === 5) this.fx.burst(375, layout.top + 385, 0, 75, 7)
         }
         if (t >= u.duration) {
           if (r.reward.level === 5) for (const s of this.spools) s.wind(2)
@@ -1058,6 +1074,7 @@ export class GameController {
       }
       this.flights.length = alive
       this.ribbon.endBatch(trails)
+      for (const flight of this.flights) flight.drawWave(trails, this.fx)
       if (dragging) trails.restore()
     }
     if (phase === 'unravel' && this.unravel.snip)
@@ -1162,7 +1179,7 @@ export class GameController {
     }
     for (const s of this.spools) s.draw(b, dt, reduced, phase === 'flip' ? t : -1)
     this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx, reduced)
-    this.fx.draw(this.effects.graphics, dt, this.ribbon)
+    this.fx.draw(this.effects.graphics, dt, dragging)
     if (this.revival) {
       this.journey.release(t)
       this.revival.draw(t, this.hand)

@@ -156,6 +156,27 @@ async function startCanvas(assets, loadGame) {
   }
   // Board turns, knitted patterns and yarn use paired vertices in texture strips.
   function strips(tex, x, y, v, uv, indices, matrix, alpha, color) {
+    // A moving cut across a flat image has a level baseline and varying source V.
+    // Clipping once keeps the entire image stationary below the stitch line.
+    const last = v.length - 4
+    if (
+      v[0] === v[2] &&
+      v[3] === v[last + 3] &&
+      v[0] < v[last] &&
+      (uv[1] > tex.uv[1] + 1e-6 || uv[last + 1] > tex.uv[1] + 1e-6)
+    ) {
+      const w = v[last] - v[0],
+        h = (w * tex.height) / tex.width
+      ctx.save()
+      ctx.beginPath()
+      ctx.moveTo(x + v[0], y + v[3])
+      for (let i = 0; i <= last; i += 4) ctx.lineTo(x + v[i], y + v[i + 1])
+      ctx.lineTo(x + v[last], y + v[3])
+      ctx.clip()
+      texture(tex, x + v[0], y + v[3] - h, w, h, matrix, alpha, color)
+      ctx.restore()
+      return
+    }
     const img = color ? tex.tinted(color) : tex.image
     const left = color ? tex.uv[0] : 0,
       top = color ? tex.uv[1] : 0
@@ -356,7 +377,7 @@ async function startCanvas(assets, loadGame) {
     Point,
     Texture,
     SoundManager,
-    Stage: { SCALE_FULL: 'full' },
+    Stage: { SCALE_FULL: 'full', SCREEN_NONE: 'none' },
     Script: class {},
     regClass: () => () => {},
     Loader: { IMAGE: 'image' },

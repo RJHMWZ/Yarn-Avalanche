@@ -21,7 +21,10 @@ for (const [, file] of boot.matchAll(/require\(["']([^"']+)["']\)/g)) {
 if (!files.has('libs/laya.core.js') || !files.has('libs/laya.adapter-bytedance.js'))
   throw Error('Unexpected LayaAir engine export')
 add('game.js', minify(boot))
-for (const file of ['game.json', 'project.config.json', 'Scene.ls']) add(file, read(file))
+const manifest = JSON.parse(read('game.json'))
+manifest.deviceOrientation = 'portrait'
+add('game.json', JSON.stringify(manifest, null, 2))
+for (const file of ['project.config.json', 'Scene.ls']) add(file, read(file))
 
 const index = read('js/index.js')
 const configExpr = /JSON\.parse\(\x60(.*?)\x60\)/s

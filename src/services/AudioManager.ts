@@ -10,7 +10,7 @@ function freshData() {
     music: true,
     guide: false,
     shake: true,
-    reduced: false,
+    reduced: typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,
     quality: 2,
   }
 }

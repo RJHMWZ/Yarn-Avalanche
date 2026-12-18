@@ -215,6 +215,17 @@ export class FirstExperienceController {
       cy = top + height / 2
     const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.cos(this.time / 205)
     if (this.lesson) this.showLesson(g, overlay, piece, cx, cy, pulse, reduced, dragging)
+    if (this.level === 1) {
+      // Trace the four corners of the first hole, keeping the lesson hand above the light.
+      const t = reduced ? 0 : this.time * 0.004
+      for (let j = 0; j < 4; j++) {
+        const x = left + (j === 1 || j === 2 ? width : 0),
+          y = top + (j >= 2 ? height : 0)
+        const s = 36 + 19 * Math.cos(t - (j * Math.PI) / 2)
+        pic(g, 'flare', x, y, s)
+      }
+      g.drawRoundRect(left, top, width, height, 9, 9, 9, 9, null, '#ffbc25', 5)
+    }
     pic(g, 'halo', cx, cy, width + 76, height + 76, 0.28 + 0.27 * pulse, Config.colors[piece.color])
     for (const i of shape.offsets)
       pic(

@@ -122,6 +122,12 @@ export class YarnSpool {
       pic(g, 'halo', x, y, 119, 115, 0.86, Config.colors[this.color])
     } else this.fullAge = 0
     if (this.flash) pic(g, 'halo', x, y, 142, 145, this.flash, Config.colors[this.color])
+    if (this.flash && !reduced) {
+      const p = 1 - this.flash
+      const size = 68 + 88 * ease(p)
+      pic(g, 'shock', x, y, size, size * 0.6, 0.84 * this.flash)
+      pic(g, 'flare', x, y - 45 - 28 * p, 62 * wave(p))
+    }
     // Keep the wooden rims fixed while the coil grows from the bottom.
     crop(g, key, x - 34, y - 41, 68, 82, 0, 0.85, 1, 1)
     pic(g, 'axle', x, y + 3.5, 24, 53)

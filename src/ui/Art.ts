@@ -56,7 +56,27 @@ async function loadImages(names: string[]) {
   )
 }
 export async function loadPlayArt() {
-  const [toys, strands, fur, stage] = await loadImages(['toys.png', 'strands.png', 'fur.jpg', 'stage.png'])
+  const [toys, strands, fur, stage, clear] = await loadImages([
+    'toys.png',
+    'strands.png',
+    'fur.jpg',
+    'stage.png',
+    'clear.png',
+  ])
+  textures.chain = Laya.Texture.createFromTexture(clear, 0, 56, 120, 48)
+  textures['Yum!'] = Laya.Texture.createFromTexture(clear, 120, 0, 432, 166)
+  const words = ['Good!', 'Great!', 'Amazing!', 'Excellent!', 'Perfect!']
+  words.forEach(
+    (word, i) => (textures[word] = Laya.Texture.createFromTexture(clear, 0, (i + 1) * 166, 672, 166)),
+  )
+  textures.shock = Laya.Texture.createFromTexture(clear, 684, 2, 336, 336)
+  textures.beam = Laya.Texture.createFromTexture(clear, 686, 343, 332, 86)
+  textures.flare = Laya.Texture.createFromTexture(clear, 682, 436, 186, 186)
+  textures.popStar = Laya.Texture.createFromTexture(clear, 901, 436, 88, 88)
+  textures.tuft = Laya.Texture.createFromTexture(clear, 892, 531, 96, 86)
+  textures.curl = Laya.Texture.createFromTexture(clear, 688, 630, 148, 62)
+  textures.dash = Laya.Texture.createFromTexture(clear, 850, 644, 154, 42)
+  textures.rays = Laya.Texture.createFromTexture(clear, 688, 694, 328, 328)
   textures.fur = fur
   textures.strands = strands
   textures.stage = Laya.Texture.createFromTexture(stage, 0, 0, 512, 380)

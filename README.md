@@ -1,6 +1,6 @@
 # Yarn Avalanche · 毛线大连消
 
-用 LayaAir 3.4.4 打开 `PuzzleYarn.laya`，运行启动场景 `assets/Scene.ls`。入口为场景上的 `src/Main.ts`。UI、动画和输入都使用 LayaAir，按 750 × 1334 设计。运行时通过 `TTMinis.game` 或 `tt` 读取可用的安全区及胶囊位置，在浏览器里按窗口比例排列。
+用 LayaAir 3.4.4 打开 `PuzzleYarn.laya`，运行启动场景 `assets/Scene.ls`。入口为场景上的 `src/Main.ts`。游戏固定竖屏布局，以 750 × 1334 为设计尺寸。宽屏窗口中画面按高度等比缩放并居中，左右黑边不响应点击。长屏手机保留竖向间距适配。运行时通过 `TTMinis.game` 或 `tt` 读取安全区及胶囊位置。TT 构建脚本将 `game.json` 的 `deviceOrientation` 设为 `portrait`。
 
 主界面点 Level 按钮继续最新解锁的关卡。第 50 关通关后点击 Home 返回首页，可再次挑战第 50 关。开局先展示待织的淡色底稿，再翻到棋盘。消除的毛线优先缠上同色轴，收满后线轴会系起同色蝴蝶结，多余毛线补到空位最多的轴。六个线轴集满后，棋盘翻回图案面，六股毛线汇到交叉的织针上，沿弧线往返织出作品。最后一步会完整结算连锁，达标优先判胜。前两关完成即得三星。重玩保留最高星级。
 
@@ -38,6 +38,12 @@
 
 `src/board/Weave.ts` 负责关卡组合、选位和落块预览。棋盘怪兽占用空格标记，发新一手时从可覆盖的空格中选位。每只怪兽只触发一次，重力移动和镜像落块都能触发。多种效果同时击中的方块只计一次。拖动预览、实际落块、闲置提示和离线求解器共用同一套规则。`node tools/campaign.cjs --measure` 可重新测算路线，更新 `routeMoves` 后用 `node tools/campaign.cjs --routes` 重建演示。
 
+## 消除表现
+
+第 1 关的四个星芒标出中央缺口。填满 64 格后，金色缝线光环沿拆线边缘向外展开。普通消除的亮光跟随每一格的拆线时间，行列相交时从交点分开。一次落块连续触发多轮消除时，从第二轮起在评价下方显示 CHAIN 次数。玩家开始下一次拖动时收起评价字。
+
+大面积消除按目标线轴合并飞线的显示，每一格仍按原时间结算。浏览器启动时读取系统的减少动态效果设置，开启后保留消除位置和评价，关闭清屏扩散光环和镜头缩放。消除特效由 `src/feedback/ClearEffects.ts` 绘制。用 `npm.cmd --prefix tools run art:clear` 重建 `clear.png` 图集，默认读取 Windows 的 Arial Black 字体，也可用 `YARN_DISPLAY_FONT` 指定字体文件。
+
 ## 胜利排行榜
 
 关卡号为 5 的倍数时通关加 6,000 分，其余关卡加 3,000 分。每次通关（包括重玩和复活后通关）都在展示排行榜前入账一次。落子、消除、连击、失败和重开均不加分。首页、局内星标和排行榜共用本地存档的 `rankScore`，已有累计分原样保留，缺失时从零开始。最高分仅在通关时更新。点击 Continue 后显示胜利面板，自动打关会代为关闭排行榜。
@@ -70,9 +76,15 @@ HTML 试玩版、LayaAir IDE 和 localhost 预览默认开启调试。其他环�
 | `npm.cmd --prefix tools run test:browser` | 启动临时预览，Chrome 自动测试鼠标、模拟触摸、不同尺寸、进度和存档 |
 | `npm.cmd --prefix tools run test:canvas` | 禁用 WebGL，断网检查 HTML 兼容模式下的选关、道具和 50 关自动打关 |
 | `npm.cmd --prefix tools run test:mirrors` | 在两种渲染模式下用模拟触摸验证第 9、11、13 关的镜像预览、落块动画、消除与撤回 |
+| `npm.cmd --prefix tools run test:clear` | 离线拖放第 1、9、13 关，检查首关清屏、行列交叉、连锁次数和结算。画面保存在 temp |
+| `node tools/clear-test.cjs demo --record` | 逐帧采集上述三次消除，生成 `release/Yarn-Avalanche-preview.webp` 无声动图 |
+| `node tools/clear-test.cjs soft --canvas --low` | 检查低画质 2D 兼容模式。用 `node tools/clear-test.cjs reduced --reduced` 单独检查减少动态效果 |
+| `npm.cmd --prefix tools run test:knit` | 在离线 HTML 里点 Win level，检查编织过程不会回退、落针与拉线音效交替播放、线轴清空和积分结算。可加 `-- --level=17 --canvas` 检查指定关卡的兼容模式 |
+| `node tools/knitting-test.cjs demo --record` | 逐帧录制原版翻板、双针编织和玩偶亮相，生成 `release/Yarn-Avalanche-knit.webp` 无声动图 |
 | `npm.cmd --prefix tools run test:levels` | 在 Chrome 里按解法逐关回放，模拟输入并加速时钟，检查全部胜利及解锁流程 |
 | `npm.cmd --prefix tools run profile` | 在 Chrome 中各跑三轮待机、第 5 关引导、第 50 关拖动预览和首关清屏，保存截图及 `temp/profile.json` |
 | `npm.cmd --prefix tools run build:tt` | 复用本机 LayaAir 导出的字节小游戏引擎和适配器，重新打包当前代码与资源，并列出各部分字节数 |
+| `npm.cmd --prefix tools run test:portrait` | 构建 HTML 和 TT 包后，在浏览器中检查两种离线渲染方式和 TT 包预览的横竖屏切换、黑边、触摸拖放、清屏与排行榜 |
 | `npm.cmd --prefix tools run test:ide` | 项目在 IDE 中打开时，对 http://localhost:18090 执行一次真实首局拖拽 |
 | `node tools/smoke.cjs` | 按时间采集画面，保存至 temp |
 

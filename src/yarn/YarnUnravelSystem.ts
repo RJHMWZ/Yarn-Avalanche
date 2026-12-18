@@ -8,6 +8,7 @@ import { YarnSpool } from './YarnSpool'
 import { YarnRibbon } from './YarnRibbon'
 import { tension } from '../input/PlacementPreview'
 import { FeedbackSystem } from '../feedback/FeedbackSystem'
+import { clearWave, lightSeams } from '../feedback/ClearEffects'
 const a = Config.anim
 export class YarnUnravelSystem {
   private destinations: number[]
@@ -16,6 +17,7 @@ export class YarnUnravelSystem {
   private arrivals: number[] = []
   private finale = -1
   private delays: number[] = []
+  private strandRank: number[] = []
   private delay(i: number) {
     if (this.snip) return cutAt(i)
     const center = this.round.center
@@ -77,6 +79,17 @@ export class YarnUnravelSystem {
     }
     this.duration = snip ? sweepEnd + 205 : latest + this.speed * a.tear
     if (final) this.arrivals[this.finale] += 110
+    // Bundle dense flights by destination. Keep one strand per colour ahead of the others
+    // and favour the matching wool. Every cell still winds on its original frame.
+    if (cells.length > 20) {
+      for (const s of spools) {
+        const priority = (i: number) =>
+          (round.board[i] === s.color ? 0 : 1000) + Math.abs(X(i) - s.x) + this.delays[i] * 0.4
+        const strands = cells.filter((i) => this.destinations[i] === s.color)
+        strands.sort((a, b) => priority(a) - priority(b))
+        strands.forEach((i, j) => (this.strandRank[i] = j))
+      }
+    }
   }
   draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem) {
     if (this.snip) return cutFabric(g, this.round, t, prev, fx)
@@ -97,7 +110,7 @@ export class YarnUnravelSystem {
       const ms = (t - delay) / this.speed,
         p = clamp(ms / a.tear)
       if (ms < 0) {
-        const pull = hit.cells.length === 64 ? wave(t / this.hold) * 0.048 : 0
+        const pull = hit.cells.length === 64 && !fx.reduced ? wave(t / this.hold) * 0.048 : 0
         const d = 82 + 6 * clamp(t / this.hold) - 82 * pull
         if (ms > -130) pic(g, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
         block(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
@@ -136,6 +149,9 @@ export class YarnUnravelSystem {
       }
     }
     if (this.round.center == null && t < this.hold) tension(thread, hit, t)
+    if (this.round.center == null) {
+      lightSeams(thread, this.round, this.delays, t, this.speed, fx.quality, fx.reduced)
+    }
   }
 
   // Flights outlive the tile animation and can overlap later cascades and moves.
@@ -167,21 +183,17 @@ export class YarnUnravelSystem {
       const delay = this.delays[i],
         ms = this.age - delay
       if (ms <= 0) continue
-      // Keep every arrival and the golden tip even when rendering a lighter full clear.
-      if (
-        hit.cells.length > 32 &&
-        i !== this.finale &&
-        fx.quality < 2 &&
-        (i + (i >> 3)) % (fx.quality === 0 ? 2 : 4) === 0
-      )
-        continue
+      const dense = hit.cells.length > 20
+      if (dense && i !== this.finale && this.strandRank[i] >= (fx.reduced ? 1 : 2 + fx.quality)) continue
       const h = hit.rows.indexOf(i >> 3) >= 0
       const p = clamp(ms / (this.speed * a.tear))
       const u = ms / (arrival - delay)
       const x = X(i),
         y = Y(i)
-      const bend = (h ? 1 : -1) * (100 + (i % 3) * 40) * (1 - 0.72 * u)
-      const side = (375 - x) * 0.12 + Math.sin(ms * 0.007 + i) * 30
+      const bend = dense ? (spool.x - 375) * 0.32 : (h ? 1 : -1) * (100 + (i % 3) * 40) * (1 - 0.72 * u)
+      const side = dense
+        ? (spool.x - 375) * 0.23 + Math.sin(ms * 0.008 + spool.color) * 28
+        : (375 - x) * 0.12 + Math.sin(ms * 0.007 + i) * 30
       if (u > 0.65) spool.wind(0.55 + u)
       // Keep a visible strand behind the leading tip until it reaches the spool.
       const head = u * (1.5 - 0.5 * u)
@@ -195,7 +207,7 @@ export class YarnUnravelSystem {
         bend,
         side,
         board[i],
-        i === this.finale ? 19 : hit.cells.length > 20 ? 10 : 13,
+        i === this.finale ? 19 : dense && this.strandRank[i] === 0 ? 16 : 13,
         ms,
         fx.quality,
         head * tail * (2 - tail) * tail,
@@ -204,5 +216,10 @@ export class YarnUnravelSystem {
       )
     }
     return active
+  }
+
+  drawWave(g: G, fx: FeedbackSystem) {
+    if (!fx.reduced && this.round.hit.cells.length === 64)
+      clearWave(g, this.age - this.hold, this.speed, fx.quality)
   }
 }

@@ -1,8 +1,8 @@
-import { Config, clamp, back, wave } from '../core/GameConfig'
-import { G, layout, label, pic } from '../ui/Art'
+import { Config, clamp } from '../core/GameConfig'
+import { G, layout, pic } from '../ui/Art'
 import { cheer } from './ComboSystem'
 import { AudioManager, SaveManager } from '../services/AudioManager'
-import { YarnRibbon } from '../yarn/YarnRibbon'
+import { praise } from './ClearEffects'
 import { Round } from '../board/CascadeSystem'
 class Particle {
   x = 0
@@ -20,37 +20,21 @@ class Particle {
 export class FeedbackSystem {
   pool = Array.from({ length: 155 }, () => new Particle())
   cursor = 0
-  level = 0
-  age = 9999
-  private notice: Laya.Text
-  private noticeAge = 9999
-  private noticeY = 0
+  readonly notice = { text: '', age: 9999, offset: 0, chain: 1 }
+  private voice = ''
   private particlesActive = false
   constructor(
-    parent: Laya.Sprite,
     public audio: AudioManager,
     private save: SaveManager,
-  ) {
-    this.notice = label(parent, 375, 0, 40, '#fff5bf', 740)
-    this.notice.size(740, 160)
-    this.notice.pivot(370, 80)
-    this.notice.strokeColor = '#693024'
-    this.notice.visible = false
-  }
+  ) {}
   get quality() {
     return this.save.data.quality
   }
-  dismissNotice() {
-    this.noticeAge = Config.feedback.pop
-    this.level = 0
+  get reduced() {
+    return this.save.data.reduced
   }
-  popup(msg: string, y: number, size = 40, color = '#fff7c3') {
-    this.notice.text = msg
-    this.notice.fontSize = size
-    this.notice.stroke = 7
-    this.notice.color = color
-    this.noticeAge = 0
-    this.noticeY = y
+  dismissNotice() {
+    this.notice.text = this.voice = ''
   }
   burst(x: number, y: number, c: number, count: number, kind: number) {
     this.particlesActive = true
@@ -77,108 +61,34 @@ export class FeedbackSystem {
       p.size = 6 + rnd() * 11
     }
   }
-  clear(r: Round, streak: number, last: boolean) {
-    const { level } = r.reward
-    this.level = level
-    this.age = 0
+  clear(r: Round, streak: number, last: boolean, hold = 0) {
     const word = cheer(r.hit.count, streak, r.reward.empty)
-    if (word) {
-      if (last) this.audio.play('Cheer' + word)
-      const colors = {
-        Good: '#9fffe4',
-        Great: '#ffeb86',
-        Amazing: '#ffbde9',
-        Excellent: '#ffcc65',
-        Perfect: '#fff28a',
-      }
-      this.popup(word + '!', layout.top + 229, word.length > 7 ? 99 : 113, colors[word])
-    } else {
-      this.popup('Yum!', layout.top + 194, 88, '#fff3b8')
-    }
-    this.notice.stroke = 10
-    if (level >= 2) for (const x of [66, 684]) this.burst(x, layout.top + 410, 1, level * 7, 7)
-    this.audio.play('Tension')
+    const center = r.hit.cells.reduce((sum, i) => sum + (i >> 3), 0) / r.hit.cells.length
+    const rows = r.hit.rows
+    const distance = (y: number) => Math.min(...rows.map((row) => Math.abs(row * 82 + 41 - y)))
+    const top = rows.length ? distance(96) >= distance(538) : center >= 3
+    this.notice.text = (word || 'Yum') + '!'
+    this.notice.chain = r.reward.chain
+    this.notice.offset = r.reward.empty ? 308 : top ? 128 : 557
+    this.notice.age = -(hold + (r.hit.cells.length === 64 ? 226 : hold ? 80 : 0))
+    this.voice = last && word ? 'Cheer' + word : ''
+    if (hold) this.audio.play('Tension')
   }
-  draw(g: G, dt: number, ribbon: YarnRibbon) {
-    this.age += dt
-    const { level, age } = this
-    this.noticeAge += dt
-    const progress = clamp(this.noticeAge / Config.feedback.pop)
-    const node = this.notice
-    node.visible = progress < 1
-    if (node.visible) {
-      const motion = !this.save.data.reduced
-      const k = motion ? 0.62 + 0.38 * back(progress * 5) : 1
-      // Stretch upward, then settle with a soft sideways bounce.
-      const stretch = motion ? Math.sin(progress * 20) * Math.exp(-progress * 6) : 0
-      node.scale(k * (1 - stretch * 0.23), k * (1 + stretch * 0.32))
-      node.rotation = -7 * stretch
-      node.y = this.noticeY - (motion ? progress * 77 : 0)
-      node.alpha = clamp((1 - progress) * 4)
-    }
-    if (level >= 2 && age < 475 && !this.save.data.reduced) {
-      const u = age / 475
-      const size = 35 + 370 * u
-      for (let j = 0; j < 28; j += this.quality === 2 ? 1 : 2) {
-        const rad = (j * Math.PI) / 14
-        pic(
-          g,
-          'halo',
-          375 + Math.sin(rad) * size,
-          layout.top + 328 + Math.cos(rad) * size,
-          level > 2 ? 110 : 72,
-          level > 2 ? 110 : 72,
-          0.43 * wave(u),
-          '#ffe598',
-        )
+  draw(g: G, dt: number, dragging: boolean) {
+    const n = this.notice
+    const prev = n.age
+    n.age += dt
+    if (n.text && prev <= 0 && n.age > 0) {
+      if (this.voice) this.audio.play(this.voice)
+      if (n.text === 'Perfect!' || n.text === 'Excellent!') {
+        for (const x of [70, 680]) this.burst(x, layout.top + 478, 1, n.text === 'Perfect!' ? 29 : 15, 7)
       }
     }
-    if (level >= 2 && age < 690 && !this.save.data.reduced) {
-      const f = age / 690
-      const sparkleSize = 19 * wave(f)
-      for (let i = 0; i < 52; i += 3 - this.quality) {
-        const s = (i * 52 + age * 1.5) % 2624,
-          u = s % 656,
-          j = (s / 656) | 0
-        pic(
-          g,
-          'shine',
-          j === 0 ? 47 + u : j === 1 ? 703 : j === 2 ? 703 - u : 47,
-          layout.top + (j === 0 ? 0 : j === 1 ? u : j === 2 ? 656 : 656 - u),
-          sparkleSize,
-          sparkleSize,
-          1,
-          Config.colors[i % 6],
-        )
-      }
-      if (level >= 4) {
-        const head = clamp((f - 0.12) / 0.67)
-        const tail = clamp((f - 0.48) / 0.52)
-        ribbon.beginBatch()
-        for (let c = 0; c < 6; c++) {
-          const angle = (c * Math.PI) / 3 + f * 0.63
-          const cx = 375,
-            cy = layout.top + 328
-          ribbon.thread(
-            g,
-            cx,
-            cy,
-            cx + 306 * Math.cos(angle),
-            cy + 306 * Math.sin(angle),
-            80,
-            74 * Math.sin(angle),
-            c,
-            13,
-            age,
-            this.quality,
-            tail,
-            head,
-          )
-        }
-        ribbon.endBatch(g)
-      }
-    }
-    if (!this.particlesActive) return
+    if (this.particlesActive) this.drawParticles(g, dt)
+    if (dragging && n.age > 0) this.dismissNotice()
+    if (n.text && !dragging) praise(g, n.text, n.age, n.offset, n.chain, this.reduced, this.quality)
+  }
+  private drawParticles(g: G, dt: number) {
     this.particlesActive = false
     const drag = Math.exp(-0.002 * dt)
     // Draw textured confetti first and yarn strokes second to avoid a material switch per particle.
