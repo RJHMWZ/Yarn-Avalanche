@@ -1,5 +1,6 @@
 const fs = require('fs')
 const vm = require('vm')
+const loudness = require('./loudness.cjs')
 const lame = vm.runInNewContext(fs.readFileSync(require.resolve('lamejs/lame.min.js'), 'utf8') + ';lamejs')
 const rate = 32000
 const tau = 2 * Math.PI
@@ -10,7 +11,8 @@ function random() {
 }
 
 // Render each gesture independently. Only the score wraps its releases across the loop.
-function make(name, seconds, peak, render) {
+function make(name, seconds, render) {
+  if (name === 'Music' && process.argv.includes('--effects')) return
   if (['Winding', 'Victory', 'Defeat'].includes(name)) throw Error('Reserved recording')
   loop = name === 'Music'
   seed = 83
@@ -44,16 +46,26 @@ function make(name, seconds, peak, render) {
   let max = 0
   for (const x of track) max = Math.max(max, Math.abs(x))
   if (!(max > 0)) throw Error(name)
+  // Leave space for repeated ticks and simultaneous layers. Keep the music mix intact.
+  const bed = /^(Snap|Bounce|Knit|Pull|Snip|Tension|Fall|Unravel|Bow|Spool|Deal|Rank)/.test(name)
+  const target = bed ? -22 : -20
+  const gain = music ? 0.49 / max : Math.min(0.69 / max, 10 ** ((target - loudness(track, rate).level) / 20))
   const pcm = Int16Array.from(
     track,
-    (x, i) => ((32767 * peak * x) / max) * Math.min(1, i / (music ? 550 : 20), (track.length - i) / 550),
+    (x, i) => 32767 * gain * x * Math.min(1, i / (music ? 550 : 20), (track.length - i) / 550),
   )
-  const enc = new lame.Mp3Encoder(1, rate, music ? 96 : 80)
+  const enc = new lame.Mp3Encoder(1, rate, 64)
   const bytes = []
   for (let i = 0; i < pcm.length; i += 1152)
     bytes.push(Buffer.from(enc.encodeBuffer(pcm.subarray(i, i + 1152))))
   bytes.push(Buffer.from(enc.flush()))
-  fs.writeFileSync(__dirname + '/../assets/resources/audio/' + name + '.mp3', Buffer.concat(bytes))
+  const file = __dirname + '/../assets/resources/audio/' + name + '.mp3'
+  fs.writeFileSync(file, Buffer.concat(bytes))
+  if (!fs.existsSync(file + '.meta'))
+    fs.writeFileSync(
+      file + '.meta',
+      JSON.stringify({ uuid: require('node:crypto').randomUUID() }, null, 2) + '\n',
+    )
 }
 
 // Friction between fibres. Two bands of filtered noise follow the motion of the hand.
@@ -126,7 +138,7 @@ function chord(at, notes, gap, v, len = 1) {
   notes.forEach((n, i) => note(at + i * gap, n, v * (1 - 0.055 * i), 'nylon', len))
 }
 
-make('Revive', 1.76, 0.43, () => {
+make('Revive', 1.76, () => {
   needle(0, 815, 0.31)
   rub(0.025, 0.45, 0.48, 1600, 9)
   chord(0.19, [55, 60, 64, 67, 72], 0.084, 0.23, 0.62)
@@ -137,56 +149,175 @@ make('Revive', 1.76, 0.43, () => {
   chord(1.035, [64, 67, 72, 76, 79], 0.061, 0.19, 0.63)
   note(1.33, 84, 0.108, 'felt', 0.48)
 })
-make('Pickup', 0.26, 0.19, () => {
-  rub(0, 0.145, 0.92, 1450, 3)
-  mode(0.026, 314, 0.033, 0.35, 0.009, -0.32)
-  needle(0.061, 803, 0.115)
+// A little cloth creature. Glide through three pitches and open the mouth
+// mid-syllable, then close down to a hum. A soft wobble goes on the tail.
+function squeak(at, len, pitches, v, mouth = 0.5, wobble = 0.03) {
+  const start = Math.round(at * rate)
+  let phase = 0
+  for (let i = 0; i < len * rate && start + i < track.length; i++) {
+    const t = i / rate,
+      p = t / len
+    const j = p < 0.42 ? 0 : 1
+    const u = j ? (p - 0.42) / 0.58 : p / 0.42
+    const pitch = pitches[j] + (pitches[j + 1] - pitches[j]) * u * u * (3 - 2 * u)
+    phase += (tau * pitch * (1 + wobble * Math.sin(13 * tau * t) * p)) / rate
+    const open = Math.sin(Math.PI * p)
+    const body =
+      Math.sin(phase) +
+      mouth * open * (0.62 * Math.sin(2 * phase) + 0.28 * Math.sin(3 * phase) + 0.13 * Math.sin(5 * phase))
+    track[start + i] += v * body * open ** 0.72 * (1.12 - 0.5 * p)
+  }
+}
+function takes(name, len, render) {
+  for (const [i, ratio] of [1, 1.12, 0.9].entries())
+    make(name + (i || ''), len, () => {
+      seed += i * 61
+      render(ratio, i)
+    })
+}
+takes('Pickup', 0.25, (r, i) => {
+  rub(0, 0.145, 1.1, 1450, 3)
+  mode(0.01, 314 * r, 0.035, 0.31, 0.009, -0.32)
+  squeak(0.024, 0.112 + i * 0.009, [260, 370 * r, 505 * r], 0.19)
 })
-make('Snap', 0.105, 0.085, () => {
-  needle(0, 940, 0.34)
-  rub(0, 0.052, 0.58, 1700)
+takes('Snap', 0.115, (r) => {
+  needle(0, 825 * r, 0.16)
+  mode(0.005, 435 * r, 0.029, 0.24, 0.002, 0.27)
+  rub(0, 0.057, 0.77, 1630)
 })
-make('Place', 0.28, 0.29, () => {
-  cushion(0, 151, 0.74)
-  rub(0.012, 0.13, 1.1)
-  needle(0.027, 657, 0.26)
+takes('Place', 0.26, (r) => {
+  cushion(0, 164 * r, 0.61)
+  rub(0.012, 0.13, 1.05)
+  needle(0.027, 657 * r, 0.2)
+  squeak(0.008, 0.1, [505 * r, 261 * r, 202], 0.29, 0.3)
 })
-make('Invalid', 0.34, 0.2, () => {
-  rub(0, 0.22, 0.64, 780, 4)
-  cushion(0, 225, 0.43)
-  cushion(0.111, 156, 0.38)
+takes('Invalid', 0.35, (r, i) => {
+  rub(0, 0.19, 0.72, 840, 4)
+  squeak(0, 0.097, [348, 465 * r, 404 * r], 0.32)
+  squeak(0.102, 0.17, [351 * r, 266, 150 + i * 22], 0.32, 0.85, 0.09)
+  cushion(0.218, 163, 0.27)
 })
-make('Tension', 0.26, 0.14, () => {
+make('Hello', 0.45, () => {
+  rub(0, 0.24, 0.84, 1210, 3)
+  squeak(0, 0.108, [280, 392, 350], 0.32)
+  squeak(0.118, 0.21, [356, 587, 495], 0.33, 0.84)
+  note(0.22, 76, 0.09, 'felt', 0.23)
+})
+make('Button', 0.16, () => {
+  needle(0, 603, 0.22)
+  squeak(0.008, 0.078, [410, 680, 540], 0.24, 0.18)
+})
+make('Flip', 0.55, () => {
+  rub(0, 0.4, 1.1, 1130, 4)
+  rub(0.123, 0.226, 0.55, 2350)
+  squeak(0.035, 0.305, [183, 422, 133], 0.092, 0.18)
+  cushion(0.376, 170, 0.21)
+})
+make('Deal', 0.38, () => {
+  for (let i = 0; i < 3; i++) {
+    const t = i * 0.08
+    rub(t, 0.12, 0.69, 960, 2)
+    mode(t, [262, 330, 392][i], 0.032, 0.25, 0.003, 0.56)
+  }
+})
+make('Twins', 0.29, () => {
+  cushion(0, 172, 0.34)
+  for (const t of [0, 0.085]) {
+    needle(t, 812, 0.14)
+    squeak(t, 0.104, t ? [524, 690, 615] : [262, 345, 307], 0.21, 0.24)
+  }
+})
+make('Bomb', 0.4, () => {
+  cushion(0, 114, 0.66)
+  rub(0, 0.155, 1.5, 2010, 5)
+  for (let i = 0; i < 4; i++) {
+    const t = 0.052 + i * 0.059
+    squeak(t, 0.071, [532 + i * 105, 315 + i * 41, 190], 0.28 - 0.036 * i, 0.42)
+  }
+})
+make('Bolt', 0.34, () => {
+  for (let i = 0; i < 5; i++) {
+    const t = i * 0.046
+    rub(t, 0.037, 0.65, 3700)
+    squeak(t, 0.057, [330, 860 - i * 58, 226], 0.28, 0.67)
+  }
+  needle(0.228, 745, 0.28)
+})
+make('Chomp', 0.405, () => {
+  for (const t of [0, 0.135]) {
+    rub(t, 0.075, 1.1, 1950, 5)
+    needle(t + 0.018, 523, 0.26)
+    cushion(t, 192, 0.26)
+  }
+  squeak(0.164, 0.18, [338, 186, 229], 0.32, 1, 0.08)
+})
+make('Tumble', 0.67, () => {
+  rub(0, 0.517, 0.86, 1060, 14)
+  for (let i = 0; i < 6; i++) {
+    const at = 0.121 * i - 0.006 * i * i
+    mode(at, 201 + 37 * i, 0.029, 0.24, 0.002, -0.34)
+  }
+  squeak(0.34, 0.195, [330, 465, 775], 0.15, 0.65)
+  cushion(0.534, 118, 0.46)
+})
+make('Bow', 0.32, () => {
+  rub(0, 0.13, 0.76, 1650, 6)
+  needle(0.081, 841, 0.2)
+  chord(0.05, [76, 79], 0.061, 0.19, 0.26)
+})
+make('Bonus', 0.57, () => {
+  squeak(0, 0.21, [196, 360, 523], 0.23)
+  chord(0.14, [67, 72, 76, 79], 0.065, 0.18, 0.33)
+})
+make('Giggle', 0.57, () => {
+  for (let i = 0; i < 3; i++) {
+    const hz = [520, 586, 440][i]
+    const t = [0, 0.115, 0.251][i]
+    rub(t, 0.07, 0.61, 1760)
+    squeak(t, i === 2 ? 0.206 : 0.105, [hz * 0.75, hz, hz * 0.65], 0.25, 0.78, 0.06)
+  }
+})
+make('Tension', 0.26, () => {
   rub(0, 0.187, 0.72, 1570, 6)
   mode(0.072, 392, 0.037, 0.18, 0.021, -0.34)
 })
-make('Unravel', 0.52, 0.22, () => {
+make('Unravel', 0.52, () => {
   rub(0, 0.404, 0.71, 1280, 11)
   for (let i = 0; i < 7; i++) needle(0.02 + 0.031 * i + 0.003 * i * i, 560 + 46 * i, 0.13 - 0.011 * i)
 })
-make('Spool', 0.42, 0.16, () => {
+make('Spool', 0.42, () => {
   rub(0, 0.35, 0.64, 900, 8)
   for (let i = 0; i < 5; i++) needle(0.027 + i * 0.052, 590 - i * 31, 0.1)
 })
-make('Fall', 0.245, 0.12, () => {
+make('Fall', 0.245, () => {
   rub(0, 0.18, 0.8, 950)
   rub(0.064, 0.135, 0.38, 1870)
 })
-make('Bounce', 0.19, 0.15, () => {
-  cushion(0, 184, 0.67)
+takes('Bounce', 0.19, (r) => {
+  cushion(0, 184 * r, 0.67)
+  squeak(0.012, 0.091, [261, 315 * r, 171], 0.28, 0.17)
   rub(0.04, 0.078, 0.79, 1150)
 })
-make('Knit', 0.15, 0.113, () => {
-  needle(0, 895, 0.38)
-  rub(0.008, 0.098, 0.55, 1540)
-  needle(0.058, 1218, 0.21)
+takes('Knit', 0.15, (r, i) => {
+  needle(0.005, 700 * r, 0.14)
+  rub(0, 0.11, 0.65, 1030 + 150 * i, 2)
+  mode(0.01, [330, 392, 294][i], 0.024, 0.16, 0.004)
 })
-make('CatHappy', 0.55, 0.16, () => {
+make('Pull', 0.16, () => {
+  rub(0, 0.119, 0.74, 925, 4)
+  mode(0.018, 246, 0.032, 0.166, 0.01, -0.21)
+})
+for (const [i, hz] of [330, 392, 494, 587, 659].entries())
+  make('Rank' + i, 0.17, () => {
+    squeak(0, 0.073, [hz * 0.48, hz, hz * 1.05], 0.23, 0.14)
+    mode(0.028, hz, 0.038, 0.08, 0.003)
+  })
+make('CatHappy', 0.55, () => {
   rub(0, 0.44, 0.6, 460, 12)
   chord(0.025, [64, 69], 0.105, 0.18, 0.44)
 })
 for (const [i, n] of [55, 57, 60, 62, 64].entries()) {
-  make('Combo' + i, 0.87, 0.21 + i * 0.019, () => {
+  make('Combo' + i, 0.87, () => {
     const scale = [55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79]
     chord(
       0.005,
@@ -198,32 +329,32 @@ for (const [i, n] of [55, 57, 60, 62, 64].entries()) {
     if (i >= 2) note(0.251, scale[i + 3], 0.105, 'felt', 0.38)
   })
 }
-make('Complete', 1.39, 0.26, () => {
+make('Complete', 1.39, () => {
   chord(0.01, [48, 55, 64, 67, 72], 0.077, 0.23, 1.18)
   note(0.36, 76, 0.13, 'felt', 0.75)
   note(0.57, 72, 0.17, 'felt', 0.67)
 })
-make('GameOver', 1.16, 0.22, () => {
+make('GameOver', 1.16, () => {
   chord(0.01, [64, 60, 57, 52], 0.151, 0.25, 0.92)
 })
-make('Snip', 0.25, 0.22, () => {
+make('Snip', 0.25, () => {
   rub(0.005, 0.093, 0.69, 4700)
   rub(0.079, 0.066, 0.94, 5600)
   needle(0.093, 1370, 0.41)
   mode(0.096, 3620, 0.021, 0.11)
 })
-make('Shuffle', 0.45, 0.19, () => {
+make('Shuffle', 0.45, () => {
   for (let i = 0; i < 4; i++) {
     rub(i * 0.077, 0.135, 0.81, 1200 + 300 * i, 3)
     needle(0.051 + i * 0.077, 680 + i * 83, 0.135)
   }
 })
-make('Undo', 0.51, 0.2, () => {
+make('Undo', 0.51, () => {
   rub(0, 0.285, 0.52, 1410, 7)
   chord(0.04, [69, 64, 60], 0.088, 0.22, 0.46)
 })
 for (let i = 1; i <= 3; i++)
-  make('Stars' + i, 1.46, 0.22, () => {
+  make('Stars' + i, 1.46, () => {
     chord(0.075, [60, 64, 67].slice(0, i), 0.178, 0.24)
     note(0.17 * i, 72, 0.11, 'felt', 0.74)
   })
@@ -293,7 +424,7 @@ const phrases = [
     ],
   ],
 ]
-make('Music', 48, 0.49, () => {
+make('Music', 48, () => {
   phrases.forEach(([changes, melody], section) => {
     changes.split(' ').forEach((symbol, bar) => {
       const index = section * 8 + bar,

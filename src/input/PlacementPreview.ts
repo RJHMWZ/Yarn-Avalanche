@@ -16,7 +16,7 @@ export function preview(g: G, d: DragController, time: number) {
     } else pic(g, 'halo', X(j), Y(j), 112, 112, 0.85, '#ff5d4c')
   }
 }
-export function tension(g: G, hit: Lines, time: number, strength = 1) {
+export function tension(g: G, hit: Lines, time: number) {
   if (hit.cells.length === 64) {
     g.drawRoundRect(47, layout.top, 656, 656, 24, 24, 24, 24, null, '#ffe579', 6)
     return
@@ -26,30 +26,34 @@ export function tension(g: G, hit: Lines, time: number, strength = 1) {
     const base = h ? Y(id * 8) : X(id),
       start = h ? 47 : layout.top
     const steps = Math.abs(sag) < 0.01 ? 1 : 16
+    // Keep all strokes together, then draw the frame stitches and glows from one atlas.
     for (let j = 0; j < steps; j++) {
       const step = 656 / steps,
         x = start + j * step,
         y = base + sag * Math.sin((j * Math.PI) / steps),
         ny = base + sag * Math.sin(((j + 1) * Math.PI) / steps)
-      if (steps > 1)
-        pic(g, 'halo', h ? x + 20 : y, h ? y : x + 20, h ? 103 : 36, h ? 36 : 103, 0.64, '#ffeb63')
-      g.drawLine(h ? x : y, h ? y : x, h ? x + step : ny, h ? ny : x + step, '#ffae28', 6 * strength)
-      g.drawLine(h ? x : y, h ? y : x, h ? x + step : ny, h ? ny : x + step, '#fffacc', 2 * strength)
+      g.drawLine(h ? x : y, h ? y : x, h ? x + step : ny, h ? ny : x + step, '#ffae28', 6)
+      g.drawLine(h ? x : y, h ? y : x, h ? x + step : ny, h ? ny : x + step, '#fffacc', 2)
     }
+    g.save()
+    g.translate(h ? 375 : base, h ? base : layout.top + 328)
+    if (!h) g.rotate(Math.PI / 2)
+    pic(g, 'stitches', 0, -40, 656, 8)
+    pic(g, 'stitches', 0, 40, 656, 8)
+    g.restore()
+    if (steps > 1)
+      for (let j = 0; j < steps; j++) {
+        const x = start + j * 41 + 20,
+          y = base + sag * Math.sin((j * Math.PI) / steps)
+        pic(g, 'halo', h ? x : y, h ? y : x, h ? 103 : 36, h ? 36 : 103, 0.64, '#ffeb63')
+      }
     for (let j = 0; j < 8; j++) {
       const d = (time * 0.66 + j * 82) % 656,
-        y = base + sag * Math.sin((d * Math.PI) / 656)
+        y = base + sag * Math.sin((d * Math.PI) / 656),
+        z = start + ((time * 0.29 + j * 82) % 656)
       pic(g, 'halo', h ? start + d : y, h ? y : start + d, h ? 49 : 16, h ? 16 : 49, 0.96, '#fff4ac')
-      for (let k = -1; k <= 1; k += 2) {
-        const b = base + k * 40
-        for (let m = 0; m < 2; m++) {
-          const a = start + j * 82 + 6 + m * 41
-          g.drawLine(h ? a : b, h ? b : a, h ? a + 24 : b, h ? b : a + 24, '#ffbf37', 5 * strength)
-          g.drawLine(h ? a : b, h ? b : a, h ? a + 24 : b, h ? b : a + 24, '#fff9ab', 3 * strength)
-        }
-        const z = (time * 0.29 + j * 82) % 656
-        pic(g, 'halo', h ? start + z : b, h ? b : start + z, 48, 48, 0.65, '#ffda44')
-      }
+      for (let b = base - 40; b <= base + 40; b += 80)
+        pic(g, 'halo', h ? z : b, h ? b : z, 48, 48, 0.65, '#ffda44')
     }
   }
   for (const row of hit.rows) line(row, true)
@@ -95,7 +99,11 @@ export function clearPreview(g: G, cx: number, cy: number, age: number, reduced:
       const x = -310 + j * 29
       const u = (t / 1200 + 1 - j / 22) % 1
       g.drawLine(x, -317, x + 17, -324, u < 0.26 ? '#ffffff' : '#ffeb93', 4)
-      if (u < 0.38) pic(g, 'halo', x, -330, 92, 85, 0.88 * (1 - u / 0.38), '#ffcf36')
+    }
+    // Keep the stitches together so every highlight can use the same texture batch.
+    for (let j = 0; j < 22; j++) {
+      const u = (t / 1200 + 1 - j / 22) % 1
+      if (u < 0.38) pic(g, 'halo', -310 + j * 29, -330, 92, 85, 0.88 * (1 - u / 0.38), '#ffcf36')
     }
     const x = -317 + 634 * ((t % 1200) / 1200)
     g.save()

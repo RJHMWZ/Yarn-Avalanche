@@ -124,9 +124,7 @@ export class YarnSpool {
     if (this.flash) pic(g, 'halo', x, y, 142, 145, this.flash, Config.colors[this.color])
     // Keep the wooden rims fixed while the coil grows from the bottom.
     crop(g, key, x - 34, y - 41, 68, 82, 0, 0.85, 1, 1)
-    g.drawRect(x - 12, y - 23, 24, 53, '#a55526')
-    g.drawRect(x - 10, y - 22, 18, 51, '#de8b43')
-    g.drawRect(x - 6, y - 21, 6, 50, '#ffc475')
+    pic(g, 'axle', x, y + 3.5, 24, 53)
     const band = this.threadY - y
     const scale = height / (0.85 - 0.28)
     crop(g, key, x - w / 2, y + band - scale * 0.28, w, scale, 0, 0.28, 1, 0.85)

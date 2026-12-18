@@ -1,0 +1,398 @@
+// Offline fallback for the 2D drawing calls used by this game's Main and GameController.
+async function startCanvas(assets, loadGame) {
+  const canvas = document.createElement('canvas')
+  canvas.id = 'yarnCanvas'
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;touch-action:none;z-index:9000'
+  document.body.appendChild(canvas)
+  const ctx = canvas.getContext('2d', { alpha: false })
+  if (!ctx) throw Error('Canvas 2D unavailable')
+  const commands = [
+    'save',
+    'restore',
+    'translate',
+    'rotate',
+    'scale',
+    'alpha',
+    'drawRect',
+    'drawRoundRect',
+    'drawCircle',
+    'drawLine',
+    'drawLines',
+    'drawPoly',
+    'drawCurves',
+    'drawTexture',
+    'drawTriangles',
+  ]
+  class Graphics {
+    constructor() {
+      this.cmds = []
+    }
+    clear() {
+      this.cmds.length = 0
+    }
+  }
+  for (const op of commands)
+    Graphics.prototype[op] = function (...args) {
+      this.cmds.push({ op, args })
+    }
+  class Sprite {
+    constructor() {
+      this.x = this.y = this.pivotX = this.pivotY = this.rotation = 0
+      this.alpha = this.scaleX = this.scaleY = 1
+      this.visible = true
+      this.graphics = new Graphics()
+      this.children = []
+    }
+    pos(x, y) {
+      this.x = x
+      this.y = y
+      return this
+    }
+    scale(x, y) {
+      this.scaleX = x
+      this.scaleY = y
+      return this
+    }
+    size(w, h) {
+      this.width = w
+      this.height = h
+      return this
+    }
+    pivot(x, y) {
+      this.pivotX = x
+      this.pivotY = y
+      return this
+    }
+    addChild(n) {
+      this.children.push(n)
+      n.parent = this
+      return n
+    }
+    get numChildren() {
+      return this.children.length
+    }
+    getChildAt(i) {
+      return this.children[i]
+    }
+    destroyChildren() {
+      this.children.length = 0
+    }
+    destroy() {
+      if (this.parent) this.parent.children = this.parent.children.filter((n) => n !== this)
+      this.destroyChildren()
+      this.graphics.clear()
+    }
+    localToGlobal(p, copy, root) {
+      let { x, y } = p
+      for (let s = this; s && s !== root; s = s.parent) {
+        const a = (s.rotation * Math.PI) / 180,
+          u = (x - s.pivotX) * s.scaleX,
+          v = (y - s.pivotY) * s.scaleY
+        x = s.x + u * Math.cos(a) - v * Math.sin(a)
+        y = s.y + v * Math.cos(a) + u * Math.sin(a)
+      }
+      return { x, y }
+    }
+  }
+  class Text extends Sprite {}
+  class Point {
+    setTo(x, y) {
+      this.x = x
+      this.y = y
+    }
+  }
+  class Texture {
+    constructor(image, x = 0, y = 0, w = image.width, h = image.height) {
+      this.image = image
+      this.width = w
+      this.height = h
+      const l = x / image.width,
+        t = y / image.height,
+        r = (x + w) / image.width,
+        b = (y + h) / image.height
+      this.uv = [l, t, r, t, r, b, l, b]
+      this.tints = new Map()
+    }
+    static createFromTexture(tex, ...rect) {
+      return new Texture(tex.image, ...rect)
+    }
+    tinted(color) {
+      if (!this.tints.has(color)) {
+        const surface = document.createElement('canvas')
+        surface.width = this.width
+        surface.height = this.height
+        const c = surface.getContext('2d')
+        c.drawImage(
+          this.image,
+          this.uv[0] * this.image.width,
+          this.uv[1] * this.image.height,
+          this.width,
+          this.height,
+          0,
+          0,
+          this.width,
+          this.height,
+        )
+        c.globalCompositeOperation = 'source-in'
+        c.fillStyle = color
+        c.fillRect(0, 0, this.width, this.height)
+        if (this.tints.size >= 16) this.tints.delete(this.tints.keys().next().value)
+        this.tints.set(color, surface)
+      }
+      return this.tints.get(color)
+    }
+  }
+  function texture(tex, x, y, w, h, matrix, alpha = 1, color, blend, uv = tex.uv) {
+    const img = color ? tex.tinted(color) : tex.image
+    const left = color ? tex.uv[0] : 0,
+      top = color ? tex.uv[1] : 0
+    const sw = (uv[2] - uv[0]) * tex.image.width,
+      sh = (uv[5] - uv[1]) * tex.image.height
+    if (sw <= 0 || sh <= 0 || alpha <= 0) return
+    const old = ctx.globalAlpha
+    ctx.globalAlpha = old * Math.min(1, alpha)
+    ctx.drawImage(img, (uv[0] - left) * tex.image.width, (uv[1] - top) * tex.image.height, sw, sh, x, y, w, h)
+    ctx.globalAlpha = old
+  }
+  // Board turns, knitted patterns and yarn use paired vertices in texture strips.
+  function strips(tex, x, y, v, uv, indices, matrix, alpha, color) {
+    const img = color ? tex.tinted(color) : tex.image
+    const left = color ? tex.uv[0] : 0,
+      top = color ? tex.uv[1] : 0
+    for (let j = 0; j + 7 < v.length; j += 4) {
+      const w = (uv[j + 4] - uv[j]) * tex.image.width,
+        h = (uv[j + 3] - uv[j + 1]) * tex.image.height
+      if (w <= 0 || h <= 0) continue
+      const dx = v[j + 4] - v[j],
+        dy = v[j + 5] - v[j + 1]
+      ctx.save()
+      ctx.globalAlpha *= alpha
+      ctx.transform(dx, dy, v[j + 2] - v[j], v[j + 3] - v[j + 1], v[j] + x, v[j + 1] + y)
+      ctx.drawImage(
+        img,
+        (uv[j] - left) * tex.image.width,
+        (uv[j + 1] - top) * tex.image.height,
+        w,
+        h,
+        0,
+        0,
+        1 + 0.6 / Math.max(1, Math.hypot(dx, dy)),
+        1,
+      )
+      ctx.restore()
+    }
+  }
+  function paint(fill, line, width = 1) {
+    if (fill) {
+      ctx.fillStyle = fill
+      ctx.fill()
+    }
+    if (line) {
+      ctx.strokeStyle = line
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
+  }
+  function draw({ op, args }, mask = false) {
+    const [x, y, w, h] = args
+    if (op === 'drawTexture') return texture(...args)
+    if (op === 'drawTriangles') return strips(...args)
+    if (op === 'alpha') {
+      ctx.globalAlpha *= x
+      return
+    }
+    if (!op.startsWith('draw')) {
+      ctx[op](...args)
+      return
+    }
+    ctx.beginPath()
+    switch (op) {
+      case 'drawRoundRect':
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, args.slice(4, 8))
+        else ctx.rect(x, y, w, h)
+        if (mask) return ctx.clip()
+        return paint(...args.slice(8))
+      case 'drawRect':
+        ctx.rect(x, y, w, h)
+        return paint(...args.slice(4))
+      case 'drawCircle':
+        ctx.arc(x, y, Math.max(0, w), 0, Math.PI * 2)
+        return paint(...args.slice(3))
+      case 'drawLine':
+        ctx.moveTo(x, y)
+        ctx.lineTo(w, h)
+        return paint(null, args[4], args[5])
+      default:
+        ctx.moveTo(x + w[0], y + w[1])
+        if (op === 'drawCurves') {
+          for (let i = 2; i + 3 < w.length; i += 4)
+            ctx.quadraticCurveTo(x + w[i], y + w[i + 1], x + w[i + 2], y + w[i + 3])
+        } else for (let i = 2; i < w.length; i += 2) ctx.lineTo(x + w[i], y + w[i + 1])
+        if (op === 'drawPoly') {
+          ctx.closePath()
+          return paint(...args.slice(3))
+        }
+        return paint(null, h, args[4])
+    }
+  }
+  function render(n) {
+    if (!n.visible || n.alpha <= 0 || !n.scaleX || !n.scaleY) return
+    ctx.save()
+    ctx.translate(n.x, n.y)
+    if (n.rotation) ctx.rotate((n.rotation * Math.PI) / 180)
+    ctx.scale(n.scaleX, n.scaleY)
+    ctx.translate(-n.pivotX, -n.pivotY)
+    ctx.globalAlpha *= Math.min(n.alpha, 1)
+    if (n.mask) for (const cmd of n.mask.graphics.cmds) draw(cmd, true)
+    for (const cmd of n.graphics.cmds) draw(cmd)
+    if (n instanceof Text && n.text) {
+      const x = n.align === 'left' ? 0 : n.width / 2,
+        y = n.height / 2
+      ctx.font = (n.bold ? 'bold ' : '') + n.fontSize + 'px Arial, sans-serif'
+      ctx.textAlign = n.align
+      ctx.textBaseline = 'middle'
+      if (n.stroke) {
+        ctx.strokeStyle = n.strokeColor
+        ctx.lineWidth = n.stroke * 2
+        ctx.strokeText(n.text, x, y)
+      }
+      ctx.fillStyle = n.color
+      ctx.fillText(n.text, x, y)
+    }
+    for (const child of n.children) render(child)
+    ctx.restore()
+  }
+  const stage = new Sprite(),
+    listeners = new Map()
+  stage.on = (event, owner, fn) => listeners.set(event, fn.bind(owner))
+  const send = (event, arg) => {
+    if (listeners.has(event)) listeners.get(event)(arg)
+  }
+  const Event = {
+    RESIZE: 'resize',
+    BLUR: 'blur',
+    VISIBILITY_CHANGE: 'visible',
+    MOUSE_OUT: 'out',
+    MOUSE_DOWN: 'pointerdown',
+    MOUSE_MOVE: 'pointermove',
+    MOUSE_UP: 'pointerup',
+  }
+  const resize = () => {
+    const ratio = Math.min(2, devicePixelRatio || 1)
+    stage.size(innerWidth, innerHeight)
+    canvas.width = innerWidth * ratio
+    canvas.height = innerHeight * ratio
+    ctx.scale(ratio, ratio)
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    send('resize')
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  window.addEventListener('blur', () => send('blur'))
+  document.addEventListener('visibilitychange', () => {
+    stage.isVisibility = !document.hidden
+    send('visible')
+  })
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    canvas.addEventListener(type, (e) => {
+      if (type === 'pointercancel') return send('blur')
+      if (type === 'pointerdown') canvas.setPointerCapture(e.pointerId)
+      send(type, { touchId: e.pointerId, stageX: e.clientX, stageY: e.clientY, nativeEvent: e })
+    })
+  }
+  const tasks = []
+  const timer = {
+    currTimer: 0,
+    delta: 0,
+    frameOnce(count, owner, fn) {
+      tasks.push({ count, owner, fn })
+    },
+    frameLoop(count, owner, fn) {
+      tasks.push({ count, owner, fn, repeat: count })
+    },
+  }
+  const sounds = new Set()
+  let music
+  const SoundManager = {
+    playSound(url, loop = false) {
+      const el = new Audio(assets[url])
+      el.loop = loop
+      const channel = {
+        set volume(gain) {
+          el.volume = Math.min(1, gain * (loop ? SoundManager.musicVolume : SoundManager.soundVolume))
+        },
+      }
+      channel.volume = 1
+      sounds.add(el)
+      el.onended = el.onerror = () => sounds.delete(el)
+      el.play().catch(() => sounds.delete(el))
+      if (loop) music = el
+      return channel
+    },
+    playMusic(url) {
+      this.stopMusic()
+      this.playSound(url, true)
+    },
+    stopMusic() {
+      if (music) {
+        music.pause()
+        sounds.delete(music)
+        music = null
+      }
+    },
+    stopAll() {
+      for (const el of sounds) el.pause()
+      sounds.clear()
+      music = null
+    },
+  }
+  const runtime = {
+    stage,
+    timer,
+    Event,
+    Sprite,
+    Text,
+    Point,
+    Texture,
+    SoundManager,
+    Stage: { SCALE_FULL: 'full' },
+    Script: class {},
+    regClass: () => () => {},
+    Loader: { IMAGE: 'image' },
+    Base64Tool: { decode: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer },
+    LocalStorage: {
+      getItem: (key) => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+    },
+    loader: {
+      load: (file) =>
+        new Promise((resolve, reject) => {
+          const image = new Image()
+          image.onload = () => resolve(new Texture(image))
+          image.onerror = () => reject(Error('图片加载失败 ' + file))
+          image.src = assets[file]
+        }),
+    },
+  }
+  const { Main } = loadGame(runtime)
+  const main = new Main()
+  main.owner = stage
+  await main.onStart()
+  let last = performance.now()
+  function frame(now) {
+    timer.delta = now - last
+    timer.currTimer = last = now
+    for (let i = tasks.length - 1; i >= 0; i--) {
+      const task = tasks[i]
+      if (--task.count > 0) continue
+      if (task.repeat) task.count = task.repeat
+      else tasks.splice(i, 1)
+      task.fn.call(task.owner)
+    }
+    render(stage)
+    requestAnimationFrame(frame)
+  }
+  frame(last)
+  return main
+}

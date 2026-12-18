@@ -93,6 +93,10 @@ export class GameHUD {
   score: Laya.Text
   panel: Laya.Sprite
   private eyes: Laya.Sprite
+  private gazeX = NaN
+  private gazeY = NaN
+  private gazeTop = NaN
+  private shownMoves = NaN
   private sheet: Laya.Sprite
   private mascot: Laya.Sprite
   private switches: ClothSwitch[] = []
@@ -145,9 +149,14 @@ export class GameHUD {
   }
   // The face sits behind the lip so its eyes can pop up without covering a cell.
   watch(now: number, x: number, y: number, excited: boolean, reduced: boolean) {
+    const blink = reduced || excited ? 0 : wave(((now + 830) % 4100) / 145)
+    const still = !excited && blink < 0.0001
+    if (still && this.gazeX === x && this.gazeY === y && this.gazeTop === layout.top) return
+    this.gazeX = still ? x : NaN
+    this.gazeY = y
+    this.gazeTop = layout.top
     const g = this.eyes.graphics
     g.clear()
-    const blink = reduced || excited ? 0 : wave(((now + 830) % 4100) / 145)
     const pop = reduced || !excited ? 0 : 1 + 0.12 * Math.sin(now * 0.026)
     for (const side of [1, -1]) {
       const cx = side < 0 ? 330 : 434
@@ -174,6 +183,8 @@ export class GameHUD {
     this.score.fontSize = Math.min(32, Math.floor(290 / this.score.text.length))
   }
   update(moves: number) {
+    if (this.shownMoves === moves) return
+    this.shownMoves = moves
     this.counter.text = 'Moves ' + moves
     this.counter.color = moves < 5 ? '#c8342b' : '#70331e'
   }

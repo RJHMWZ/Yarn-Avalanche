@@ -9,8 +9,8 @@ export const names =
 export const last = names.length
 // Shortest observed booster-free routes from 1024 trials per fixed opening (tools/campaign.ts).
 export const routeMoves = [
-  1, 2, 8, 8, 6, 12, 8, 8, 14, 17, 9, 19, 10, 11, 22, 25, 13, 14, 27, 24, 13, 15, 26, 16, 36, 14, 32, 16, 15,
-  32, 19, 22, 37, 24, 35, 21, 37, 23, 22, 26, 23, 21, 22, 25, 47, 25, 23, 46, 25, 26,
+  1, 2, 8, 8, 6, 12, 8, 8, 8, 17, 10, 19, 7, 11, 22, 25, 15, 14, 16, 24, 8, 15, 26, 17, 36, 9, 32, 16, 17,
+  32, 19, 21, 37, 14, 35, 22, 37, 23, 11, 26, 23, 22, 22, 14, 47, 26, 14, 46, 25, 14,
 ]
 // Extra turns above the verified route, grouped by chapters of ten.
 // Tune by opening: the same allowance can have very different effects after a cascade.
@@ -89,7 +89,21 @@ export function startLevel(id: number, seed = Config.seed || seeds[id - 1]) {
       const j = cells.splice(Math.floor(rng.next() * cells.length), 1)[0]
       board[j] = (Math.floor((j % 8) / 2) + 3 * Math.floor(j / 16) + setup.id) % 6
     }
-    if (id === 5 || id === 40) {
+    if (id === 9 || id === 11) {
+      // A flat bar closes one row, its diagonal reflection closes one column.
+      const row = id === 9 ? 5 : 3, col = id === 9 ? 5 : 4
+      const gap = id === 9 ? 1 : 5
+      for (let i = 0; i < 8; i++) {
+        board[row * 8 + i] = i === 1 || i === 2 ? -1 : (id + i) % 6
+        board[i * 8 + col] = i === gap || i === gap + 1 ? -1 : (col + i) % 6
+      }
+      hand[0] = { shape: 'bar2', color: 2 }
+    } else if (id === 13) {
+      for (const row of [2, 5])
+        for (let i = 0; i < 8; i++)
+          board[row * 8 + i] = (i % 4 === 1 || i % 4 === 2) ? -1 : (row + i) % 6
+      hand[0] = { shape: 'bar2', color: 2 }
+    } else if (id === 5 || id === 40) {
       // Two matching windows. One square closes both sides of the seam.
       for (let y = 3; y <= 4; y++)
         for (let x = 0; x < 8; x++) {
@@ -124,9 +138,8 @@ export function startLevel(id: number, seed = Config.seed || seeds[id - 1]) {
           board[(row + 5) * 8 + (reverse ? 7 - x : x)] = x < 2 * (row + 1) ? (setup.id + row) % 6 : -1
       }
       hand[0] = { shape: 'bar2', color: 2 }
-    } else if (id === 7 || id === 9) {
-      // Teach the reflected vertical bar on two columns before the single-column puzzle.
-      for (const col of id === 7 ? [2, 5] : [5])
+    } else if (id === 7) {
+      for (const col of [2, 5])
         for (let y = 0; y < 8; y++) board[y * 8 + col] = y >= 3 && y < 6 ? -1 : (id + (y >> 1)) % 6
       hand[2] = { shape: 'bar31', color: 4 }
     } else if (id <= 5) {

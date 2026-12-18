@@ -23,6 +23,15 @@ async function run() {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text())
     })
+    // Hold the largest texture until after the first tap. Home must be interactive without it.
+    let releaseImage
+    const imageGate = new Promise((resolve) => {
+      releaseImage = resolve
+    })
+    await page.route('**/toys.png', async (route) => {
+      await imageGate
+      await route.continue()
+    })
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.waitForFunction(() => window.scene?.getComponent(Yarn.Main)?.game)
     await page.evaluate(() => {
@@ -32,6 +41,9 @@ async function run() {
     const memory = []
     const cdp = await page.context().newCDPSession(page)
     await page.mouse.click(225, 624)
+    assert.equal(await page.evaluate(() => game.pendingLevel), 1)
+    releaseImage()
+    await page.waitForFunction(() => game.phase !== 'home')
     for (let id = 1; id <= 50; id++) {
       const outcome = await page.evaluate(
         ({ id, route, shapes }) => {

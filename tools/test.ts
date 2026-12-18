@@ -55,8 +55,8 @@ import { GravitySystem } from '../src/board/GravitySystem'
       assert.deepEqual(weave.nests, [{ kind: 'bomb', cell: 52 }])
       assert(!weave.mirror)
     }
-    if (weave.mirror === 'x') lastMirror = id
-    if (id >= 5) assert(id - lastMirror <= 2, 'Long gap between horizontal mirrors at ' + id)
+    if (weave.mirror) lastMirror = id
+    if (id >= 5) assert(id - lastMirror <= 2, 'Long gap between mirrors at ' + id)
     for (const { cell } of weave.nests) {
       assert.equal(board[cell], -1)
       assert(
@@ -78,10 +78,30 @@ import { GravitySystem } from '../src/board/GravitySystem'
   assert.deepEqual(echo.echoes, [6])
   assert.deepEqual(echo.board.slice(0, 8), [3, 3, -1, -1, -1, -1, 3, 4])
   assert.equal(board[0], -1)
+  for (const mirror of ['cross', 'diagonal', 'anti'] as const) {
+    for (let i = 0; i < 64; i++) {
+      const x = i % 8, y = i >> 3
+      const cells = mirror === 'cross'
+        ? [7 - x + y * 8, x + (7 - y) * 8, 63 - i]
+        : [mirror === 'diagonal' ? y + 8 * x : 7 - y + 8 * (7 - x)]
+      const reflected = planMove(empty(), piece, x, y, { ...blank, mirror })
+      assert.deepEqual(reflected.echoes, cells.filter(n => n !== i))
+    }
+  }
+  // Straddling a seam must not double-count a reflection or overwrite a previous move.
+  const occupied = empty()
+  occupied[59] = 1
+  const crossed = planMove(occupied, {shape: 'bar2', color: 2}, 3, 0, {...blank, mirror:'cross'})
+  assert.deepEqual(crossed.echoes, [60])
+  assert.equal(crossed.board[59], 1)
+  assert.equal(crossed.board.filter(c => c >= 0).length, 4)
   for (const [id, slot, x, y, copies, cleared] of [
     [5, 1, 1, 3, 4, 16],
     [7, 2, 2, 3, 3, 16],
     [8, 0, 1, 5, 2, 8],
+    [9, 0, 1, 5, 2, 15],
+    [11, 0, 1, 3, 2, 22],
+    [13, 0, 1, 2, 6, 16],
     [40, 1, 3, 1, 4, 16],
   ]) {
     const { board, hand } = startLevel(id)
@@ -149,7 +169,7 @@ import { FirstExperienceController, guideTarget } from '../src/tutorial/FirstExp
     const { board, hand } = startLevel(id)
     const weave = weaveFor(id, board, hand)
     const tutorial = new FirstExperienceController(id, board, hand, weave)
-    assert.equal(tutorial.scripted, id % 5 === 0)
+    assert.equal(tutorial.scripted, id % 5 === 0 || [9,11,13].includes(id))
     if (!tutorial.scripted) continue
     const { slot, x, y } = tutorial.target
     assert(legal(board, hand[slot], x, y))

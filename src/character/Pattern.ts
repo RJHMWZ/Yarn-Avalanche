@@ -2,7 +2,20 @@ import { G, layout, pic, textures } from '../ui/Art'
 import { back, clamp, ease, wave } from '../core/GameConfig'
 import { YarnSpool } from '../yarn/YarnSpool'
 import { YarnRibbon } from '../yarn/YarnRibbon'
-import { needleTurns, outlines, swatches } from './NeedleTurns'
+import { patterns } from './NeedleTurns'
+
+// Keep only the current level's contour and stitch colors in decoded form.
+let active: { id: number; turns: Uint8Array; outline: Uint8Array; colors: string[] }
+function pattern(id: number) {
+  if (active?.id === id) return active
+  const bytes = new Uint8Array(Laya.Base64Tool.decode(patterns[id - 1]))
+  const colors: string[] = []
+  for (let i = 244; i < bytes.length; i += 3) {
+    const rgb = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]
+    colors.push('#' + (0x1000000 + rgb).toString(16).slice(1))
+  }
+  return (active = { id, turns: bytes.subarray(0, 20), outline: bytes.subarray(20, 244), colors })
+}
 
 export const sewingTime = 3340
 
@@ -80,7 +93,7 @@ export function patternFace(
     }
   } else {
     paint(g, key, 375, cy, size, size, 0.3, '#000000')
-    const path = outlines[id - 1]
+    const path = pattern(id).outline
     const left = 375 - size / 2,
       top = cy - size / 2,
       k = size / 200
@@ -115,7 +128,7 @@ export function sewPattern(
     bounds = tex.uv
   const duration = sewingTime - 530
   const progress = clamp((t - 300) / duration)
-  const path = needleTurns[id - 1]
+  const { turns: path, colors } = pattern(id)
   const passes = path.length / 2 - 1
   const turn = progress * passes
   const row = Math.min(passes - 1, Math.floor(turn))
@@ -193,7 +206,7 @@ export function sewPattern(
     const py = top + 520 * edge((px - 115) / 520)
     const height = (18 - i * 2 + beat * 2) * (1 - finish)
     const loop = [-7, 0, -5, height, 0, height, 6, height, 7, 0]
-    const color = swatches[id - 1][row * 6 + clamp(Math.floor(((px - 115) * 6) / 520), 0, 5)]
+    const color = colors[row * 6 + clamp(Math.floor(((px - 115) * 6) / 520), 0, 5)]
     g.drawCurves(px, py + 1, loop, '#985324', 6)
     g.drawCurves(px, py, loop, color, 4)
   }

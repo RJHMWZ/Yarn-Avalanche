@@ -25,6 +25,7 @@ export class FeedbackSystem {
   private notice: Laya.Text
   private noticeAge = 9999
   private noticeY = 0
+  private particlesActive = false
   constructor(
     parent: Laya.Sprite,
     public audio: AudioManager,
@@ -52,6 +53,7 @@ export class FeedbackSystem {
     this.noticeY = y
   }
   burst(x: number, y: number, c: number, count: number, kind: number) {
+    this.particlesActive = true
     const cap = Config.quality[this.quality].particles
     const rnd = Math.random
     const amount = Math.min(
@@ -133,6 +135,7 @@ export class FeedbackSystem {
     }
     if (level >= 2 && age < 690 && !this.save.data.reduced) {
       const f = age / 690
+      const sparkleSize = 19 * wave(f)
       for (let i = 0; i < 52; i += 3 - this.quality) {
         const s = (i * 52 + age * 1.5) % 2624,
           u = s % 656,
@@ -140,10 +143,10 @@ export class FeedbackSystem {
         pic(
           g,
           'shine',
-          [47 + u, 703, 703 - u, 47][j],
-          layout.top + [0, u, 656, 656 - u][j],
-          19 * wave(f),
-          19 * wave(f),
+          j === 0 ? 47 + u : j === 1 ? 703 : j === 2 ? 703 - u : 47,
+          layout.top + (j === 0 ? 0 : j === 1 ? u : j === 2 ? 656 : 656 - u),
+          sparkleSize,
+          sparkleSize,
           1,
           Config.colors[i % 6],
         )
@@ -151,6 +154,7 @@ export class FeedbackSystem {
       if (level >= 4) {
         const head = clamp((f - 0.12) / 0.67)
         const tail = clamp((f - 0.48) / 0.52)
+        ribbon.beginBatch()
         for (let c = 0; c < 6; c++) {
           const angle = (c * Math.PI) / 3 + f * 0.63
           const cx = 375,
@@ -171,40 +175,48 @@ export class FeedbackSystem {
             head,
           )
         }
+        ribbon.endBatch(g)
       }
     }
-    for (const p of this.pool) {
-      if (p.age >= p.life) continue
-      p.age += dt
-      p.dy += 0.0011 * dt
-      p.dx *= Math.exp(-0.002 * dt)
-      p.x += p.dx * dt
-      p.y += p.dy * dt
-      p.angle += p.spin * dt
-      const x = p.x,
-        y = p.y,
-        k = p.kind,
-        c = Config.colors[p.color],
-        a = clamp(1 - p.age / p.life),
-        s = p.size * Math.sqrt(a)
-      if (k === 3 || k === 4) {
-        pic(g, k === 3 ? 'shine' : 'halo', x, y, s * 1.7, s * 1.7, a)
-        continue
+    if (!this.particlesActive) return
+    this.particlesActive = false
+    const drag = Math.exp(-0.002 * dt)
+    // Draw textured confetti first and yarn strokes second to avoid a material switch per particle.
+    for (let pass = 0; pass < 2; pass++)
+      for (const p of this.pool) {
+        if (p.age >= p.life) continue
+        if ((p.kind >= 3 && p.kind <= 6) !== (pass === 0)) continue
+        p.age += dt
+        if (p.age < p.life) this.particlesActive = true
+        p.dy += 0.0011 * dt
+        p.dx *= drag
+        p.x += p.dx * dt
+        p.y += p.dy * dt
+        p.angle += p.spin * dt
+        const x = p.x,
+          y = p.y,
+          k = p.kind,
+          c = Config.colors[p.color],
+          a = clamp(1 - p.age / p.life),
+          s = p.size * Math.sqrt(a)
+        if (k === 3 || k === 4) {
+          pic(g, k === 3 ? 'shine' : 'halo', x, y, s * 1.7, s * 1.7, a)
+          continue
+        }
+        if (k === 5 || k === 6) {
+          pic(g, k === 5 ? 'button' : 'ball' + p.color, x, y, s * 1.84, s * 1.84, a, k === 5 ? c : undefined)
+          continue
+        }
+        const dx = s * Math.sin(p.angle) * 0.6,
+          dy = s * Math.cos(p.angle) * 0.6
+        g.drawLine(
+          x - dx,
+          y - dy,
+          x + dx,
+          y + dy,
+          k === 0 ? '#fff7e6' : c,
+          Math.max(0.25, s * a * (k === 0 ? 0.13 : k === 1 ? 0.23 : 0.52)),
+        )
       }
-      if (k === 5 || k === 6) {
-        pic(g, k === 5 ? 'button' : 'ball' + p.color, x, y, s * 1.84, s * 1.84, a, k === 5 ? c : undefined)
-        continue
-      }
-      const dx = s * Math.sin(p.angle) * 0.6,
-        dy = s * Math.cos(p.angle) * 0.6
-      g.drawLine(
-        x - dx,
-        y - dy,
-        x + dx,
-        y + dy,
-        k === 0 ? '#fff7e6' : c,
-        Math.max(0.25, s * a * (k === 0 ? 0.13 : k === 1 ? 0.23 : 0.52)),
-      )
-    }
   }
 }

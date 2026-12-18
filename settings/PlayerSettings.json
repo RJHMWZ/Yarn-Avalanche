@@ -1,9 +1,9 @@
 {
     "modules": {
-        "laya.ui": true,
+        "laya.ui": false,
         "laya.d3": false
     },
-    "addons": {
-        "laya.ui": "ui2"
+    "UI": {
+        "alwaysIncludeDefaultSkin": false
     }
 }

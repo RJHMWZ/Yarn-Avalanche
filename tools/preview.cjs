@@ -1,14 +1,30 @@
 const http = require('http'),
   path = require('path'),
-  fs = require('fs'),
-  esbuild = require('esbuild')
-const engine = process.env.LAYA_LIBS || 'F:/softwares/LayaAirIDE/resources/engine/libs'
-const root = path.resolve(__dirname, '..')
-const libs = ['core', 'webgl_2D']
-const html =
+  fs = require('fs')
+const { root, engine, libs, bundle } = require('./web-bundle.cjs')
+const packaged = process.env.YARN_TT_PACKAGE ? path.resolve(process.env.YARN_TT_PACKAGE) : null
+const head =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Yarn Avalanche</title>' +
-  libs.map((s) => '<script src="/laya.' + s + '.js"></script>').join('') +
-  '<body><script src="/game.js"></script><script>Laya.init(750,1334).then(()=>Laya.Scene.open("Scene.ls")).then(s=>window.scene=s).catch(e=>console.error(e.stack))</script>'
+  '<body>'
+// Exercise the export's real config, scene, manifest and bundle in Chrome without the TT adapters.
+function exportedHtml(dir) {
+  const main = JSON.parse(fs.readFileSync(dir + '/Scene.ls'))._$comp[0]._$type
+  return (
+    head +
+    libs.map((s) => '<script src="/libs/laya.' + s + '.js"></script>').join('') +
+    '<script src="/js/bundle.js"></script><script>' +
+    'window.Yarn={Main:Laya.ClassUtils.getClass(' +
+    JSON.stringify(main) +
+    ')};' +
+    'const openScene=Laya.Scene.open; Laya.Scene.open=async function(...args){return window.scene=await openScene.apply(this,args)}' +
+    '</script><script src="/js/index.js"></script>'
+  )
+}
+const html = packaged
+  ? exportedHtml(packaged)
+  : head +
+    libs.map((s) => '<script src="/laya.' + s + '.js"></script>').join('') +
+    '<script src="/game.js"></script><script>Laya.init(750,1334).then(()=>Laya.Scene.open("Scene.ls")).then(s=>window.scene=s).catch(e=>console.error(e.stack))</script>'
 function start(port = 7350) {
   const server = http.createServer((req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname
@@ -20,26 +36,11 @@ function start(port = 7350) {
       res.statusCode = 204
       return res.end()
     }
-    if (file === '/game.js') {
-      const src = fs
-        .readFileSync(root + '/src/Main.ts', 'utf8')
-        .replace(
-          '@regClass()',
-          '@regClass("' + JSON.parse(fs.readFileSync(root + '/src/Main.ts.meta')).uuid + '")',
-        )
-      const out = esbuild.buildSync({
-        stdin: { contents: src, loader: 'ts', resolveDir: root + '/src' },
-        tsconfig: root + '/tsconfig.json',
-        target: 'es2018',
-        bundle: true,
-        format: 'iife',
-        globalName: 'Yarn',
-        write: false,
-      })
+    if (!packaged && file === '/game.js') {
       res.setHeader('Content-Type', 'application/javascript')
-      return res.end(out.outputFiles[0].contents)
+      return res.end(bundle())
     }
-    const base = path.resolve(file.startsWith('/laya.') ? engine : root + '/assets'),
+    const base = packaged || path.resolve(file.startsWith('/laya.') ? engine : root + '/assets'),
       abs = path.resolve(base, '.' + file)
     if (!abs.startsWith(base + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
       res.statusCode = 404

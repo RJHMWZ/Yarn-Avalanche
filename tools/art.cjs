@@ -2,7 +2,7 @@ const { createCanvas, loadImage } = require('@napi-rs/canvas'),
   fs = require('fs')
 process.chdir(__dirname)
 const dir = '../assets/resources/yarn/'
-let sheet = createCanvas(1024, 1024),
+let sheet = createCanvas(1024, 512),
   ctx = sheet.getContext('2d'),
   frames = {},
   X = 2,
@@ -16,7 +16,7 @@ function save(name, c) {
     Y += H + 4
     H = 0
   }
-  if (Y + c.height >= 1024) throw Error(name + ' too big')
+  if (Y + c.height >= sheet.height) throw Error(name + ' too big')
   frames[name] = [X, Y, c.width, c.height]
   ctx.drawImage(c, X, Y)
   X += c.width + 4
@@ -72,33 +72,9 @@ function make(w, h, fn) {
   return c
 }
 async function run() {
-  let img = await loadImage('art/yarn.png'),
-    cloth = await loadImage('art/cloth.png')
+  const img = await loadImage('art/yarn.png')
   await require('./monster.cjs')()
-  require('./yarn-faces.cjs')
-  save(
-    'tray',
-    make(740, 222, (g, r, grad, seam, grain) => {
-      r(3, 6, 734, 215, 39, '#b67c48')
-      r(3, 1, 734, 214, 39, grad(0, 214, '#fffcdf', '#ffeac3', '#e9b77d'))
-      r(9, 8, 722, 201, 33, '#fce5be')
-      g.save()
-      g.clip()
-      g.drawImage(cloth, 184, 920, 585, 290, 0, 0, 740, 222)
-      g.restore()
-      seam(16, 15, 708, 188, 27, '#fffcdf')
-      grain(5)
-    }),
-  )
-  save(
-    'score',
-    make(207, 89, (g, r, grad, seam, grain) => {
-      r(1, 5, 205, 84, 32, '#703419')
-      r(1, 1, 205, 82, 32, grad(0, 80, '#df934a', '#a85325', '#93451e'))
-      seam(10, 10, 187, 64, 23, '#ffdc80')
-      grain(23)
-    }),
-  )
+  await require('./yarn-faces.cjs')()
   save(
     'pause',
     make(90, 93, (g, r, grad, seam, grain) => {
@@ -121,60 +97,6 @@ async function run() {
       's' + i,
       make(94, 126, (g) => g.drawImage(img, 209 * i + 6, 970, 197, 264, 0, 0, 94, 126)),
     )
-  }
-  const cat = make(330, 350, (g) => g.drawImage(img, 307, 0, 660, 700, 0, 0, 330, 350))
-  // Separate knitting regions and movable eyes in the same local coordinate system.
-  const parts = [
-    ['left', [0, 0, 114, 0, 114, 39, 65, 75, 31, 122, 0, 116]],
-    ['right', [330, 0, 202, 0, 202, 39, 254, 75, 288, 122, 330, 116]],
-    ['tail', [257, 212, 330, 208, 330, 350, 263, 350, 271, 303, 249, 274, 241, 245]],
-    ['body', [0, 220, 68, 229, 115, 236, 213, 236, 248, 223, 330, 225, 330, 350, 0, 350]],
-    ['eyeL', [63, 103, 128, 103, 128, 168, 63, 168]],
-    ['eyeR', [190, 103, 254, 103, 254, 168, 190, 168]],
-    ['face', [0, 0, 330, 0, 330, 350, 0, 350]],
-  ]
-  let remain = cat.getContext('2d')
-  for (let [key, pts] of parts) {
-    let xx = pts.filter((_, i) => i % 2 === 0),
-      yy = pts.filter((_, i) => i % 2),
-      x = Math.min(...xx),
-      y = Math.min(...yy),
-      w = Math.max(...xx) - x,
-      h = Math.max(...yy) - y
-    if (key === 'face') h = 238
-    function path(g) {
-      g.beginPath()
-      if (key.startsWith('eye')) g.ellipse(x + w / 2, y + h / 2 + 1, w / 2, h / 2, 0, 0, Math.PI * 2)
-      else for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1])
-      g.closePath()
-    }
-    const part = make(w, h, (g) => {
-      g.translate(-x, -y)
-      path(g)
-      g.clip()
-      g.drawImage(cat, 0, 0)
-    })
-    save(key, part)
-    frames[key].push(x, y)
-    if (['left', 'right', 'tail', 'body'].includes(key)) {
-      const blank = make(w, h, (g) => {
-        const data = part.getContext('2d').getImageData(0, 0, w, h),
-          d = data.data
-        for (let i = 0; i < d.length; i += 4) {
-          const v = 0.32 * d[i] + 0.52 * d[i + 1] + 0.16 * d[i + 2]
-          d[i] = 142 + v * 0.51
-          d[i + 1] = 102 + v * 0.58
-          d[i + 2] = 69 + v * 0.6
-        }
-        g.putImageData(data, 0, 0)
-      })
-      save('base' + key, blank)
-    }
-    remain.save()
-    path(remain)
-    remain.globalCompositeOperation = 'destination-out'
-    remain.fill()
-    remain.restore()
   }
   save(
     'shadow',
@@ -232,20 +154,6 @@ async function run() {
     )
   }
   save(
-    'rope',
-    make(128, 16, (g, r, grad) => {
-      r(0, 0, 128, 16, 0, grad(0, 16, '#888', '#fff', '#eee', '#999', '#555'))
-      for (let i = -8; i <= 130; i += 8) {
-        g.strokeStyle = '#401c203d'
-        g.lineWidth = 2
-        g.beginPath()
-        g.moveTo(i, 16)
-        g.lineTo(i + 8, 0)
-        g.stroke()
-      }
-    }),
-  )
-  save(
     'hand',
     make(84, 98, (g, r) => {
       g.translate(8, 6)
@@ -291,15 +199,79 @@ async function run() {
       for (let i = 0; i < 4; i++) r(13 + 9 * (i % 2), 13 + 9 * (i >> 1), 5, 5, 2.5, '#554237')
     }),
   )
+  // Bake repeating thread and wooden spindle details once instead of issuing hundreds of strokes per frame.
+  save(
+    'axle',
+    make(24, 53, (g) => {
+      g.fillStyle = '#a55526'
+      g.fillRect(0, 0, 24, 53)
+      g.fillStyle = '#de8b43'
+      g.fillRect(2, 1, 18, 51)
+      g.fillStyle = '#ffc475'
+      g.fillRect(6, 2, 6, 50)
+    }),
+  )
+  // Stack the thin strips in the space beside the spindle.
+  const stripX = X
+  let stripY = Y
+  function strip(name, width, height, paint) {
+    if (stripX + width >= sheet.width || stripY + height > Y + H) throw Error('Strip overflow: ' + name)
+    frames[name] = [stripX, stripY, width, height]
+    ctx.drawImage(make(width, height, paint), stripX, stripY)
+    stripY += height + 4
+  }
+  strip('stitches', 656, 8, (g) => {
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = '#ffbf37'
+      g.fillRect(i * 41 + 6, 1, 24, 6)
+      g.fillStyle = '#fff9ab'
+      g.fillRect(i * 41 + 6, 2, 24, 4)
+    }
+  })
+  strip('guide', 656, 8, (g) => {
+    for (let x = 5; x < 656; x += 16) {
+      g.fillStyle = '#79421f'
+      g.fillRect(x, 0, 9, 8)
+      g.fillStyle = '#fff6aa'
+      g.fillRect(x, 2, 9, 4)
+    }
+  })
+  strip('mirror', 656, 10, (g) => {
+    g.fillStyle = '#151e5b'
+    g.fillRect(1, 1, 654, 8)
+    g.fillStyle = '#16cde9'
+    g.fillRect(1, 3, 654, 4)
+    g.strokeStyle = '#d3ffff'
+    g.lineWidth = 3
+    for (let x = 10; x < 656; x += 21) {
+      g.beginPath()
+      g.moveTo(x, 7)
+      g.lineTo(x + 10, 3)
+      g.stroke()
+    }
+  })
+  strip('cutGuide', 592, 8, (g) => {
+    for (let x = 0; x < 592; x += 32) {
+      g.fillStyle = '#673327'
+      g.fillRect(x, 2, 15, 5)
+      g.fillStyle = '#fff2be'
+      g.fillRect(x, 2, 15, 3)
+    }
+  })
   fs.writeFileSync(
     dir + 'sprites.png',
     await require('sharp')(sheet.toBuffer('image/png'))
-      .png({ palette: true, colours: 256, dither: 0.65 })
+      .extract({ left: 0, top: 0, width: 1024, height: Y + H + 2 })
+      .png({ palette: true, colours: 256, dither: 0.3, compressionLevel: 9 })
       .toBuffer(),
   )
   fs.writeFileSync(
     '../src/ui/Atlas.ts',
-    '// Generated by tools/art.cjs\nexport const frames:Record<string,number[]>=' + JSON.stringify(frames),
+    '// Generated by tools/art.cjs\nexport const frames: Record<string, number[]> = {\n' +
+      Object.entries(frames)
+        .map(([name, rect]) => '  ' + name + ': [' + rect.join(', ') + '],')
+        .join('\n') +
+      '\n}\n',
   )
   console.log(X, Y, H)
 }

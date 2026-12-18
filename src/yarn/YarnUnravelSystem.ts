@@ -89,9 +89,8 @@ export class YarnUnravelSystem {
         y = Y(i),
         h = hit.rows.indexOf(i >> 3) >= 0
       if (this.delays[i] === undefined) {
-        const p = level > 1 ? wave((t - 95 - Math.hypot(x - 375, y - Y(32)) * 0.4) / 260) : 0
-        block(g, c, x, y - 4 * p, 82 + p * level)
-        if (heads(board).indexOf(i) >= 0) imp(g, c, x, y - 4 * p, 72)
+        block(g, c, x, y)
+        if (heads(board).indexOf(i) >= 0) imp(thread, c, x, y, 72)
         continue
       }
       const delay = this.delays[i]
@@ -103,7 +102,7 @@ export class YarnUnravelSystem {
         if (ms > -130) pic(g, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
         block(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
         if (heads(board).indexOf(i) >= 0)
-          imp(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d, ms < -60 ? 4 : 3)
+          imp(thread, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d, ms < -60 ? 4 : 3)
         continue
       }
       if (prev < delay && (hit.cells.length <= 20 || (i + (i >> 3)) % 2 === 0))
@@ -123,9 +122,16 @@ export class YarnUnravelSystem {
             oy = h ? y + offset : y + 41 - 82 * f
           if (fx.quality > 0 && hit.cells.length <= 20 && (j & 1) === 0) {
             const curl = wave(p) * (10 + 5 * Math.sin(i + j + ms * 0.03))
-            g.drawLine(ox, oy, ox + (h ? -curl : curl * 0.4), oy + (h ? curl * 0.4 : curl), '#fff0cf', 1.6)
+            thread.drawLine(
+              ox,
+              oy,
+              ox + (h ? -curl : curl * 0.4),
+              oy + (h ? curl * 0.4 : curl),
+              '#fff0cf',
+              1.6,
+            )
           }
-          g.drawLine(ox, oy, h ? x - 41 + 82 * p : x, h ? y : y + 41 - 82 * p, Config.colors[c], 3)
+          thread.drawLine(ox, oy, h ? x - 41 + 82 * p : x, h ? y : y + 41 - 82 * p, Config.colors[c], 3)
         }
       }
     }
@@ -153,7 +159,7 @@ export class YarnUnravelSystem {
         if (i === this.finale) {
           fx.audio.play('Spool')
           fx.burst(spool.x, spool.threadY, 1, 16, 2)
-        }
+        } else if (!wasFull && spool.full) fx.audio.play('Bow')
         fx.burst(spool.x, spool.threadY, spool.color, !wasFull && spool.full ? 9 : 2, 2)
         continue
       }

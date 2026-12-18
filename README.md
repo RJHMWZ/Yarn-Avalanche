@@ -11,19 +11,22 @@
 - `src/core/Levels.ts` 定义 50 个图案的顺序、目标、步数、开局密度、形状权重和道具次数。前五关目标依次为 64、48、49、54、59 格，第 6 关升至 80 格，此后每关增加 4 格，最后一关需要 256 格。第 4 至 20 关为 Hard，第 21 至 35 关为 Expert，第 36 至 50 关为 Master。后期逐渐减少小方块，增加异形和大型方块。
 - 每关以 1,024 次无道具模拟中找到的最短路线为基准，未穷举所有解。第 3 关多给 4 步，第 4 关起按开局多给 2 至 4 步。通关剩余步数达到余量的一半（向下取整）可得二星，达到余量减一且至少剩两步可得三星。
 - `src/core/LevelSeeds.ts` 保存经过验证的开局种子。`node tools/campaign.cjs` 复核无道具通关路线、步数余量及星级。`node tools/campaign.cjs --search` 用 12 次试跑筛选开局并覆盖种子表，换种子后需要重新测算 `routeMoves`。模拟结果不能当作真人胜率。
-- 前两关不显示道具。第 3 关每种道具可用两次，此后每关可用一次。Shuffle 只重抽尚未使用的候选块。Snip 选中后点棋盘上有方块的一行，剪下现有毛线并正常触发重力。Undo 恢复上一步放置前的棋盘、手牌、随机状态、收线进度、怪兽位置、重力方向和步数。Moves 在第 3 关增加 5 步，从第 4 关起增加 2 步。步数耗尽时复活仍给 5 步。最右侧的毛线球会预览方块最密集的 3×3 区域。按住棋盘滑动可调整范围，松手后拆线并收集到线轴，边缘按棋盘范围裁切，不消耗步数。再次点按钮、松手时选区为空或移出棋盘均不消耗道具。换块、剪行和毛线球会清空撤回记录。
+- 前两关不显示道具。HTML 试玩版和调试预览中，每关开始或重开时五种道具各有 99 次。未开启调试的正式版第 3 关每种道具可用两次，此后每关可用一次。Shuffle 只重抽尚未使用的候选块。Snip 选中后点棋盘上有方块的一行，剪下现有毛线并正常触发重力。Undo 恢复上一步放置前的棋盘、手牌、随机状态、收线进度、怪兽位置、重力方向和步数。Moves 在第 3 关增加 5 步，从第 4 关起增加 2 步。步数耗尽时复活仍给 5 步。最右侧的毛线球会预览方块最密集的 3×3 区域。按住棋盘滑动可调整范围，松手后拆线并收集到线轴，边缘按棋盘范围裁切，不消耗步数。再次点按钮、松手时选区为空或移出棋盘均不消耗道具。换块、剪行和毛线球会清空撤回记录。
 - `src/ui/Journey.ts` 控制首页、胜利和失败画面。`src/ui/GameHUD.ts` 负责局内关卡信息，`src/ui/ToolBar.ts` 负责底部道具。`src/character/Pattern.ts` 负责棋盘翻面、双针编织和成品展示。
 
 ## 棋盘玩法
 
-关卡标题只显示 Level 和关卡号。第 1 至 4 关熟悉基础操作，第 5 关开始左右镜像。50 关中有 25 关使用左右镜像，首次出现后最多间隔两关。第 5、7、8 关依次用方块、竖条、横条练习对称放置，后续与怪兽和重力组合。通关目标始终是收集足够的毛线。
+第 1 至 4 关熟悉基础操作，第 5、7、8 关依次用方块、竖条、横条练习左右镜像。全程有 9 关左右镜像、4 关上下镜像、两种对角线镜像各 5 关、8 关十字镜像。镜像只补空位，重叠格只计一次。对角线决定复制位置，凑满整行或整列仍可消除。落地时只有新放的方块及其镜像轻微回弹，周围方块保持原位，消除后再按重力方向移动。
 
-下表十关的开局第一步使用无文字强引导。手势从高亮托盘拖向金色缝线框，预演镜像、消除范围或重力方向。只有指定方块可以拖动，道具暂时不可用。放错或取消不扣步，完成一次正确放置后恢复自由操作。撤回这一步会恢复棋盘，不会重新锁定输入。减少动态效果时保留静态手势、路径和效果预览。修改开局时同步检查 `src/tutorial/FirstExperienceController.ts` 中的落点。
+下表各关的开局第一步使用无文字强引导。手势从高亮托盘拖向金色缝线框，预演镜像、消除范围或重力方向。只有指定方块可以拖动，道具暂时不可用。放错或取消不扣步，完成一次正确放置后恢复自由操作。撤回这一步会恢复棋盘，不会重新锁定输入。减少动态效果时保留静态手势、路径和效果预览。修改开局时同步检查 `src/tutorial/FirstExperienceController.ts` 中的落点。
 
 | 首次出现 | 棋盘变化 | 玩法 |
 | --- | --- | --- |
 | 5 | 左右镜像 | 拖动时预览缝线另一边的副本，只补空位，原有方块保留 |
+| 9 | 主对角线镜像 | 沿左上到右下的缝线翻折，横条变竖条，一次补齐一行一列 |
 | 10 | 炸弹怪 | 覆盖它即可拆掉周围 3×3 内的毛线，无需凑满一行 |
+| 11 | 副对角线镜像 | 沿右上到左下的缝线翻折，开局可同时补齐一行两列 |
+| 13 | 十字镜像 | 同时沿横竖两条缝线复制，连同原块最多落在四处 |
 | 15 | 闪电怪 | 同时击中所在行和列，包括未填满的行列 |
 | 20 | 向上重力 | 消除后方块向上靠拢，棋盘边缘的箭头提示方向 |
 | 25 | 吞色怪 | 选择落在怪兽上的毛线颜色，吞掉全盘同色块 |
@@ -31,7 +34,7 @@
 | 35 | 双怪连锁 | 爆炸和闪电打中另一只怪兽时一起发动 |
 | 40 | 上下镜像 | 沿棋盘横向缝线复制落块 |
 | 45 | 旋转重力 | 每用完一整手换一次方向，依次向上、右、下、左循环 |
-| 50 | 混合棋盘 | 镜像、旋转重力、闪电怪和吞色怪同时出现 |
+| 50 | 混合棋盘 | 十字镜像、旋转重力、闪电怪和吞色怪同时出现 |
 
 `src/board/Weave.ts` 负责关卡组合、选位和落块预览。棋盘怪兽占用空格标记，发新一手时从可覆盖的空格中选位。每只怪兽只触发一次，重力移动和镜像落块都能触发。多种效果同时击中的方块只计一次。拖动预览、实际落块、闲置提示和离线求解器共用同一套规则。`node tools/campaign.cjs --measure` 可重新测算路线，更新 `routeMoves` 后用 `node tools/campaign.cjs --routes` 重建演示。
 
@@ -41,15 +44,20 @@
 
 `src/core/Ranking.ts` 定义 999 个固定分数的本地模拟对手，同分时玩家优先。`src/ui/Leaderboard.ts` 使用通关怪兽作为玩家头像，第三、第二、第一名依次登场。玩家名牌随得分越过对手，金翼绶带显示本次已超越的人数，累计分显示在名牌上。冲进前三时头像绕过绶带飞上领奖台，落位时更新前三名并播放星光特效。守住第一名时绶带显示 CHAMPION!。排行榜使用本地存档，不连接在线排名服务。
 
+## 单文件 HTML 试玩版
+
+在项目根目录运行 `npm.cmd --prefix tools run build:html`，将生成的 `release/Yarn-Avalanche.html` 发给试玩者即可。用新版 Chrome 或 Edge 直接打开，图片、音频和引擎已内嵌，可离线运行。构建时使用与本地预览相同的 LayaAir 引擎目录，可通过 `LAYA_LIBS` 指定。运行 `npm.cmd --prefix tools run test:html` 用 Chrome 断网测试成品。
+
+试玩时先把 HTML 保存到本地，再用浏览器打开。启动脚本无需浏览器解压。WebGL 不可用或启动超时时会自动切换为 Canvas 2D 兼容模式，也可以在地址末尾加 `#canvas` 后刷新来强制使用该模式。首页或局内点右上角 DEBUG，直接点选 1–50 中的任意关卡。关闭面板可点右上角 × 或面板外部。
+
 ## 调试与自动打关
 
-在 LayaAir IDE 预览或本机 localhost、127.0.0.1 预览时，点右上角 DEBUG 打开面板。其他环境默认隐藏，真机测试可在 `src/core/GameConfig.ts` 把 `debug` 临时设为 `true`。调试改关、胜利和自动打关都会写入正式本地存档，返回首页或刷新后保留。
+HTML 试玩版、LayaAir IDE 和 localhost 预览默认开启调试。其他环境可在 `src/core/GameConfig.ts` 把 `debug` 临时设为 `true`。调试改关和通关会更新本地存档，刷新后保留。
 
-- 用 ±1 和 ±10 选择关卡。点 Set level 或 Auto play 保存选中的关卡并从头开始。前面的关卡标记为已完成，后续关卡重新上锁，保留累计分和已有星级。Auto play 使用无道具路线。One level 只演示当前选择的关卡，点它切换为 To level 50 可连续演示到第 50 关。
-- 点 Reset data，再点 Reset all 会清空通关记录、星级、累计分、最高分和引导进度，恢复默认设置并返回第 1 关首页。点 Cancel 取消重置。
-- 自动拖动期间，右上角显示手数。点击暂停后可选 Resume 继续，或 Take over 接手。Speed 在 0.75、1、1.5 倍间切换，仅调整思考和拖动速度。消除、收线和编织仍按正常节奏播放。
-- 等待手动落块时，可测试胜利动画。第 3 关起还可增加 5 步、补满道具或测试失败。面板下半部的按钮只操作当前局。
-- 调整关卡或生成规则后，先复核 `routeMoves`，再运行 `node tools/campaign.cjs --routes` 更新 `src/core/DemoRoutes.ts`。运行 `npm.cmd --prefix tools run test:debug` 检查面板、改关存档、重置和全关自动拖动。
+- Play 从选定关卡开始手动试玩。进入关卡时五种道具各 99 次，前两关仍隐藏道具，强引导期间暂时禁用。
+- Auto play 从头自动演示所选关卡。点右上角手数可暂停演示，关闭面板继续，点 Stop auto 可接手。
+- Win level 和 Lose level 分别触发所选关卡的胜利和失败流程。
+- 调整关卡或生成规则后，先复核 `routeMoves`，再运行 `node tools/campaign.cjs --routes` 更新 `src/core/DemoRoutes.ts`。运行 `npm.cmd --prefix tools run test:debug` 检查选关、道具次数、胜负和全关自动拖动。
 
 ## 本地运行和回归
 
@@ -60,11 +68,23 @@
 | `node tools/preview.cjs` | 使用本机 LayaAir 库，在 http://127.0.0.1:7350 预览。按 Ctrl+C 停止 |
 | `npm.cmd --prefix tools test` | TypeScript 检查、首局与不同重力模式、固定种子对局测试 |
 | `npm.cmd --prefix tools run test:browser` | 启动临时预览，Chrome 自动测试鼠标、模拟触摸、不同尺寸、进度和存档 |
+| `npm.cmd --prefix tools run test:canvas` | 禁用 WebGL，断网检查 HTML 兼容模式下的选关、道具和 50 关自动打关 |
+| `npm.cmd --prefix tools run test:mirrors` | 在两种渲染模式下用模拟触摸验证第 9、11、13 关的镜像预览、落块动画、消除与撤回 |
 | `npm.cmd --prefix tools run test:levels` | 在 Chrome 里按解法逐关回放，模拟输入并加速时钟，检查全部胜利及解锁流程 |
+| `npm.cmd --prefix tools run profile` | 在 Chrome 中各跑三轮待机、第 5 关引导、第 50 关拖动预览和首关清屏，保存截图及 `temp/profile.json` |
+| `npm.cmd --prefix tools run build:tt` | 复用本机 LayaAir 导出的字节小游戏引擎和适配器，重新打包当前代码与资源，并列出各部分字节数 |
 | `npm.cmd --prefix tools run test:ide` | 项目在 IDE 中打开时，对 http://localhost:18090 执行一次真实首局拖拽 |
 | `node tools/smoke.cjs` | 按时间采集画面，保存至 temp |
 
-开发预览默认使用 F 盘的 LayaAirIDE 安装目录。换机器时可将环境变量 `LAYA_LIBS` 指向相同版本 IDE 的 `resources/engine/libs`。独立预览用 esbuild 注册 Main 的原始 UUID 并加载同一份 Scene.ls。游戏无需 DOM 界面或运行时 npm 依赖。测试使用独立的临时浏览器配置，不清理玩家存档。
+开发预览优先读取环境变量 `LAYA_LIBS`，其次读取 `release/bytedancegame/libs`，最后尝试 F 盘的 LayaAirIDE 安装目录。换机器时可将 `LAYA_LIBS` 指向相同版本 IDE 的 `resources/engine/libs`。独立预览用 esbuild 注册 Main 的原始 UUID 并加载同一份 Scene.ls。游戏无需 DOM 界面或运行时 npm 依赖。测试使用独立的临时浏览器配置，不清理玩家存档。
+
+### TT 包体与性能复测
+
+1. 首次构建、升级引擎或修改场景和平台配置后，先在 LayaAir IDE 导出字节小游戏到 `release/bytedancegame`。其他位置可用 `LAYA_TT_TEMPLATE` 指定。当前脚本适用于单个本地包和入口场景 `Scene.ls`。
+2. 执行 `npm.cmd --prefix tools run build:tt`。产物为 `release/bytedancegame-optimized`，沿用 IDE 导出的 AppID。该目录会在重新构建时更新，请在原项目中修改平台配置。打包跳过默认 UI、旧版领奖台图片和闲置音效。新增资源时检查 `tools/tt-build.cjs` 的资源目录和排除清单。
+3. 在项目根目录设置 `$env:YARN_TT_PACKAGE = (Resolve-Path release/bytedancegame-optimized).Path` 后运行 `node tools/playthrough.cjs optimized` 和 `node tools/browser-test.cjs`。浏览器测试会直接读取包中的引擎、入口脚本、场景和资源，跳过 TT 原生适配器。用 `Remove-Item Env:YARN_TT_PACKAGE` 切回源码预览。
+
+首页加载完成后预取怪兽图集、毛线、局内背景和排行榜。全关回放测试会暂缓返回怪兽图集，检查玩家首次点击开始后能正常进关。性能测试固定 450 × 800 视口和高画质，每个场景采样 60 帧。`images` 为首页等待的图片字节数，`draws` 为每帧平均 WebGL 绘制次数，`p50` 和 `p95` 为浏览器帧间隔的毫秒数。设备端的启动、帧率和音频还需要真机复测。
 
 排行榜前三名分数完整显示。斜光每 3.45 秒从左到右扫过三块分数牌。减少动态效果时直接显示最终名次和积分。
 
@@ -92,12 +112,14 @@
 
 - 运行时图像在 `assets/resources/yarn/`。首页背景为 cloth.jpg，局内背景为 fur.jpg。棋盘 board.png 为 736 × 736，首格左上角 (40,40)，格距 82。
 - `node tools/monster.cjs` 生成首页和局内背景、面板 panel.png、棋盘及 monster.png 图集（眼睛、角和手牌托盘）。`node tools/yarn-faces.cjs` 生成方块表情图集 impFaces.png。两者都由 `node tools/art.cjs` 调用。
-- sprites.png 是 1024 × 1024 透明图集。区域由 `src/ui/Atlas.ts` 描述，前四项为 x、y、宽、高。猫部件最后两项为组装偏移。保持图集位置即可直接换图。六个颜色索引顺序为红、黄、绿、蓝、紫、橙。修改颜色时同步调整块、线轴、毛线球和 Config.colors。
+- sprites.png 是 1024 × 317 透明图集，含线轴、预览缝线、引导虚线、镜像中线和剪刀轨迹。区域由 `src/ui/Atlas.ts` 描述，四项为 x、y、宽、高。六个颜色索引顺序为红、黄、绿、蓝、紫、橙。修改颜色时同步调整块、线轴、毛线球和 Config.colors。
 - title.png 是首页标题，面板上的毛线怪复用这张图的上半部分。toys.png 按每行 10 件、共 5 行排列作品，每件 200 × 200 像素。patches.png 是按钮和道具图集。修改源图后用 `node tools/collection.cjs` 单独重建这三张图。
 - `tools/art/boosters.png` 的五只道具怪兽和闪电共用 patches.png 原有空间，每格 116 × 116。绿怪嘴里的数字取自关卡的 `bonusMoves`。托盘内槽的原始尺寸为 212 × 132，修改托盘时同步检查 `src/ui/Art.ts` 的中心坐标和 `src/input/DragController.ts` 的手牌缩放上限。
 - `node tools/stage.cjs` 生成排行榜舞台、皇冠、领奖台、名牌和冲榜绶带共用的 stage.png。金色数字、英文字样、箭头和翅膀由脚本绘制，运行时按名次变化组合。图集来源与规格见 `tools/art/monster-assets.json`。旧版 Ivy Leaderboard 示例的奖杯及领奖台图片仅供 Ivy Mobile 内部使用，新版排行榜不再加载它们。
 - 原始素材在 `tools/art/`。修改原图、裁切或制作工艺后，运行 `node tools/art.cjs` 重新输出运行时图片及坐标表。直接手工替换成品后请保留备份，重跑会覆盖这些输出。
-- `assets/resources/audio/` 中的 Winding、Victory、Defeat 分别用于收线、胜利和失败。每批毛线首次到达线轴时播放一次 Winding。`node tools/sounds.cjs` 可重新合成配乐和操作音效，保留这三个录音及 Cheer 系列语音。
+- `assets/resources/audio/` 中的 Winding、Victory、Defeat 分别用于收线、胜利和失败。首股毛线到达时触发 Winding，连续收线有 1.12 秒的触发间隔。`node tools/sounds.cjs` 可重新合成配乐和操作音效，保留这三个录音及 Cheer 系列语音。
+- 只重建音效可运行 `node tools/sounds.cjs --effects`。抓取、吸附、放置、退回、弹跳和织针各有三个版本，自动避开上一次的版本。第 5、10、15、25 关可分别试听镜像、炸弹怪、闪电怪、吞色怪。织针和拉线交替发声。
+- `tools/loudness.cjs` 按最响 100 毫秒的 K 加权均方电平匹配音量，底层和重复音效比主要动作低约 2 分贝。录音的播放增益在 `src/services/AudioManager.ts` 中调整。更新后先运行 `npm.cmd --prefix tools run build:html`，再运行 `npm.cmd --prefix tools run test:audio`。测试会用 Chrome 离线检查静音、触发和音量，输出 `temp/audio-levels.json` 及首关混音 `temp/first-level.webm`。为录音方便，测试时将配乐也接入 Web Audio。
 - Cheer 系列使用 Kokoro-82M v1.0 离线合成英文女声（af_heart 74%、af_bella 26%）。连续消除每轮计一次，落块未消除则中断，撤销恢复连击数。一次落块只在最后一轮喝彩，清屏优先播放 Perfect。连击反馈不改变计分。
 - 测试用的临时局面只在 `tools/browser-test.cjs` 中注入，覆盖失败、清盘和作品完成边界。运行时代码不依赖测试入口。
 

@@ -10,12 +10,17 @@ export class ToolBar {
   badges: Laya.Sprite[] = []
   private faces: Laya.Sprite[] = []
   private lights: Laya.Sprite[] = []
+  private counts: number[] = []
+  private shadows: Laya.Sprite
+  private counters: Laya.Sprite
   constructor(parent: Laya.Sprite, bonusMoves: number) {
     const n = (this.node = layer(parent))
+    // Batch the static shadows behind the moving faces and the counters above them.
+    this.shadows = layer(n)
     for (let i = 0; i < tint.length; i++) {
       const b = layer(n)
       this.badges.push(b)
-      pic(b.graphics, 'shadow', 0, 27, 129, 75, 0.85)
+      pic(this.shadows.graphics, 'shadow', toolX(i), 27, 129, 75, 0.85)
       const glow = layer(b)
       this.lights.push(glow)
       pic(glow.graphics, 'halo', 0, -3, 178, 163, 1, tint[i])
@@ -30,16 +35,19 @@ export class ToolBar {
         t.stroke = 2
         t.strokeColor = '#063c33'
       }
-      // Counts stay upright and legible when the plush jumps or spins.
-      const count = layer(b)
-      count.pos(39, 34)
-      count.graphics.drawCircle(0, 1, 22, '#210c37')
-      count.graphics.drawCircle(0, 0, 19, '#ffe797')
-      count.graphics.drawCircle(0, 0, 16, '#341045')
-      this.values.push(label(count, 0, 0, 25, '#fffbe9', 46))
+    }
+    this.counters = layer(n)
+    for (let i = 0; i < tint.length; i++) {
+      const x = toolX(i) + 39
+      this.counters.graphics.drawCircle(x, 1, 22, '#210c37')
+      this.counters.graphics.drawCircle(x, 0, 19, '#ffe797')
+      this.counters.graphics.drawCircle(x, 0, 16, '#341045')
+      this.values.push(label(this.counters, x, 0, 22, '#fffbe9', 46))
     }
   }
   layout() {
+    this.shadows.y = layout.tools
+    this.counters.y = layout.tools + 34
     this.badges.forEach((b, i) => b.pos(toolX(i), layout.tools))
   }
   update(
@@ -57,8 +65,11 @@ export class ToolBar {
       const face = this.faces[i]
       const beat = ready && !reduced && selected < 0 ? wave(((now + i * 1310) % 6700) / 420) : 0
       const scale = 1 + (active ? 0.06 : 0) + pulse * 0.08
-      t.text = String(uses[i])
-      t.color = uses[i] ? '#fffbe9' : '#d39cba'
+      if (this.counts[i] !== uses[i]) {
+        this.counts[i] = uses[i]
+        t.text = String(uses[i])
+        t.color = uses[i] ? '#fffbe9' : '#d39cba'
+      }
       face.alpha = ready || pulse > 0.001 ? 1 : 0.46
       face.y = -2 - beat * 4
       face.scale(scale - beat * 0.04, scale + beat * 0.06)

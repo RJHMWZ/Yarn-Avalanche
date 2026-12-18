@@ -93,7 +93,10 @@ for (let id = 0; id < 6; id++)
     }
     g.restore()
   }
-require('fs').writeFileSync(
-  require('path').join(__dirname, '../assets/resources/yarn/impFaces.png'),
-  canvas.toBuffer('image/png'),
-)
+async function build() {
+  await require('sharp')(canvas.toBuffer('image/png'))
+    .png({ palette: true, colours: 256, dither: 0.15, compressionLevel: 9 })
+    .toFile(require('path').join(__dirname, '../assets/resources/yarn/impFaces.png'))
+}
+module.exports = build
+if (require.main === module) build()

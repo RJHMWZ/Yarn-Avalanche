@@ -42,8 +42,33 @@ export class SaveManager {
     } catch {}
   }
 }
+// Synthesized clips are matched in sounds.cjs. Keep the original recordings
+// intact and match their decoded, K-weighted 100 ms levels on playback.
+const recordingGain: Record<string, number> = {
+  CheerAmazing: 0.38,
+  CheerExcellent: 0.36,
+  CheerGood: 0.35,
+  CheerGreat: 0.33,
+  CheerPerfect: 0.32,
+  Victory: 0.58,
+  Defeat: 0.77,
+  Winding: 1.23,
+}
+const variations = new Set(['Pickup', 'Snap', 'Place', 'Invalid', 'Bounce', 'Knit'])
+const cooldown: Record<string, number> = {
+  voice: 740,
+  rank: 140,
+  Bounce: 110,
+  Snap: 93,
+  Bow: 270,
+  Knit: 70,
+  Winding: 1120,
+  Button: 90,
+}
 export class AudioManager {
   private last: Record<string, number> = {}
+  private takes: Record<string, number> = {}
+  private recent: number[] = []
   private playing = false
   private lastBuzz = -1000
   haptic(type: 'light' | 'medium' | 'heavy') {
@@ -67,16 +92,29 @@ export class AudioManager {
   }
   play(id: string) {
     const now = Laya.timer.currTimer
-    const voice = id.startsWith('Cheer')
-    const group = voice ? 'voice' : id
-    const gap = voice ? 740 : id === 'Bounce' ? 96 : id === 'Snap' ? 72 : Config.audio.interval
+    const group = id.startsWith('Cheer') ? 'voice' : id.startsWith('Rank') ? 'rank' : id
+    const gap = cooldown[group] ?? Config.audio.interval
     if (!this.save.data.music || now - this.last[group] < gap) return
     this.last[group] = now
-    Laya.SoundManager.playSound('resources/audio/' + id + '.mp3')
+    let clip = id
+    if (variations.has(id)) {
+      // Independent of the puzzle seed. Never play the same take twice in a row.
+      const prev = this.takes[id]
+      const take = prev == null ? 0 : (prev + 1 + Math.floor(Math.random() * 2)) % 3
+      this.takes[id] = take
+      if (take) clip += take
+    }
+    // Soften overlapping attacks during cascades without changing sustained tails.
+    while (this.recent.length && now - this.recent[0] > 135) this.recent.shift()
+    const gain = (recordingGain[id] ?? 1) / Math.sqrt(1 + 0.6 * this.recent.length)
+    this.recent.push(now)
+    const channel = Laya.SoundManager.playSound('resources/audio/' + clip + '.mp3')
+    if (channel) channel.volume = gain
   }
   reset() {
     Laya.SoundManager.stopAll()
     this.playing = false
     this.last = {}
+    this.recent.length = 0
   }
 }

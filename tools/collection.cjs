@@ -4,8 +4,8 @@ process.chdir(__dirname)
 const dest = '../assets/resources/yarn/'
 async function main() {
   await sharp('art/title.png')
-    .resize(700, 700, { fit: 'contain', background: '#00000000' })
-    .png({ palette: true, colours: 256 })
+    .resize(600, 600, { fit: 'contain', background: '#00000000' })
+    .png({ palette: true, colours: 256, compressionLevel: 9, dither: 0.25 })
     .toFile(dest + 'title.png')
   const canvas = createCanvas(2000, 1000),
     g = canvas.getContext('2d')
@@ -81,7 +81,7 @@ async function main() {
     }
   }
   await sharp(canvas.toBuffer('image/png'))
-    .png({ palette: true, colours: 256, dither: 0.22 })
+    .png({ palette: true, colours: 128, dither: 0.18, compressionLevel: 9 })
     .toFile(dest + 'toys.png')
   await require('./trace-patterns.cjs')()
   await sharp(canvas.toBuffer('image/png'))
@@ -162,7 +162,7 @@ async function main() {
     ctx.drawImage(await loadImage(sprite), 442 + (i % 5) * 116, i < 5 ? 282 : 398)
   }
   await sharp(sheet.toBuffer('image/png'))
-    .png({ palette: true, colours: 256, dither: 0.18 })
+    .png({ palette: true, colours: 128, dither: 0.12, compressionLevel: 9 })
     .toFile(dest + 'patches.png')
 }
 main()

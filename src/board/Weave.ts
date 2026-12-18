@@ -4,15 +4,16 @@ import { Piece, shapes } from './PieceGenerator'
 
 type Monster = 'bomb' | 'bolt' | 'chomp'
 type Nest = { kind: Monster; cell: number }
+type Mirror = 'x' | 'y' | 'cross' | 'diagonal' | 'anti'
 type Theme = {
   monsters?: Monster[]
-  mirror?: 'x' | 'y'
+  mirror?: Mirror
   gravity?: Direction | 'spin'
 }
 export type Weave = {
   deal: number
   nests: Nest[]
-  mirror?: 'x' | 'y'
+  mirror?: Mirror
   direction: Direction
   spinning?: boolean
 }
@@ -23,6 +24,9 @@ const bomb: Theme = { monsters: ['bomb'] },
   chomp: Theme = { monsters: ['chomp'] },
   twins: Theme = { mirror: 'x' },
   flip: Theme = { mirror: 'y' },
+  cross: Theme = { mirror: 'cross' },
+  diagonal: Theme = { mirror: 'diagonal' },
+  anti: Theme = { mirror: 'anti' },
   up: Theme = { gravity: 'up' },
   left: Theme = { gravity: 'left' },
   right: Theme = { gravity: 'right' },
@@ -31,16 +35,16 @@ const bomb: Theme = { monsters: ['bomb'] },
 // prettier-ignore
 const themes: Theme[] = [
   {}, {}, {}, {},
-  twins, {}, twins, twins, {},
-  bomb, twins, bomb, twins, {...twins, ...bomb},
-  bolt, bolt, twins, {...bolt, ...twins}, bomb,
-  up, {...up, ...twins}, {...up, ...twins, ...bomb}, {...up, ...bolt}, {...up, ...twins},
-  chomp, {...twins, ...chomp}, {...up, ...chomp}, {...twins, ...chomp}, {...twins, ...bolt},
-  left, {...right, ...twins}, {...left, ...twins, ...bomb}, {...right, ...chomp}, {...left, ...twins},
-  pair, {...twins, monsters: ['bomb', 'chomp']}, {...up, ...pair}, {...twins, ...pair}, {...right, ...twins, ...bolt},
-  flip, {...flip, ...bolt}, {...twins, ...chomp}, {...flip, ...left}, {...twins, ...pair},
-  spin, {...spin, ...twins, ...chomp}, {...spin, ...twins}, {...spin, ...pair}, {...spin, ...flip, ...bomb},
-  {...spin, ...twins, monsters: ['bolt', 'chomp']},
+  twins, {}, twins, twins, diagonal,
+  bomb, anti, bomb, cross, {...twins, ...bomb},
+  bolt, bolt, diagonal, {...bolt, ...twins}, {...anti, ...bomb},
+  up, {...up, ...cross}, {...up, ...twins, ...bomb}, {...up, ...bolt}, {...up, ...diagonal},
+  chomp, {...cross, ...chomp}, {...up, ...chomp}, {...twins, ...chomp}, {...anti, ...bolt},
+  left, {...right, ...twins}, {...left, ...diagonal, ...bomb}, {...right, ...chomp}, {...left, ...cross},
+  pair, {...anti, monsters: ['bomb', 'chomp']}, {...up, ...pair}, {...twins, ...pair}, {...right, ...cross, ...bolt},
+  flip, {...flip, ...bolt}, {...diagonal, ...chomp}, {...flip, ...left}, {...cross, ...pair},
+  spin, {...spin, ...anti, ...chomp}, {...spin, ...cross}, {...spin, ...pair}, {...spin, ...flip, ...bomb},
+  {...spin, ...cross, monsters: ['bolt', 'chomp']},
 ]
 const wheel: Direction[] = ['up', 'right', 'down', 'left']
 
@@ -106,18 +110,29 @@ export function contact(board: Board, weave: Weave) {
   return { hit, triggers, weave: { ...weave, nests: weave.nests.filter((n) => pending.indexOf(n) < 0) } }
 }
 
-export function planMove(board: Board, piece: Piece, x: number, y: number, weave: Weave) {
-  const next = place(board, piece, x, y),
-    echoes: number[] = []
-  if (weave.mirror) {
-    // The original always fits. The reflected copy stitches only into free squares.
-    for (const offset of shapes[piece.shape].offsets) {
-      const twin = (x + 8 * y + offset) ^ (weave.mirror === 'x' ? 7 : 56)
-      if (next[twin] >= 0) continue
-      next[twin] = piece.color
-      echoes.push(twin)
+// The preview, solver and actual placement must agree even across a seam.
+export function reflections(board: Board, origin: number, offsets: number[], mirror: Mirror) {
+  const echoes: number[] = []
+  const add = (i: number) => {
+    if (board[i] < 0 && offsets.indexOf(i - origin) < 0 && echoes.indexOf(i) < 0) echoes.push(i)
+  }
+  for (const offset of offsets) {
+    const i = origin + offset
+    if (mirror === 'x' || mirror === 'cross') add(i ^ 7)
+    if (mirror === 'y' || mirror === 'cross') add(i ^ 56)
+    if (mirror === 'cross') add(i ^ 63)
+    if (mirror === 'diagonal' || mirror === 'anti') {
+      const transposed = (i & 7) * 8 + (i >> 3)
+      add(mirror === 'diagonal' ? transposed : 63 - transposed)
     }
   }
+  return echoes
+}
+
+export function planMove(board: Board, piece: Piece, x: number, y: number, weave: Weave) {
+  const next = place(board, piece, x, y)
+  const echoes = weave.mirror ? reflections(board, x + 8 * y, shapes[piece.shape].offsets, weave.mirror) : []
+  for (const i of echoes) next[i] = piece.color
   return { board: next, echoes, ...contact(next, weave) }
 }
 export type Plan = ReturnType<typeof planMove>

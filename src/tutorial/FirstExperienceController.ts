@@ -1,5 +1,5 @@
 import { Config, clamp, wave } from '../core/GameConfig'
-import { G, layout, pic, slotX, slotY, X, Y } from '../ui/Art'
+import { G, crop, layout, pic, slotX, slotY, X, Y } from '../ui/Art'
 import { Board, legal } from '../board/BoardModel'
 import { Plan, planMove, Weave } from '../board/Weave'
 import { Piece, shapes } from '../board/PieceGenerator'
@@ -8,7 +8,10 @@ import { drawPiece, unit } from '../input/DragController'
 // Guaranteed openings from Levels.ts. Use the same move for the hand, the input gate and the solver.
 const lessons: Record<number, { slot: number; x: number; y: number }> = {
   5: { slot: 1, x: 1, y: 3 },
+  9: { slot: 0, x: 1, y: 5 },
   10: { slot: 0, x: 4, y: 6 },
+  11: { slot: 0, x: 1, y: 3 },
+  13: { slot: 0, x: 1, y: 2 },
   15: { slot: 0, x: 3, y: 5 },
   20: { slot: 1, x: 3, y: 4 },
   25: { slot: 0, x: 3, y: 5 },
@@ -223,18 +226,15 @@ export class FirstExperienceController {
         78,
         0.18 + 0.15 * pulse,
       )
-    // Two rows of contrasting thread keep the seam visible over every yarn color.
-    for (const side of [0, 1]) {
-      for (const [color, size] of [
-        ['#79421f', 7],
-        ['#fff6aa', 4],
-      ] as const) {
-        for (let d = 5; d < width; d += 16)
-          g.drawLine(left + d, top + side * height, left + d + 9, top + side * height, color, size)
-        for (let d = 5; d < height; d += 16)
-          g.drawLine(left + side * width, top + d, left + side * width, top + d + 9, color, size)
-      }
-    }
+    // Crop the stitch strip without stretching the spacing for different shapes.
+    crop(g, 'guide', left, top - 4, 656, 8, 0, 0, width / 656, 1)
+    crop(g, 'guide', left, top + height - 4, 656, 8, 0, 0, width / 656, 1)
+    g.save()
+    g.translate(left, top)
+    g.rotate(Math.PI / 2)
+    crop(g, 'guide', 0, -4, 656, 8, 0, 0, height / 656, 1)
+    crop(g, 'guide', 0, -width - 4, 656, 8, 0, 0, height / 656, 1)
+    g.restore()
     pic(g, 'shine', left + width, top, 25 + pulse * 17)
     if (dragging) return 0
     if (this.lesson) return 0.55 + 0.45 * pulse

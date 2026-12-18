@@ -248,8 +248,15 @@ function panel() {
 }
 
 async function build() {
-  require('fs').writeFileSync(dir + 'cloth.jpg', backdrop().toBuffer('image/jpeg', 87))
-  require('fs').writeFileSync(dir + 'fur.jpg', fur().toBuffer('image/jpeg', 89))
+  for (const [name, draw] of [
+    ['cloth', backdrop],
+    ['fur', fur],
+  ]) {
+    await sharp(draw().toBuffer('image/png'))
+      .resize(600)
+      .jpeg({ quality: 76, mozjpeg: true })
+      .toFile(dir + name + '.jpg')
+  }
   for (const [name, draw] of [
     ['board', mouth],
     ['monster', details],

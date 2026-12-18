@@ -42,7 +42,7 @@ export const Config = {
     { particles: 85, samples: 19, fps: 60 },
     { particles: 155, samples: 26, fps: 60 },
   ],
-  audio: { music: 0.24, sound: 0.65, interval: 46 },
+  audio: { music: 0.24, sound: 0.78, interval: 46 },
 }
 export const clamp = (n: number, a = 0, b = 1) => Math.max(a, Math.min(n, b))
 export const ease = (t: number) => 1 - Math.pow(1 - clamp(t), 3)

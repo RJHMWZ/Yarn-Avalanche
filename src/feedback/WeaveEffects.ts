@@ -11,10 +11,10 @@ function current(g: G, direction: Direction, time: number) {
   g.save()
   g.translate(375, layout.top + 328)
   g.rotate(({ up: 0, right: 1, down: 2, left: 3 }[direction] * Math.PI) / 2)
+  const shift = Math.sin(time / 180)
+  for (const x of [-348, 348]) for (const y of [-146, 146]) pic(g, 'halo', x, y, 65, 122, 0.83, '#00fff3')
   for (const x of [-348, 348]) {
     for (const y of [-146, 146]) {
-      const shift = Math.sin(time / 180)
-      pic(g, 'halo', x, y, 65, 122, 0.83, '#00fff3')
       for (let i = -1; i <= 1; i++)
         pic(g, 'chevron', x, y + i * 21 - shift * 7, 39, 26, 0.84 + 0.16 * Math.cos(i + time / 130))
     }
@@ -22,19 +22,30 @@ function current(g: G, direction: Direction, time: number) {
   g.restore()
 }
 
-function seam(g: G, horizontal: boolean, t: number) {
+function seam(g: G, axis: Exclude<Weave['mirror'], 'cross'>, t: number) {
+  const diagonal = axis === 'diagonal' || axis === 'anti'
+  const span = diagonal ? 656 * Math.SQRT2 : 656
   g.save()
   g.translate(375, layout.top + 328)
-  if (horizontal) g.rotate(Math.PI / 2)
-  g.drawLine(0, -327, 0, 327, '#151e5b', 8)
-  g.drawLine(0, -327, 0, 327, '#16cde9', 4)
-  for (let i = -318; i < 328; i += 21) g.drawLine(-2, i, 2, i + 10, '#d3ffff', 3)
+  g.rotate(({ x: 2, y: 0, diagonal: 1, anti: -1 }[axis] * Math.PI) / 4)
+  // Leave the centre of each diagonal square clear for faces and monster icons.
+  if (diagonal) {
+    for (let i = -4; i <= 4; i++) {
+      const edge = Math.abs(i) === 4
+      const x = (i * span) / 8 - (edge ? Math.sign(i) * 17 : 0)
+      const w = edge ? 34 : 68
+      g.drawLine(x - w / 2, 0, x + w / 2, 0, '#143657', 7)
+      for (let j = 0; j < w; j += 17) g.drawLine(x - w / 2 + j, 0, x - w / 2 + j + 12, 0, '#82ffff', 4)
+    }
+  } else pic(g, 'mirror', 0, 0, span, 10)
   for (const side of [-1, 1]) {
-    const y = side * (328 - ((t * 0.22) % 656))
-    pic(g, 'halo', 0, y, 58, 143, 0.81, '#5dfdff')
-    pic(g, 'shine', 0, y, 25, 63)
-    pic(g, 'halo', 0, side * 327, 75, 75, 0.94, '#33e2ff')
-    pic(g, 'shine', 0, side * 327, 46)
+    const x = side * (span / 2 - ((t * 0.16) % span))
+    const alpha = diagonal ? Math.cos((8 * Math.PI * x) / span) ** 2 : 0.8
+    pic(g, 'halo', x, 0, 90, 40, alpha * 0.72, '#5dfdff')
+    pic(g, 'shine', x, 0, 39, 19, alpha)
+    const end = side * (span / 2 - (diagonal ? 18 : 1))
+    pic(g, 'halo', end, 0, 68, 68, 0.9, '#33e2ff')
+    pic(g, 'shine', end, 0, 38)
   }
   g.restore()
 }
@@ -44,7 +55,10 @@ export function drawWeave(g: G, weave: Weave, plan: Plan, now: number, reduced: 
   const direction = weave.direction
   if (direction !== 'down' || weave.spinning) current(g, direction, t)
   if (weave.mirror) {
-    seam(g, weave.mirror === 'y', t)
+    if (weave.mirror === 'cross') {
+      seam(g, 'x', t)
+      seam(g, 'y', t)
+    } else seam(g, weave.mirror, t)
     if (plan) {
       for (const i of plan.echoes) {
         const x = X(i),
@@ -53,9 +67,10 @@ export function drawWeave(g: G, weave: Weave, plan: Plan, now: number, reduced: 
           pic(g, 'b' + plan.board[i], x, y, 80, 80, 0.82)
           pic(g, 'halo', x, y, 119, 119, 0.33, '#51fff7')
         }
-        g.drawRoundRect(x - 38, y - 38, 76, 76, 12, 12, 12, 12, null, '#82ffff', 4)
         pic(g, 'shine', x + 28, y - 26, 25 + 8 * Math.sin(t / 100))
       }
+      for (const i of plan.echoes)
+        g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, '#82ffff', 4)
       if (plan.echoes.length && !placing) {
         const i = plan.echoes[0]
         imp(g, plan.board[i], X(i), Y(i), 66, 5)
@@ -69,8 +84,8 @@ export function drawWeave(g: G, weave: Weave, plan: Plan, now: number, reduced: 
       y = Y(cell)
     const size = active ? 84 : 62 + 4 * pulse
     if (active) {
+      for (const i of active.targets) pic(g, 'halo', X(i), Y(i), 114, 114, 0.52, glow[kind])
       for (const i of active.targets) {
-        pic(g, 'halo', X(i), Y(i), 114, 114, 0.52, glow[kind])
         g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, glow[kind], 5)
       }
     }

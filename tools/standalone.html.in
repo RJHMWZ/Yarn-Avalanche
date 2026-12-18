@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>毛线大连消 · Yarn Avalanche</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body { margin:0; overflow:hidden; background:#371455; touch-action:none; overscroll-behavior:none }
+  #loading { position:fixed; inset:0; z-index:10000; display:grid; place-content:center; text-align:center;
+    font: bold 18px/1.8 system-ui,sans-serif; color:#fff5d7; background:radial-gradient(#602080,#361353); padding:24px }
+  #loading::before { content:""; margin:0 auto 16px; width:30px; height:30px; border-radius:50%;
+    border:6px dashed #ffc449; animation:spin 3s linear infinite }
+  @keyframes spin { to { transform:rotate(360deg) } }
+</style>
+<body>
+<div id="loading" role="status">毛线大连消<br>正在加载…<noscript>请用支持 JavaScript 的浏览器打开。</noscript></div>
+<script>
+  const loading = document.getElementById('loading')
+  function fail(error) {
+    loading.textContent = '无法启动游戏。请下载完整 HTML，用系统浏览器打开。' +
+      (error && error.message ? '（' + String(error.message).slice(0, 120) + '）' : '')
+    loading.style.animation = 'none'
+  }
+  window.addEventListener('error', function scriptError(event) {
+    if (!window.start && event.message) fail(event)
+  })
+</script>
+<script>
+  /*CODE*/
+  async function start() {
+    const assets = /*ASSETS*/
+    async function webGL() {
+      const probe = document.createElement('canvas')
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl')
+      if (!gl) throw Error('WebGL unavailable')
+      const ext = gl.getExtension('WEBGL_lose_context')
+      if (ext) ext.loseContext()
+      loadEngine()
+      window.Yarn = loadGame(window.Laya)
+      await Laya.init(750, 1334)
+      const urls = new Map()
+      for (const file in assets) urls.set(Laya.URL.formatURL(file), assets[file])
+      const original = Laya.URL.postFormatURL
+      Laya.URL.postFormatURL = url => urls.get(url) || original.call(Laya.URL, url)
+      const scene = await Laya.Scene.open('Scene.ls')
+      const main = scene.getComponent(Yarn.Main)
+      while (!main.game && !fallback) await new Promise(requestAnimationFrame)
+      if (!fallback) window.yarnMain = main
+    }
+    let fallback = false
+    async function software() {
+      fallback = true
+      loading.textContent = '正在启动 2D 兼容模式…'
+      window.yarnMain = await startCanvas(assets, loadGame)
+    }
+    if (location.hash === '#canvas') await software()
+    else {
+      let timeout
+      try {
+        await Promise.race([webGL(), new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(Error('WebGL startup timeout')), 10000)
+        })])
+      } catch (error) {
+        console.warn('Using Canvas 2D', error)
+        if (window.Laya && Laya.stage) Laya.stage.renderingEnabled = false
+        await software()
+      } finally { clearTimeout(timeout) }
+    }
+    loading.remove()
+  }
+  start().catch(fail)
+</script>
+</body>
+</html>

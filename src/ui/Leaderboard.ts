@@ -321,7 +321,7 @@ export class Leaderboard {
     if (rank !== this.lastRank && t - this.lastTick >= 156 - 84 * spin && moving && t < landing) {
       this.lastRank = rank
       this.lastTick = t
-      this.audio.play('Snap')
+      this.audio.play('Rank' + Math.min(4, Math.floor(spin * 5)))
     }
     if (!this.halfway && moving && rise && diff >= rise / 2 && t < landing) {
       this.halfway = true

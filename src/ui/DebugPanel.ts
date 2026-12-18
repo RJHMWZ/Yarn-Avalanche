@@ -1,9 +1,8 @@
 import { label, layer, layout, pic } from './Art'
-import { clamp } from '../core/GameConfig'
 import { last } from '../core/Levels'
 
-export type DebugAction = 'play' | 'auto' | 'moves' | 'tools' | 'win' | 'lose' | 'reset' | 'stop' | 'close'
-type Hit = { x: number; y: number; width: number; run: () => void }
+export type DebugAction = 'play' | 'auto' | 'stop' | 'win' | 'lose'
+type Hit = { x: number; y: number; width: number; height: number; run: () => void }
 
 export class DebugPanel {
   private button: Laya.Sprite
@@ -11,11 +10,6 @@ export class DebugPanel {
   private panel: Laya.Sprite
   private hits: Hit[] = []
   private selected = 1
-  private speedIndex = 1
-  continuous = false
-  get speed() {
-    return [0.75, 1, 1.5][this.speedIndex]
-  }
   get opened() {
     return !!this.panel?.visible
   }
@@ -39,113 +33,82 @@ export class DebugPanel {
     x: number,
     y: number,
     id: number,
-    ready: boolean,
     running: boolean,
     dispatch: (action: DebugAction, level: number) => void,
   ) {
-    if (!this.opened) {
-      if (Math.abs(x - this.button.x) > 76 || Math.abs(y - this.button.y) > 45) return false
-      this.selected = id
-      this.panel.visible = true
-    } else {
+    const n = this.panel
+    if (this.opened) {
       const hit = this.hits.find(
-        (b) => Math.abs(x - b.x) <= b.width / 2 && Math.abs(y - layout.mid - b.y) <= 42,
+        (b) => Math.abs(x - b.x) <= b.width / 2 && Math.abs(y - n.y - b.y) <= b.height / 2,
       )
       if (hit) hit.run()
-      else if (Math.abs(x - 375) > 337 || Math.abs(y - layout.mid - 667) > 515) this.panel.visible = false
+      else if (Math.abs(x - 375) > 337 || Math.abs(y - n.y - 667) > 515) n.visible = false
       return true
     }
-    const n = this.panel
-    const draw = (confirmReset = false) => {
-      n.destroyChildren()
-      this.hits = []
-      const g = n.graphics
-      g.clear()
-      g.drawRect(-1500, -1500, 3750, 4200, 'rgba(20,18,26,0.62)')
-      pic(g, 'panel', 375, 667, 674, 1030)
-      const text = (s: string, x: number, y: number, size = 32, color = '#fff8df', width = 640) => {
-        label(n, x, y, size, color, width).text = s
-      }
-      const button = (
-        s: string,
-        x: number,
-        y: number,
-        width: number,
-        run: () => void,
-        color = 0,
-        enabled = true,
-      ) => {
-        pic(g, 'patch' + color, x, y, width, 83, enabled ? 1 : 0.33)
-        text(s, x, y - 3, 29, enabled ? (color === 3 ? '#794529' : '#fffdf4') : '#dab7ce', width)
-        if (enabled) this.hits.push({ x, y, width, run })
-      }
-      const act = (action: DebugAction) => () => {
-        n.visible = false
-        dispatch(action, this.selected)
-      }
-      if (confirmReset) {
-        text('Reset game data?', 375, 480, 48)
-        text('Erase all levels, stars, scores and settings?', 375, 584, 28)
-        text('This cannot be undone.', 375, 642, 30, '#ff9fa5')
-        button('Cancel', 229, 797, 272, () => draw())
-        button('Reset all', 521, 797, 272, act('reset'), 1)
-        return
-      }
-      pic(g, 'patch2', 375, 227, 326, 96)
-      text('Debug', 375, 222, 44, '#fffbed')
-      text('Level changes and wins update your save', 375, 300, 26, '#e9c0ff')
-      text('Level ' + this.selected, 375, 390, 37)
-      for (const step of [-10, -1, 1, 10]) {
-        const next = clamp(this.selected + step, 1, last)
-        button(
-          (step > 0 ? '+' : '') + step,
-          375 + Math.sign(step) * (Math.abs(step) === 10 ? 238 : 137),
-          390,
-          94,
-          () => {
-            this.selected = next
-            draw()
-          },
-          3,
-          next !== this.selected,
-        )
-      }
-      button('Set level', 229, 499, 272, act('play'), 2)
-      button('Auto play', 521, 499, 272, act('auto'))
-      text('Auto play starts from the first move', 375, 564, 24)
-      button(
-        'Speed  ' + this.speed + 'x',
-        229,
-        641,
-        272,
-        () => {
-          this.speedIndex = (this.speedIndex + 1) % 3
-          draw()
-        },
-        3,
-      )
-      button(
-        this.continuous ? 'To level 50' : 'One level',
-        521,
-        641,
-        272,
-        () => {
-          this.continuous = !this.continuous
-          draw()
-        },
-        3,
-      )
-      text('Current level  ' + id, 375, 732, 30)
-      const live = ready && !running
-      button('+5 moves', 229, 807, 272, act('moves'), 2, live && id > 2)
-      button('Refill tools', 521, 807, 272, act('tools'), 2, live && id > 2)
-      button('Win level', 229, 901, 272, act('win'), 0, live)
-      button('Lose level', 521, 901, 272, act('lose'), 1, live && id > 2)
-      button('Reset data', 375, 1000, 564, () => draw(true), 1)
-      if (running) button('Take over', 229, 1097, 272, act('stop'), 2)
-      button(running ? 'Resume' : 'Close', running ? 521 : 375, 1097, running ? 272 : 410, act('close'))
+    if (Math.abs(x - this.button.x) > 76 || Math.abs(y - this.button.y) > 45) return false
+    n.visible = true
+    this.selected = id
+    this.hits = []
+    n.destroyChildren()
+    const g = n.graphics
+    g.clear()
+    g.drawRect(-1500, -1500, 3750, 4200, 'rgba(20,18,26,0.62)')
+    pic(g, 'panel', 375, 667, 674, 1030)
+    const button = (
+      title: string,
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      color: number,
+      run: () => void,
+    ) => {
+      const node = layer(n)
+      node.pos(x, y)
+      pic(node.graphics, 'patch' + color, 0, 0, width, height)
+      const text = label(node, 0, -3, 29, color === 3 ? '#794529' : '#fffdf4', width)
+      text.text = title
+      this.hits.push({ x, y, width, height, run })
+      return { node, text }
     }
-    draw()
+    const act = (action: DebugAction) => {
+      n.visible = false
+      dispatch(action, this.selected)
+    }
+    const title = label(n, 375, 223, 39)
+    button('×', 620, 226, 82, 66, 1, () => {
+      n.visible = false
+    })
+    const play = button('Set level', 229, 991, 274, 82, 2, () => act('play'))
+    const stop = () => running && this.selected === id
+    const auto = button('Auto play', 521, 991, 274, 82, 0, () => act(stop() ? 'stop' : 'auto'))
+    button('Win level', 229, 1084, 274, 82, 3, () => act('win'))
+    button('Lose level', 521, 1084, 274, 82, 1, () => act('lose'))
+
+    // Only repaint the old and new selections when switching between numbers.
+    const cells: ReturnType<typeof button>[] = []
+    const highlight = (level: number, on: boolean) => {
+      const { node, text } = cells[level - 1]
+      node.graphics.clear()
+      pic(node.graphics, on ? 'patch3' : 'patch2', 0, 0, 106, 61)
+      text.color = on ? '#794529' : '#fffdf4'
+    }
+    const select = (level: number) => {
+      if (level !== this.selected) highlight(this.selected, false)
+      this.selected = level
+      highlight(level, true)
+      title.text = 'Level ' + level
+      play.text.text = 'Play ' + level
+      auto.text.text = stop() ? 'Stop auto' : 'Auto play'
+    }
+    for (let i = 0; i < last; i++) {
+      cells.push(
+        button(String(i + 1), 143 + (i % 5) * 116, 294 + Math.floor(i / 5) * 68, 106, 61, 2, () =>
+          select(i + 1),
+        ),
+      )
+    }
+    select(id)
     return true
   }
 }

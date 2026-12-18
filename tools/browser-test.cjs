@@ -78,7 +78,7 @@ async function run() {
     await click(663, 83 + mid)
     assert.equal(await page.evaluate(() => game.paused), false)
     assert(await page.evaluate(() => game.debug.opened))
-    await click(375, 1097 + mid)
+    await click(620, 226 + mid)
     assert(await page.evaluate(() => !game.debug.opened && game.save.data.cleared === 0))
     await click(84, 83 + mid)
     assert(await page.evaluate(() => game.paused))
@@ -304,7 +304,7 @@ async function run() {
     await page.waitForTimeout(580)
     await snap('scissors')
     await wait('ready')
-    assert.deepEqual(await page.evaluate(() => game.uses), [1, 1, 1, 1, 2])
+    assert.deepEqual(await page.evaluate(() => game.uses), [98, 98, 98, 98, 99])
     assert(await page.evaluate(() => game.knit.total >= 6))
     const best = await page.evaluate(() => game.save.data.best)
     assert.equal(best, 3000)
@@ -314,7 +314,7 @@ async function run() {
     assert.equal(await page.evaluate(() => game.selectedTool), -1)
     await click(665, toolbar)
     await click(375, ty)
-    assert.equal(await page.evaluate(() => game.uses[4]), 2)
+    assert.equal(await page.evaluate(() => game.uses[4]), 99)
     await click(665, toolbar)
     await page.mouse.move(...(await coord(334, by + 369)))
     await page.mouse.down()
@@ -324,7 +324,7 @@ async function run() {
     await wait('unravel')
     assert.equal(await page.evaluate(() => game.unravel.round.center), 25)
     await wait('ready')
-    assert.equal(await page.evaluate(() => game.uses[4]), 1)
+    assert.equal(await page.evaluate(() => game.uses[4]), 98)
     assert.equal(await page.evaluate(() => game.moves), initialMoves)
     assert(await page.evaluate(() => game.knit.total >= 7))
     console.log('All five boosters OK')
@@ -411,10 +411,10 @@ async function run() {
     await wait('ready')
     assert.equal(await page.evaluate(() => game.level.id), 4)
     await snap('bunny')
-    assert.deepEqual(await page.evaluate(() => [game.moves, ...game.uses]), [10, 1, 1, 1, 1, 1])
+    assert.deepEqual(await page.evaluate(() => [game.moves, ...game.uses]), [10, 99, 99, 99, 99, 99])
     await click(520, toolbar)
     await page.waitForFunction(() => game.hud.counter.text === 'Moves 12', null, { timeout: 3000 })
-    assert.deepEqual(await page.evaluate(() => [game.moves, game.uses[3]]), [12, 0])
+    assert.deepEqual(await page.evaluate(() => [game.moves, game.uses[3]]), [12, 98])
     await click(80, hy)
     await click(488, 580)
     await click(375, 780)
@@ -455,6 +455,7 @@ async function run() {
     await wait('ready')
     assert.equal(await page.evaluate(() => game.level.id), 4)
     // The green monster awards two moves here, and stays dim after the last use.
+    await page.evaluate(() => { game.uses[3] = 1 })
     const movesBefore = await page.evaluate(() => game.moves)
     await click(520, await page.evaluate(() => game.tools.badges[3].y))
     await page.waitForFunction(() => game.hud.counter.text === 'Moves ' + game.moves)
@@ -486,9 +487,10 @@ async function run() {
     await page.evaluate(() => {
       window.game = scene.getComponent(Yarn.Main).game
       game.restart(10)
-      game.moves = 2
     })
     await wait('ready')
+    // On reload the first restart can be queued until the gameplay textures arrive.
+    await page.evaluate(() => (game.moves = 2))
     await layout()
     const boardState = () => page.evaluate(() => [
       game.hud.levelText.text, game.weave.nests.map(n => n.cell), game.moves, game.save.data.rankScore, game.knit.total,
@@ -499,7 +501,7 @@ async function run() {
     await click(375, ty)
     await click(520, await page.evaluate(() => game.tools.badges[0].y))
     assert(await page.evaluate(() => game.phase === 'ready' && game.tutorial.scripted &&
-      !game.drag && game.uses[3] === 1 && game.tools.node.alpha < 0.5))
+      !game.drag && game.uses[3] === 99 && game.tools.node.alpha < 0.5))
     await drop(0, 6, 7, 2, 1)
     await wait('ready')
     assert.deepEqual(await boardState(), ['Level 10', [52], 2, 9000, 0])
