@@ -23,9 +23,6 @@ export class YarnUnravelSystem {
     const center = this.round.center
     if (center != null) return burstAt + Math.hypot(X(i) - X(center), Y(i) - Y(center)) * 0.78
     const hit = this.round.hit
-    for (const n of this.round.triggers) {
-      if (n.targets.indexOf(i) >= 0) return this.hold + Math.hypot(X(i) - X(n.cell), Y(i) - Y(n.cell)) * 0.42
-    }
     if (hit.cells.length < 64 && hit.rows.length && hit.cols.length) {
       const distance =
         hit.rows.indexOf(i >> 3) >= 0

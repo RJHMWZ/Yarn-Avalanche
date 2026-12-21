@@ -60,21 +60,24 @@ async function run() {
     })
     await click(375, 1040)
     await wait('ready')
-    const [tray, target] = await p.evaluate(() => {
+    const [tray, top] = await p.evaluate(() => {
       const t = game.hud.base.graphics.cmds[0]
-      return [(t.y + t.height / 2) * 0.6, (game.frame.graphics.cmds[0].y + 472) * 0.6]
+      return [t.y + t.height / 2, game.frame.graphics.cmds[0].y + 40]
     })
-    for (const y of [tray - 70, target]) {
-      await p.mouse.move(225, tray)
+    const drag = async (from, x, y) => {
+      await p.mouse.move(from * 0.6, tray * 0.6)
       await p.mouse.down()
-      await p.mouse.move(225, y, { steps: 6 })
+      await p.mouse.move(x * 0.6, y * 0.6, { steps: 6 })
       await p.waitForTimeout(212)
       await p.mouse.up()
-      if (y !== target) {
-        await wait('ready')
-        await p.waitForTimeout(200)
-      }
     }
+    await drag(375, 375, tray - 115)
+    await wait('ready')
+    await p.waitForTimeout(200)
+    await drag(375, 375, top + 369 + 104)
+    await wait('ready')
+    assert.deepEqual(await p.evaluate(() => [game.moves, game.knit.total]), [1, 8])
+    await drag(605, 498, top + 123 + 104)
     await wait('ranking')
     await p.waitForTimeout(3300)
     await click(375, 1134)
@@ -95,12 +98,14 @@ async function run() {
     })
     fs.mkdirSync(root + '/temp', { recursive: true })
     fs.writeFileSync(root + '/temp/first-level.webm', Buffer.from(result.data, 'base64'))
+    assert(!result.events.includes('CheerPerfect'))
+    assert.equal(result.events.filter((name) => /^Place\d*$/.test(name)).length, 2)
     for (const name of [
       'Hello',
       'Invalid',
       'Flip',
       'Place',
-      'CheerPerfect',
+      'Fall',
       'Bow',
       'Knit',
       'Pull',
@@ -111,16 +116,18 @@ async function run() {
       assert(result.events.includes(name), 'Missing ' + name)
     for (const [level, sound] of [
       [5, 'Twins'],
-      [10, 'Bomb'],
-      [15, 'Bolt'],
-      [25, 'Chomp'],
+      [15, 'Twins'],
+      [25, 'Fall'],
+      [40, 'Deal'],
     ]) {
       await click(655, 78)
       await click(607, 294 + (level / 5 - 1) * 68)
+      const start = await p.evaluate(() => events.length)
       await click(521, 991)
-      await p.waitForFunction((name) => events.includes(name), sound, { timeout: 10000 })
+      await p.waitForFunction(([name, offset]) => events.includes(name, offset), [sound, start], { timeout: 10000 })
       assert.equal(await p.evaluate(() => game.level.id), level)
     }
+    assert(!await p.evaluate(() => events.some((name) => ['Bomb', 'Bolt', 'Chomp'].includes(name))))
     const names = fs
       .readdirSync(root + '/assets/resources/audio')
       .filter((s) => s.endsWith('.mp3') && !['Music.mp3', 'GameOver.mp3', 'CatHappy.mp3'].includes(s))

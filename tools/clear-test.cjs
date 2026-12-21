@@ -45,25 +45,35 @@ async function run() {
       )
       return p.screenshot({ path: 'temp/' + prefix + '-' + name + '.png' })
     }
-    for (const [id, x, y] of [
-      [1, 375, 684],
-      [9, 211, 807],
-      [13, 211, 561],
+    for (const [id, slot, x, y, hits, total] of [
+      [1, 1, 375, 725, 8, 8],
+      [1, 2, 498, 479, 8, 16],
+      [12, 0, 211, 807, 15, 15],
+      [18, 0, 211, 561, 16, 16],
+      [21, 1, 375, 725, 8, 16],
     ]) {
-      await click(655, 78)
-      await click(143 + 116 * ((id - 1) % 5), 294 + 68 * Math.floor((id - 1) / 5))
-      await click(229, 991)
-      await p.waitForFunction((id) => game.phase === 'ready' && game.level.id === id, id)
+      const column = id === 1 && slot === 2
+      const name = column ? '1-column' : String(id)
+      if (!column) {
+        await click(655, 78)
+        await click(143 + 116 * ((id - 1) % 5), 294 + 68 * Math.floor((id - 1) / 5))
+        await click(229, 991)
+        await p.waitForFunction((id) => game.phase === 'ready' && game.level.id === id, id)
+      }
       const moves = await p.evaluate(() => game.moves)
-      await snap(id + '-ready')
-      await p.mouse.move((id === 1 ? 375 : 145) * 0.6, 1117 * 0.6)
+      await snap(name + '-ready')
+      await p.mouse.move((145 + slot * 230) * 0.6, 1117 * 0.6)
       await p.mouse.down()
       await p.mouse.move(x * 0.6, y * 0.6, { steps: 6 })
       await p.waitForFunction(() => game.drag?.valid)
       await p.waitForTimeout(130)
       const cells = await p.evaluate(() => game.drag.plan.hit.cells.length)
-      assert.equal(cells, id === 1 ? 64 : id === 9 ? 15 : 16)
-      const preview = await snap(id + '-preview')
+      assert.equal(cells, hits)
+      if (id === 1) {
+        const lines = await p.evaluate(() => [game.drag.hit.rows, game.drag.hit.cols, game.drag.clearsBoard])
+        assert.deepEqual(lines, column ? [[], [5], false] : [[4], [], false])
+      }
+      const preview = await snap(name + '-preview')
       if (record) frames.push([preview, 350])
       if (!canvas)
         await p.evaluate(() => {
@@ -78,7 +88,7 @@ async function run() {
         let last = 0
         const samples =
           id === 1 ? [14, 22, 29, 36, 45, 54, 65, 80, 102] : [19, 25, 31, 40, 53, 70, 82, 95, 108]
-        const end = id === 1 ? 114 : id === 9 ? 72 : 114
+        const end = id === 1 ? 114 : id === 12 ? 72 : 114
         for (const frame of record ? Array.from({ length: end / 3 }, (_, j) => 3 * (j + 1)) : samples) {
           await p.evaluate(
             (n) => {
@@ -87,32 +97,33 @@ async function run() {
             low ? Math.ceil(frame / 2) - Math.ceil(last / 2) : frame - last,
           )
           last = frame
-          const shot = await snap(id + '-' + frame)
+          const shot = await snap(name + '-' + frame)
           if (record) frames.push([shot, frame === end ? 350 : 50])
           if (id === 1 && frame === 45) {
-            assert.equal(await p.evaluate(() => game.fx.notice.text), 'Perfect!')
-            assert.equal(await p.evaluate(() => game.world.scaleX === 1), reduced)
+            assert.notEqual(await p.evaluate(() => game.fx.notice.text), 'Perfect!')
+            assert.equal(await p.evaluate(() => game.world.scaleX), 1)
           }
         }
         await p.evaluate(() => Laya.timer.frameLoop(1, game, game.tick))
       } else {
         await p.waitForFunction(() => game.phase === 'unravel')
         await p.waitForTimeout(id === 1 ? 500 : 190)
-        await snap(id + '-impact')
+        await snap(name + '-impact')
       }
       await p.waitForFunction(
-        (id) => (id === 1 ? game.phase === 'ranking' : game.phase === 'ready' && game.knit.total > 0),
-        id,
+        (column) => (column ? game.phase === 'ranking' : game.phase === 'ready' && game.knit.total > 0),
+        column,
       )
       const state = await p.evaluate(() => [game.moves, game.knit.total, game.world.scaleX])
-      console.log(id, state)
-      assert.deepEqual(state, [moves - 1, id === 13 ? 24 : cells, 1])
-      if (id === 1) {
+      console.log(name, state)
+      assert.deepEqual(state, [moves - 1, total, 1])
+      if (column) {
+        assert.equal(await p.evaluate(() => game.board.filter((c) => c >= 0).length), 7)
         await snap('ranking')
         await p.reload()
         await connect()
       }
-      if (id === 13) assert.equal(await p.evaluate(() => game.fx.notice.chain), 2)
+      if (id === 21) assert.equal(await p.evaluate(() => game.fx.notice.chain), 2)
     }
     assert.deepEqual(errors, [])
   } finally {

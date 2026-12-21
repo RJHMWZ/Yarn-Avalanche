@@ -51,7 +51,8 @@ async function run() {
         window.hold = (id) => {
           const t = g.hud.base.graphics.cmds[0]
           g.down(touch(375, t.y + t.height / 2))
-          window.aim = touch(375, g.frame.graphics.cmds[0].y + 40 + (id === 50 ? 410 : 328) + 104)
+          const top = g.frame.graphics.cmds[0].y + 40
+          window.aim = id === 50 ? touch(211, top + 246 + 104) : touch(375, top + 369 + 104)
           g.move(aim)
           if (!g.drag?.valid) throw Error('Invalid drag on ' + id)
         }

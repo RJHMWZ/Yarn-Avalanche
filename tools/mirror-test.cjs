@@ -35,21 +35,38 @@ async function play(canvas) {
         type,
         touchPoints: x ? [{ x: x * 0.6, y: y * 0.6, id: 1 }] : [],
       })
-    for (const [level, y, echo, hits] of [
-      [9, 5, [13, 21], 15],
-      [11, 3, [52, 44], 22],
-      [13, 2, [22, 41, 46, 21, 42, 45], 16],
+    const snapshot = () => page.evaluate(() => {
+      const { board, hand, weave, moves, knit } = yarnMain.game
+      return { board, hand, weave, moves, yarn: knit.total }
+    })
+    // Drag to the centre of each opening in board units, independently of the guide target.
+    for (const [level, slot, cx, cy, echo, hits, gravity = 'down'] of [
+      [5, 1, 2, 4, [30, 29, 38, 37], 16],
+      [9, 1, 4, 2, [51, 52, 43, 44], 16],
+      [12, 0, 2, 5.5, [13, 21], 15],
+      [15, 0, 2, 3.5, [52, 44], 15],
+      [18, 0, 2, 2.5, [22, 41, 46, 21, 42, 45], 16],
+      [21, 1, 4, 4.5, [], 8, 'up'],
+      [25, 1, 3.5, 4, [], 8, 'left'],
+      [30, 1, 4.5, 4, [], 8, 'right'],
+      [40, 1, 4, 4.5, [], 8, 'up'],
     ]) {
       await tap(655, 78)
       await tap(143 + 116 * ((level - 1) % 5), 294 + 68 * Math.floor((level - 1) / 5))
       await tap(229, 991)
-      await page.waitForFunction(
-        () => yarnMain.game.phase === 'ready' && yarnMain.game.tutorial.demonstration,
-      )
-      assert.equal(await page.evaluate(() => yarnMain.game.level.id), level)
+      await page.waitForFunction((id) => yarnMain.game.level.id === id && yarnMain.game.phase === 'ready', level)
+      const before = await snapshot()
+      assert.equal(before.weave.direction, gravity)
+      await page.waitForFunction(() => yarnMain.game.tutorial.demonstration)
+      if (gravity !== 'down') {
+        await page.waitForFunction(() => yarnMain.game.tutorial.time >= 2320)
+        await page.screenshot({ path: root + '/temp/' + name + '-fall-' + level + '.png' })
+        if (level === 40) await page.waitForFunction(() => yarnMain.game.tutorial.time >= 3200)
+      }
+      assert.deepEqual(await snapshot(), before)
       await page.screenshot({ path: root + '/temp/' + name + '-guide-' + level + '.png' })
-      await touch('touchStart', 145, 1117)
-      await touch('touchMove', 211, 252 + 82 * (y + 0.5) + 104)
+      await touch('touchStart', 145 + 230 * slot, 1117)
+      await touch('touchMove', 47 + 82 * cx, 252 + 82 * cy + 104)
       await page.waitForFunction(() => yarnMain.game.drag?.valid)
       const preview = await page.evaluate(() => {
         const g = yarnMain.game,
@@ -79,23 +96,35 @@ async function play(canvas) {
           }
           return draw.call(this, tex, x, y, w, h, ...args)
         }
-        return [plan.echoes, plan.hit.cells.length, g.moves]
+        return [plan.echoes, plan.hit.cells.length, plan.weave.direction]
       })
-      assert.deepEqual(preview.slice(0, 2), [echo, hits])
+      assert.deepEqual(preview, [echo, hits, gravity])
       await page.waitForTimeout(250)
       await page.screenshot({ path: root + '/temp/' + name + '-preview-' + level + '.png' })
       await touch('touchEnd')
       await page.waitForFunction(() => yarnMain.game.phase === 'ready' && !yarnMain.game.tutorial.scripted)
-      const after = await page.evaluate(() => [yarnMain.game.knit.total, yarnMain.game.moves, window.measure])
-      console.log(name, level, after)
-      assert(after[0] >= hits && after[1] === preview[2] - 1)
-      assert(after[2].stable > 0 && after[2].landed > 0 && after[2].shifted === 0)
+      const after = await snapshot()
+      const measure = await page.evaluate(() => window.measure)
+      console.log(name, level, after.yarn, after.weave.direction, measure)
+      assert(after.yarn >= hits && after.moves === before.moves - 1)
+      assert(measure.stable > 0 && measure.landed > 0 && measure.shifted === 0)
+      if (gravity !== 'down') {
+        assert.equal(after.yarn, 16)
+        // The first tray settles using the old direction, even when the next tray rotates it.
+        after.board.forEach((color, i, board) => {
+          if (color < 0) return
+          if (gravity === 'up' && i >= 8) assert(board[i - 8] >= 0)
+          if (gravity === 'left' && i % 8 > 0) assert(board[i - 1] >= 0)
+          if (gravity === 'right' && i % 8 < 7) assert(board[i + 1] >= 0)
+        })
+        assert.equal(after.weave.direction, level === 40 ? 'right' : gravity)
+        assert.equal(after.weave.deal, level === 40 ? 1 : 0)
+        await page.screenshot({ path: root + '/temp/' + name + '-settled-' + level + '.png' })
+      }
       await tap(375, 1272)
       await page.waitForFunction(() => yarnMain.game.phase === 'ready' && yarnMain.game.uses[2] === 98)
-      assert.deepEqual(await page.evaluate(() => [yarnMain.game.knit.total, yarnMain.game.moves]), [
-        0,
-        preview[2],
-      ])
+      assert.deepEqual(await snapshot(), before)
+      assert.equal(await page.evaluate(() => yarnMain.game.tutorial.scripted), false)
     }
     assert.deepEqual(errors, [])
   } finally {

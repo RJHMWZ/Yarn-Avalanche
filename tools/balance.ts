@@ -1,7 +1,7 @@
-import { startLevel } from '../src/core/Levels'
+import { nextHand, startLevel } from '../src/core/Levels'
 import { guideTarget } from '../src/tutorial/FirstExperienceController'
 import { Random } from '../src/core/GameConfig'
-import { generate, shapes } from '../src/board/PieceGenerator'
+import { shapes } from '../src/board/PieceGenerator'
 import { legal, playable } from '../src/board/BoardModel'
 import { shuffleRemaining, rescue } from '../src/board/Assists'
 import { resolve, resolveMove, patchCells } from '../src/board/CascadeSystem'
@@ -14,7 +14,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
   const game = startLevel(id),
     { level, rng } = game
   let { hand, board } = game
-  let weave = weaveFor(id, board, hand)
+  let weave = weaveFor(id)
   const pick = new Random(id * 37991 + trial * 97187 + skill * 409)
   let yarn = 0,
     lines = 0,
@@ -24,7 +24,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
   // Separate run with all available free moves used upfront, other tools excluded.
   const bonus =
     process.argv.includes('--free-moves') && id >= 3 ? level.boosts[3] * (level.bonusMoves ?? 5) : 0
-  let limit = level.moves + bonus + Number(tool === 3) * level.bonusMoves
+  let limit = level.moves + bonus + Number(tool === 3) * (level.bonusMoves ?? 5)
   let available = tool >= 0 && tool !== 3
   function play() {
     while (used < limit && yarn < level.goal) {
@@ -114,7 +114,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
         const next = hand.slice()
         next[slot] = null
         const saved = rng.seed
-        const possible = playable(result.board, next.some(Boolean) ? next : generate(rng, level.weights))
+        const possible = playable(result.board, next.some(Boolean) ? next : nextHand(level, rng, weave.deal + 1))
         rng.seed = saved
         if (possible) {
           available = false
@@ -131,8 +131,8 @@ function run(id: number, skill: number, trial: number, tool = -1) {
         lines += r.hit.count
       }
       if (!hand.some(Boolean)) {
-        hand = generate(rng, level.weights)
-        weave = weaveFor(id, board, hand, weave.deal + 1)
+        hand = nextHand(level, rng, weave.deal + 1)
+        weave = weaveFor(id, weave.deal + 1)
       }
     }
   }

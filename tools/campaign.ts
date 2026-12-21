@@ -1,6 +1,7 @@
-import { startLevel, last, rules, routeMoves, starsForWin } from '../src/core/Levels'
+import { nextHand, startLevel, last, rules, routeMoves, starsForWin } from '../src/core/Levels'
+import { campaign } from '../src/core/Campaign'
 import { legal, lines, playable } from '../src/board/BoardModel'
-import { generate, shapes } from '../src/board/PieceGenerator'
+import { shapes } from '../src/board/PieceGenerator'
 import { resolveMove } from '../src/board/CascadeSystem'
 import { planMove, weaveFor } from '../src/board/Weave'
 import { weaveValue } from './weave-value'
@@ -14,7 +15,7 @@ function attempt(id: number, seed: number, trial: number) {
   let { level, board, hand, rng } = startLevel(id, seed)
   const pick = new Random(trial * 135798 + 99)
   let yarn = 0,
-    weave = weaveFor(id, board, hand)
+    weave = weaveFor(id)
   const path: number[][] = []
   for (let move = 1; move <= (measure ? 78 : level.moves); move++) {
     let best = -Infinity,
@@ -69,8 +70,8 @@ function attempt(id: number, seed: number, trial: number) {
     for (const a of res.rounds) yarn += a.hit.cells.length
     if (yarn >= level.goal) return path
     if (!hand.some(Boolean)) {
-      hand = generate(rng, level.weights)
-      weave = weaveFor(id, board, hand, weave.deal + 1)
+      hand = nextHand(level, rng, weave.deal + 1)
+      weave = weaveFor(id, weave.deal + 1)
     }
   }
   return null
@@ -80,6 +81,7 @@ const search = process.argv.includes('--search'),
   chosen = [],
   routes = [],
   layouts = new Set<string>()
+assert.equal(campaign.length, last)
 let successes = 0
 for (let id = 1; id <= last; id++) {
   let seed = seeds[id - 1],
@@ -96,20 +98,36 @@ for (let id = 1; id <= last; id++) {
         if (!route || route.length > path.length) route = path
       }
     }
-    if (!search || (id <= 5 ? count >= 9 : count > 0 && count <= Math.max(2, 7 - Math.floor((id - 6) / 8))))
-      break
+    // A seed only changes later trays. Avoid rejecting stages solved with authored pieces alone.
+    if (!search || count >= (id <= 20 ? 9 : 6)) break
     route = null
   }
   assert(route, 'unsolved ' + id)
   const { board, hand } = startLevel(id, seed)
-  if (id === 1) assert.equal(board.filter((c) => c < 0).length, 4)
-  else assert.equal(lines(board).count, 0)
+  assert.equal(lines(board).count, 0)
   assert(playable(board, hand))
-  if (id > 2) assert(rules(id).goal > rules(id - 1).goal)
+  const stage = campaign[id - 1]
+  assert.equal(stage.rows.length, 8)
+  assert(stage.rows.every(row => /^[.0-5]{8}$/.test(row)))
+  assert.equal(!!stage.next, id > 2)
+  assert.equal(new Set(stage.colors).size, 3)
+  assert(stage.colors.every(c => Number.isInteger(c) && c >= 0 && c < 6))
+  if (stage.next) {
+    const refill = nextHand(rules(id), new Random(seed), 1)
+    assert.deepEqual(refill.map(p => p.shape), stage.next)
+    assert.equal(new Set([...stage.colors, ...refill.map(p => p.color)]).size, 6)
+  }
+  for (const ids of [stage.hand, stage.next]) {
+    if (!ids) continue
+    const pieces = ids.filter(Boolean)
+    assert(pieces.every(shape => shapes[shape]))
+    assert.equal(pieces.length, new Set(pieces).size)
+  }
+  assert(route.length >= (id <= 2 ? 2 : 3), 'Level ends too early ' + id)
   if (!search && !measure) {
     assert.equal(route.length, routeMoves[id - 1], 'Recheck move budget for level ' + id)
     const remaining = rules(id).moves - route.length
-    assert(id <= 2 ? remaining === 0 : remaining >= 2 && remaining <= 4)
+    assert(id <= 2 ? remaining === 0 : remaining >= 2 && remaining <= 6)
     assert.equal(starsForWin(id, remaining), 3)
     if (id > 2) {
       assert.equal(starsForWin(id, Math.floor(remaining / 2)), 2)

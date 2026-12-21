@@ -1,7 +1,6 @@
-import { Config } from '../core/GameConfig'
 import { Piece, shapes } from './PieceGenerator'
 export type Board = number[]
-export const opening = (rows = Config.opening): Board =>
+export const opening = (rows: string[]): Board =>
   rows
     .join('')
     .split('')

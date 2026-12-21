@@ -13,14 +13,17 @@ require('esbuild')
           {
             name: 'baseline',
             setup(build) {
-              build.onLoad({ filter: /(Levels|LevelSeeds)\.ts$/ }, ({ path }) => ({
-                loader: 'ts',
-                contents: execFileSync(
-                  'git',
-                  ['show', (process.argv[4] || 'HEAD') + ':src/core/' + require('path').basename(path)],
-                  { encoding: 'utf8' },
-                ),
-              }))
+              // Older openings depend on their own defaults, first tray and tutorial coordinates.
+              const filter = /(Levels|LevelSeeds|GameConfig|BoardModel|FirstExperienceController)\.ts$/
+              build.onLoad({ filter }, ({ path }) => {
+                const file = require('path').relative(process.cwd(), path).replaceAll('\\', '/')
+                const revision = process.argv[process.argv.indexOf('--baseline') + 1] || 'HEAD'
+                let contents = execFileSync('git', ['show', revision + ':' + file], { encoding: 'utf8' })
+                if (file === 'src/core/Levels.ts' && !contents.includes('function nextHand(')) {
+                  contents += '\nexport function nextHand(level, rng) { return generate(rng, level.weights) }'
+                }
+                return { loader: 'ts', contents }
+              })
             },
           },
         ]

@@ -1,7 +1,7 @@
 import { Board, lines, Lines } from './BoardModel'
 import { GravitySystem } from './GravitySystem'
 import { combo } from '../feedback/ComboSystem'
-import { contact, Plan, Trigger, Weave } from './Weave'
+import { Plan, Weave } from './Weave'
 export function patchCells(board: Board, center: number) {
   if (center < 0 || center >= 64) return []
   return board.reduce<number[]>((cells, c, i) => {
@@ -12,13 +12,13 @@ export function patchCells(board: Board, center: number) {
 }
 
 export function resolveMove(plan: Plan) {
-  return cascade(plan.board, plan.weave, plan.hit, plan.triggers)
+  return cascade(plan.board, plan.weave, plan.hit)
 }
 
 export function resolve(
   board: Board,
   tool?: number | { center: number },
-  weave: Weave = { deal: 0, nests: [], direction: 'down' },
+  weave: Weave = { deal: 0, direction: 'down' },
 ) {
   let hit: Lines
   if (typeof tool === 'object') {
@@ -30,10 +30,10 @@ export function resolve(
     if (!cells.length) throw Error('Empty row')
     hit = { cells, rows: [cutRow], cols: [], count: 1 }
   } else hit = lines(board)
-  return cascade(board, weave, hit, [], typeof tool === 'object' ? tool.center : undefined)
+  return cascade(board, weave, hit, typeof tool === 'object' ? tool.center : undefined)
 }
 
-function cascade(board: Board, weave: Weave, hit: Lines, triggers: Trigger[], center?: number) {
+function cascade(board: Board, weave: Weave, hit: Lines, center?: number) {
   const gravity = new GravitySystem(),
     rounds: Round[] = []
   while (hit.count) {
@@ -45,23 +45,18 @@ function cascade(board: Board, weave: Weave, hit: Lines, triggers: Trigger[], ce
     rounds.push({
       board,
       hit,
-      triggers,
       drop,
       reward,
       weave,
       center: !rounds.length ? center : undefined,
     })
     board = drop.next
-    const next = contact(board, weave)
-    hit = next.hit
-    triggers = next.triggers
-    weave = next.weave
+    hit = lines(board)
   }
   return { rounds, board, weave }
 }
 export type Round = {
   weave: Weave
-  triggers: Trigger[]
   center?: number
   board: Board
   hit: Lines

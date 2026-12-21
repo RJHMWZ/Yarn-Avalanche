@@ -74,7 +74,7 @@ export class FeedbackSystem {
     this.voice = last && word ? 'Cheer' + word : ''
     if (hold) this.audio.play('Tension')
   }
-  draw(g: G, dt: number, dragging: boolean) {
+  draw(g: G, dt: number, dragging: boolean, showPraise = true) {
     const n = this.notice
     const prev = n.age
     n.age += dt
@@ -86,7 +86,8 @@ export class FeedbackSystem {
     }
     if (this.particlesActive) this.drawParticles(g, dt)
     if (dragging && n.age > 0) this.dismissNotice()
-    if (n.text && !dragging) praise(g, n.text, n.age, n.offset, n.chain, this.reduced, this.quality)
+    if (showPraise && n.text && !dragging)
+      praise(g, n.text, n.age, n.offset, n.chain, this.reduced, this.quality)
   }
   private drawParticles(g: G, dt: number) {
     this.particlesActive = false

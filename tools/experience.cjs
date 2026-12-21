@@ -50,16 +50,26 @@ async function run() {
     await wait('ready')
     await p.waitForTimeout(360)
     await shot('ready')
-    const [x, y] = await p.evaluate(() => [
-      game.frame.graphics.cmds[0].y + 40 + 432,
+    const [top, tray] = await p.evaluate(() => [
+      game.frame.graphics.cmds[0].y + 40,
       game.hud.base.graphics.cmds[0].y + game.hud.base.graphics.cmds[0].height / 2,
     ])
-    await p.mouse.move(195, y * 0.52)
-    await p.mouse.down()
-    await p.mouse.move(195, x * 0.52, { steps: 15 })
-    await p.waitForTimeout(230)
-    await shot('preview')
-    await p.mouse.up()
+    for (const [from, x, y, name] of [
+      [375, 375, top + 369 + 104, 'preview'],
+      [605, 498, top + 123 + 104, 'column-preview'],
+    ]) {
+      await wait('ready')
+      if (from === 605) {
+        await p.waitForTimeout(600)
+        await shot('after-fall')
+      }
+      await p.mouse.move(from * 0.52, tray * 0.52)
+      await p.mouse.down()
+      await p.mouse.move(x * 0.52, y * 0.52, { steps: 15 })
+      await p.waitForTimeout(230)
+      await shot(name)
+      await p.mouse.up()
+    }
     for (const [phase, ms] of [
       ['unravel', 465],
       ['flip', 160],

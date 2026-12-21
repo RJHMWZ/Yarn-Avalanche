@@ -12,14 +12,12 @@ export class DropView {
   moves: Move[]
   private horizontal: boolean
   private sign: number
-  slow: number
-  constructor(round: Round) {
+  constructor(round: Round, private readonly slow = round.reward.level === 5 ? 1.35 : 1) {
     const { moves } = round.drop
     this.moves = moves
     this.horizontal = round.weave.direction === 'left' || round.weave.direction === 'right'
     this.sign = round.weave.direction === 'left' || round.weave.direction === 'up' ? -1 : 1
     this.faces = dropHeads(round)
-    this.slow = round.reward.level === 5 ? 1.35 : 1
     if (moves.some((m) => this.lane(m.to) !== this.lane(m.from))) this.slide = a.slide
     for (const m of this.moves) this.duration = Math.max(this.duration, this.land(m) + a.bounce)
   }
@@ -35,7 +33,8 @@ export class DropView {
   private land(m: Move) {
     return this.delay(m) + Math.sqrt(this.distance(m)) * a.fall * this.slow
   }
-  draw(g: G, t: number, prev: number, fx: FeedbackSystem) {
+  // The tutorial scrubs the same motion silently without firing gameplay events.
+  draw(g: G, t: number, prev: number, fx?: FeedbackSystem) {
     const side = this.horizontal,
       sign = this.sign
     const slide = ease(t / (this.slide || 1))
@@ -56,7 +55,7 @@ export class DropView {
       const w = side ? k : 1 / k
       block(g, color, x, y, 82 * w, 82 / w)
       if (face) imp(g, color, x, y, 72 * w, u < 1 ? 4 : b < 1 ? 3 : 0, 72 / w)
-      if (d && prev < land && t >= land) {
+      if (fx && d && prev < land && t >= land) {
         fx.audio.play('Bounce')
         if (d >= 3) fx.burst(X(to) + (side ? 25 * sign : 0), Y(to) + (side ? 0 : 25 * sign), color, 2, 0)
       }

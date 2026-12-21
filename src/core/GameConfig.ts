@@ -10,13 +10,6 @@ export const Config = {
   score: { cell: 10, lines: [1, 1.5, 2, 3, 4], chains: [1, 1.5, 2, 2.5, 3], empty: 500 },
   // Cumulative milestones for left ear, right ear, body and tail.
   knit: [31, 52, 89, 120],
-  opening: ['...2..33', '..42.5..', '11.2.55.', '.44...22', '001..344', '00.255..', '..32..33', '11.1.11.'],
-  first: [
-    { shape: 'L4', color: 0 },
-    { shape: 'box', color: 2 },
-    { shape: 'T', color: 3 },
-  ],
-  target: { slot: 1, x: 3, y: 3 },
   anim: {
     pickup: 100,
     lift: 104,

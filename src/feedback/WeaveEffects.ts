@@ -1,16 +1,32 @@
 import { Direction } from '../board/GravitySystem'
-import { Plan, Trigger, Weave } from '../board/Weave'
-import { clamp, ease, wave } from '../core/GameConfig'
+import { Plan, Weave } from '../board/Weave'
 import { G, layout, pic, X, Y } from '../ui/Art'
 import { imp } from '../ui/ImpFaces'
 
-const icons = { bomb: 'tool4', bolt: 'bolt', chomp: 'tool3' }
-const glow = { bomb: '#ff663b', bolt: '#ffe931', chomp: '#5fffa0' }
+const angle = (direction: Direction) => (({ up: 0, right: 1, down: 2, left: 3 })[direction] * Math.PI) / 2
+
+// Travel around a quarter of the board, then point toward the new landing edge.
+export function turnArrow(g: G, from: Direction, progress: number) {
+  g.save()
+  g.translate(375, layout.top + 328)
+  g.rotate(angle(from))
+  for (let j = 0; j < 18; j++) {
+    const a = (j * Math.PI) / 36
+    g.drawCircle(274 * Math.sin(a), -274 * Math.cos(a), 5, '#83ffff', '#12445d', 2)
+  }
+  g.rotate((progress * Math.PI) / 2)
+  g.translate(0, -274)
+  pic(g, 'halo', 0, 0, 152, 152, 0.96, '#11ffff')
+  g.drawCircle(0, 0, 43, '#103955', '#91ffff', 5)
+  pic(g, 'chevron', 0, -10, 51, 34)
+  pic(g, 'chevron', 0, 12, 44, 30)
+  g.restore()
+}
 
 function current(g: G, direction: Direction, time: number) {
   g.save()
   g.translate(375, layout.top + 328)
-  g.rotate(({ up: 0, right: 1, down: 2, left: 3 }[direction] * Math.PI) / 2)
+  g.rotate(angle(direction))
   const shift = Math.sin(time / 180)
   for (const x of [-348, 348]) for (const y of [-146, 146]) pic(g, 'halo', x, y, 65, 122, 0.83, '#00fff3')
   for (const x of [-348, 348]) {
@@ -22,13 +38,25 @@ function current(g: G, direction: Direction, time: number) {
   g.restore()
 }
 
+export function gravityGuide(g: G, direction: Direction, flow: number) {
+  g.save()
+  g.translate(375, layout.top + 328)
+  g.rotate(angle(direction))
+  for (const x of [-212, 212]) {
+    const y = 185 - flow * 370
+    pic(g, 'halo', x, y, 126, 210, 0.88, '#11faff')
+    for (let j = -1; j <= 1; j++) pic(g, 'chevron', x, y + j * 35, 69, 46, 0.87 - j * 0.13)
+  }
+  g.restore()
+}
+
 function seam(g: G, axis: Exclude<Weave['mirror'], 'cross'>, t: number) {
   const diagonal = axis === 'diagonal' || axis === 'anti'
   const span = diagonal ? 656 * Math.SQRT2 : 656
   g.save()
   g.translate(375, layout.top + 328)
   g.rotate(({ x: 2, y: 0, diagonal: 1, anti: -1 }[axis] * Math.PI) / 4)
-  // Leave the centre of each diagonal square clear for faces and monster icons.
+  // Leave the centre of each diagonal square clear for faces.
   if (diagonal) {
     for (let i = -4; i <= 4; i++) {
       const edge = Math.abs(i) === 4
@@ -76,76 +104,5 @@ export function drawWeave(g: G, weave: Weave, plan: Plan, now: number, reduced: 
         imp(g, plan.board[i], X(i), Y(i), 66, 5)
       }
     }
-  }
-  for (const { cell, kind } of weave.nests) {
-    const active = plan?.triggers.find((n) => n.cell === cell)
-    const pulse = Math.sin(t * 0.007 + cell)
-    const x = X(cell),
-      y = Y(cell)
-    const size = active ? 84 : 62 + 4 * pulse
-    if (active) {
-      for (const i of active.targets) pic(g, 'halo', X(i), Y(i), 114, 114, 0.52, glow[kind])
-      for (const i of active.targets) {
-        g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, glow[kind], 5)
-      }
-    }
-    pic(g, 'halo', x, y, size * 1.8, size * 1.8, 0.78, glow[kind])
-    g.drawCircle(x, y, 35, '#201637', glow[kind], 3)
-    pic(g, icons[kind], x, y - 3 * pulse, size)
-    if (kind === 'chomp') {
-      if (active) pic(g, 'ball' + active.color, x, y + 10, 33)
-      else
-        for (let j = 0; j < 6; j++) {
-          const a = t / 590 + (j * Math.PI) / 3
-          pic(g, 'ball' + j, x + Math.sin(a) * 33, y + Math.cos(a) * 33, 16)
-        }
-    } else pic(g, 'shine', x + 24, y - 26, 23 + pulse * 10)
-  }
-}
-
-export function drawTriggers(g: G, triggers: Trigger[], t: number, reduced: boolean) {
-  if (t > 405) return
-  const u = clamp(t / 405),
-    fade = 1 - u
-  for (const { kind, cell, color, targets } of triggers) {
-    const x = X(cell),
-      y = Y(cell)
-    if (!reduced) {
-      if (kind === 'bomb') {
-        const radius = 32 + ease(u) * 126
-        g.drawCircle(x, y, radius, null, '#ff6835', 15 * fade)
-        g.drawCircle(x, y, radius, null, '#fff4bb', 7 * fade)
-        for (let j = 0; j < 9; j++) {
-          const a = (j * Math.PI * 2) / 9 + u * 0.5
-          pic(g, 'shine', x + radius * Math.cos(a), y + radius * Math.sin(a), 45 * fade)
-        }
-      } else if (kind === 'bolt') {
-        for (const side of [-1, 1])
-          for (const axis of [0, 1]) {
-            let px = x,
-              py = y
-            for (let j = 1; j <= 18; j++) {
-              const d = side * j * 35
-              const jitter = 10 * Math.sin(13 * u + j * 2.5)
-              const nx = x + (axis ? jitter : d),
-                ny = y + (axis ? d : jitter)
-              if (nx < 47 || nx > 703 || ny < layout.top || ny > layout.top + 656) break
-              g.drawLine(px, py, nx, ny, '#ffad00', 15 * fade)
-              g.drawLine(px, py, nx, ny, '#ffffe3', 7 * fade)
-              px = nx
-              py = ny
-            }
-          }
-      } else {
-        for (const i of targets) {
-          const a = u * u,
-            bend = wave(u) * ((i % 3) - 1) * 43
-          pic(g, 'ball' + color, X(i) + (x - X(i)) * a + bend, Y(i) + (y - Y(i)) * a, 39 * wave(u))
-        }
-      }
-    }
-    pic(g, 'halo', x, y, 204, 204, fade, glow[kind])
-    const size = 81 + (reduced ? 0 : wave(u) * 57)
-    pic(g, icons[kind], x, y, size, size, fade)
   }
 }

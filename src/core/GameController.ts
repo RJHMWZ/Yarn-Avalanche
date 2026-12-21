@@ -1,9 +1,9 @@
 import { Weave, weaveFor } from '../board/Weave'
-import { drawWeave, drawTriggers } from '../feedback/WeaveEffects'
+import { drawWeave, turnArrow } from '../feedback/WeaveEffects'
 import { addHead, heads, imp, glance } from '../ui/ImpFaces'
 import { Session, Rewards } from '../services/Session'
 import { drawScissors, sweepEnd } from '../feedback/ScissorCut'
-import { Level, startLevel, last, starsForWin } from './Levels'
+import { Level, startLevel, nextHand, last, starsForWin } from './Levels'
 import { AutoPlay, autoTouch } from './AutoPlay'
 import { DebugAction, DebugPanel } from '../ui/DebugPanel'
 import { Journey } from '../ui/Journey'
@@ -15,7 +15,7 @@ import { patternFace, sewingTime, sewPattern } from '../character/Pattern'
 import { back, Config, clamp, Random, wave } from './GameConfig'
 import { shuffleRemaining, rescue } from '../board/Assists'
 import { Board, playable } from '../board/BoardModel'
-import { generate, Piece, shapes } from '../board/PieceGenerator'
+import { Piece, shapes } from '../board/PieceGenerator'
 import { resolve, resolveMove, Round, patchCells } from '../board/CascadeSystem'
 import { DropView } from '../board/BoardView'
 import { DragController, drawPiece, trayLift, unit } from '../input/DragController'
@@ -52,7 +52,6 @@ type Phase =
   | 'revive'
   | 'over'
 const a = Config.anim
-const monsterSounds = { bomb: 'Bomb', bolt: 'Bolt', chomp: 'Chomp' }
 declare const YARN_STANDALONE: boolean
 const standalone = typeof YARN_STANDALONE !== 'undefined' && YARN_STANDALONE
 export class GameController {
@@ -61,6 +60,9 @@ export class GameController {
   private toolFx: ToolEffects
   private revival: Revival
   weave: Weave
+  private turnFrom: Weave['direction']
+  private turnTime = 0
+  private guidedClear = false
   level: Level
   moves = 0
   uses: number[] = []
@@ -220,7 +222,9 @@ export class GameController {
     this.auto = null
     const start = startLevel(id)
     this.level = start.level
-    this.weave = weaveFor(id, start.board, start.hand)
+    this.weave = weaveFor(id)
+    this.turnFrom = null
+    this.guidedClear = false
     this.moves = this.level.moves
     this.uses = this.debug ? this.level.boosts.map(() => 99) : this.level.boosts.slice()
     this.history = []
@@ -499,6 +503,8 @@ export class GameController {
     if (this.phase !== 'ready' && !this.settling) return
     let board = this.board
     if (this.settling) {
+      // Let the column form before accepting the second gesture in the opening lesson.
+      if (this.level.id === 1) return
       if (this.drag || !this.moves || Math.abs(y - layout.tray) > layout.trayHeight / 2) return
       const remaining = this.rounds.slice(this.roundIndex + (this.phase === 'drop' ? 1 : 0))
       if (this.knit.total + remaining.reduce((sum, r) => sum + r.hit.cells.length, 0) >= this.level.goal)
@@ -550,8 +556,9 @@ export class GameController {
     this.history = []
     this.weave = weave
     this.rounds = rounds
+    this.guidedClear = false
     this.roundIndex = 0
-    this.tutorial.setStep(-1)
+    this.tutorial.dismiss()
     this.toolFx.press(i)
     this.fx.dismissNotice()
     if (i === 4) this.audio.play('Tumble')
@@ -593,7 +600,7 @@ export class GameController {
       this.hand = hand
       this.history = []
       this.dealt = this.now
-      this.tutorial.setStep(-1)
+      this.tutorial.dismiss()
     } else if (i === 2) {
       const prev = this.history.pop()
       this.toolFx.motion = { kind: 'undo', slot: prev.slot, cell: prev.cell }
@@ -608,6 +615,7 @@ export class GameController {
       })
       this.moves++
       this.weave = prev.weave
+      this.turnFrom = null
       this.streak = prev.streak
       this.fx.dismissNotice()
       this.dealt = this.now - 500
@@ -687,6 +695,7 @@ export class GameController {
   private commitDrag() {
     const d = this.drag
     if (!d.valid) {
+      this.tutorial.retry()
       this.audio.play('Invalid')
       this.enter('return')
       return
@@ -704,6 +713,8 @@ export class GameController {
     })
     if (this.history.length > 2) this.history.shift()
     this.session.log('first_place')
+    this.guidedClear = this.tutorial.scripted
+    this.turnFrom = null
     this.moves--
     const previous = this.board
     this.board = d.plan.board
@@ -714,12 +725,7 @@ export class GameController {
     this.weave = result.weave
     if (!this.rounds.length) this.streak = 0
     this.roundIndex = 0
-    // A debug loss followed by a revive can add moves to the second tutorial.
-    this.tutorial.setStep(this.level.id === 2 && d.slot === 0 ? 1 : -1)
-    if (this.level.id === 1 && this.rounds.length) {
-      this.save.data.guide = true
-      this.save.save()
-    }
+    this.tutorial.advance(result.board, this.hand, this.weave)
     for (const i of d.plan.echoes) this.fx.burst(X(i), Y(i), d.piece.color, 5, 0)
     this.audio.play(d.plan.echoes.length ? 'Twins' : 'Place')
     if (!this.auto) this.audio.haptic('light')
@@ -729,9 +735,13 @@ export class GameController {
       this.fx.burst(X(j), Y(j), d.piece.color, 4, 0)
     }
   }
-  private deal(board: Board) {
-    this.hand = generate(this.rng, this.level.weights)
-    this.weave = weaveFor(this.level.id, board, this.hand, this.weave.deal + 1)
+  private deal() {
+    this.hand = nextHand(this.level, this.rng, this.weave.deal + 1)
+    if (this.weave.spinning) {
+      this.turnFrom = this.weave.direction
+      this.turnTime = 0
+    }
+    this.weave = weaveFor(this.level.id, this.weave.deal + 1)
     this.dealt = this.now
     this.audio.play('Deal')
   }
@@ -754,10 +764,9 @@ export class GameController {
         this.knit.total + this.rounds.reduce((sum, round) => sum + round.hit.cells.length, 0) <
           this.level.goal
       ) {
-        this.deal(this.rounds[this.rounds.length - 1].drop.next)
+        this.deal()
       }
     }
-    for (const n of r.triggers) this.fx.burst(X(n.cell), Y(n.cell), n.color, 16, 5)
     this.flights.push(this.unravel)
     if (!this.auto)
       this.audio.haptic(
@@ -791,7 +800,7 @@ export class GameController {
       this.enter(this.flights.length ? 'collect' : 'flip')
       return
     }
-    if (!this.hand.some(Boolean)) this.deal(this.board)
+    if (!this.hand.some(Boolean)) this.deal()
     if (this.moves <= 0 || !playable(this.board, this.hand)) {
       if (this.flights.length) this.enter('collect')
       else this.result(false)
@@ -827,6 +836,7 @@ export class GameController {
     this.enter(win ? 'ranking' : 'over')
     this.audio.music(false)
     if (win) {
+      if (id === 1) d.guide = true
       d.cleared = Math.max(d.cleared, id)
       d.stars[id - 1] = Math.max(d.stars[id - 1], stars)
       this.score = id % 5 === 0 ? Config.winPoints.special : Config.winPoints.normal
@@ -919,10 +929,6 @@ export class GameController {
       case 'unravel': {
         const u = this.unravel,
           r = u.round
-        for (let i = 0; i < r.triggers.length; i++) {
-          const at = 80 + i * 145
-          if (prev < at && t >= at) this.audio.play(monsterSounds[r.triggers[i].kind])
-        }
         if (prev < u.hold && t >= u.hold) {
           this.audio.play('Unravel')
         }
@@ -937,7 +943,8 @@ export class GameController {
           if (r.reward.level === 5) for (const s of this.spools) s.wind(2)
           this.knit.add(r.hit.cells.length)
           this.knit.shown = this.knit.total
-          this.drop = new DropView(r)
+          // Give the player time to see the second opening form.
+          this.drop = new DropView(r, this.level.id === 1 && this.tutorial.target ? 1.65 : undefined)
           this.enter('drop')
           if (this.drop.duration) this.audio.play('Fall')
         }
@@ -1012,7 +1019,6 @@ export class GameController {
     else if (phase === 'celebrate') patternFace(g, this.level.id, 1, t, reduced)
     else if (phase === 'unravel') {
       this.unravel.draw(g, f, t, prev, this.fx)
-      drawTriggers(f, this.unravel.round.triggers, t, reduced)
     } else if (phase === 'drop') this.drop.draw(g, t, prev, this.fx)
     else if (face === 'tiles' && !reuse) {
       if (hit?.count) g.drawRect(47, layout.top, 656, 656, 'rgba(7,14,37,0.12)')
@@ -1177,9 +1183,21 @@ export class GameController {
         placing,
       )
     }
+    // Finish the old tray's cascades before illustrating the change of gravity.
+    if (this.turnFrom && phase === 'ready') {
+      this.turnTime += dt
+      if (this.turnTime >= 1100 || this.selectedTool >= 0) this.turnFrom = null
+      else {
+        const cue = this.glint.graphics
+        cue.save()
+        cue.alpha(clamp((1100 - this.turnTime) / 240))
+        turnArrow(cue, this.turnFrom, reduced ? 1 : clamp(this.turnTime / 670))
+        cue.restore()
+      }
+    }
     for (const s of this.spools) s.draw(b, dt, reduced, phase === 'flip' ? t : -1)
     this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx, reduced)
-    this.fx.draw(this.effects.graphics, dt, dragging)
+    this.fx.draw(this.effects.graphics, dt, dragging, !this.guidedClear)
     if (this.revival) {
       this.journey.release(t)
       this.revival.draw(t, this.hand)

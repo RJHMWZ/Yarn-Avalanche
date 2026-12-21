@@ -50,10 +50,13 @@ async function run() {
     await click(375, 1040)
     await page.waitForFunction(() => game.phase === 'ready')
     for (let i = 0; i < 5; i++) {
-      await page.mouse.move(225, 670)
+      // Keep five pickup samples, ending with both successful drags.
+      if (i === 4) await page.waitForFunction(() => game.phase === 'ready' && game.knit.total === 8)
+      await page.mouse.move(i === 4 ? 363 : 225, 670)
       await page.mouse.down()
       await page.waitForTimeout(120)
-      if (i === 4) await page.mouse.move(225, 410, { steps: 5 })
+      if (i === 3) await page.mouse.move(225, 435, { steps: 5 })
+      if (i === 4) await page.mouse.move(299, 287, { steps: 5 })
       await page.mouse.up()
       await page.waitForFunction(() => !game.drag)
     }
