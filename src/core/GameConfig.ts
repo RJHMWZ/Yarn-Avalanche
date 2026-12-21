@@ -28,7 +28,6 @@ export const Config = {
     knit: 670,
     zoom: [0, 0.022, 0.034, 0.044, 0.05],
     shake: [0, 0, 3, 5, 7],
-    hint: 280,
   },
   quality: [
     { particles: 38, samples: 12, fps: 30 },

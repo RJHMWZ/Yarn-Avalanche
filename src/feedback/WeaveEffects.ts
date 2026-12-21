@@ -1,5 +1,6 @@
 import { Direction } from '../board/GravitySystem'
 import { Plan, Weave } from '../board/Weave'
+import type { Mirror } from '../core/Campaign'
 import { G, layout, pic, X, Y } from '../ui/Art'
 import { imp } from '../ui/ImpFaces'
 
@@ -50,12 +51,28 @@ export function gravityGuide(g: G, direction: Direction, flow: number) {
   g.restore()
 }
 
-function seam(g: G, axis: Exclude<Weave['mirror'], 'cross'>, t: number) {
+type Axis = 'x' | 'y' | 'diagonal' | 'anti'
+type Rotation = 'point' | 'pinwheel'
+
+// Share the same seam geometry between the board and the tray's miniature boards.
+const seams: Record<Exclude<Mirror, Rotation>, [Axis, number?][]> = {
+  x: [['x']],
+  y: [['y']],
+  cross: [['x'], ['y']],
+  diagonal: [['diagonal']],
+  anti: [['anti']],
+  saltire: [['diagonal'], ['anti']],
+  twinX: [['x', -164], ['x', 164]],
+  twinY: [['y', -164], ['y', 164]],
+}
+const tilt = { x: Math.PI / 2, y: 0, diagonal: Math.PI / 4, anti: -Math.PI / 4 }
+
+function seam(g: G, axis: Axis, t: number, offset = 0) {
   const diagonal = axis === 'diagonal' || axis === 'anti'
   const span = diagonal ? 656 * Math.SQRT2 : 656
   g.save()
-  g.translate(375, layout.top + 328)
-  g.rotate(({ x: 2, y: 0, diagonal: 1, anti: -1 }[axis] * Math.PI) / 4)
+  g.translate(375 + (axis === 'x' ? offset : 0), layout.top + 328 + (axis === 'y' ? offset : 0))
+  g.rotate(tilt[axis])
   // Leave the centre of each diagonal square clear for faces.
   if (diagonal) {
     for (let i = -4; i <= 4; i++) {
@@ -78,15 +95,66 @@ function seam(g: G, axis: Exclude<Weave['mirror'], 'cross'>, t: number) {
   g.restore()
 }
 
-export function drawWeave(g: G, weave: Weave, plan: Plan, now: number, reduced: boolean, placing: boolean) {
+// The hub fits between the four central faces. Each arrow spans one rotation.
+function orbit(g: G, mirror: Rotation, ink: string) {
+  const half = mirror === 'point'
+  const arc = half ? [-16, -12, -10, -20, 0, -20, 16, -20, 20, -3] : [11, -17, 18, -13, 20, -3]
+  g.drawCircle(0, 0, 6, ink)
+  for (let i = 0; i < (half ? 2 : 4); i++) {
+    g.drawCurves(0, 0, arc, ink, 5)
+    g.drawPoly(0, 0, [12, -5, 27, -5, 19, 8], ink)
+    g.rotate(half ? Math.PI : Math.PI / 2)
+  }
+}
+
+function traySymbol(g: G, mirror: Mirror, x: number, y: number, ink: string) {
+  g.save()
+  g.translate(x, y)
+  g.drawRoundRect(-16, -16, 32, 32, 6, 6, 6, 6, '#13203c', ink, 2)
+  if (mirror === 'point' || mirror === 'pinwheel') {
+    g.scale(0.5, 0.5)
+    orbit(g, mirror, ink)
+  } else {
+    for (const [axis, offset = 0] of seams[mirror]) {
+      const d = (offset / 328) * 12
+      if (axis === 'x') g.drawLine(d, -12, d, 12, ink, 4)
+      else if (axis === 'y') g.drawLine(-12, d, 12, d, ink, 4)
+      else {
+        const dy = axis === 'diagonal' ? 9 : -9
+        g.drawLine(-9, -dy, 9, dy, ink, 4)
+      }
+    }
+  }
+  g.restore()
+}
+
+function forecast(g: G, current: Mirror, next: Mirror) {
+  // On the stitched lower lip, below even a five-cell piece and above Undo.
+  // Avoid nested translations, which can reset the origin in Laya WebGL.
+  const y = layout.tray + layout.trayHeight * 0.4
+  g.drawRoundRect(316, y - 20, 118, 40, 11, 11, 11, 11, '#29143f', '#cf84ed', 2)
+  traySymbol(g, current, 339, y, '#82ffff')
+  for (const x of [370, 380]) g.drawLines(x, y, [-5, -9, 5, 0, -5, 9], '#fff6ca', 4)
+  traySymbol(g, next, 411, y, '#ffda71')
+}
+
+export function drawWeave(
+  g: G,
+  weave: Weave,
+  plan: Plan,
+  now: number,
+  reduced: boolean,
+  placing: boolean,
+  tray?: { g: G; weave: Weave },
+) {
   const t = reduced ? 0 : now
-  const direction = weave.direction
+  const { direction, mirror } = weave
   if (direction !== 'down' || weave.spinning) current(g, direction, t)
-  if (weave.mirror) {
-    if (weave.mirror === 'cross') {
-      seam(g, 'x', t)
-      seam(g, 'y', t)
-    } else seam(g, weave.mirror, t)
+  const shown = tray?.weave ?? weave
+  if (shown.mirror && shown.nextMirror) forecast(tray?.g ?? g, shown.mirror, shown.nextMirror)
+  if (mirror) {
+    const rotary = mirror === 'point' || mirror === 'pinwheel'
+    if (!rotary) for (const [axis, offset] of seams[mirror]) seam(g, axis, t, offset)
     if (plan) {
       for (const i of plan.echoes) {
         const x = X(i),
@@ -103,6 +171,17 @@ export function drawWeave(g: G, weave: Weave, plan: Plan, now: number, reduced: 
         const i = plan.echoes[0]
         imp(g, plan.board[i], X(i), Y(i), 66, 5)
       }
+    }
+    // Keep the arrow count readable even if a copy touches the central joint.
+    if (rotary) {
+      g.save()
+      g.translate(375, layout.top + 328)
+      pic(g, 'halo', 0, 0, 114, 114, 0.65 + 0.15 * Math.cos(t / 320), '#25ffff')
+      g.drawCircle(0, 0, 30, '#123150', '#65eaf6', 2)
+      g.rotate(t * 0.00055)
+      orbit(g, mirror, '#8fffff')
+      pic(g, 'shine', 0, 0, 25)
+      g.restore()
     }
   }
 }

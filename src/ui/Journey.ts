@@ -4,6 +4,24 @@ import { last, Level } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
 import { Revival } from '../feedback/Revival'
 const winCenter = 595
+// Local coordinates in the centred 750 × 1334 menu, shared by drawing and input.
+const sideInset = 62, sideY = 667
+function homeButtons(parent: Laya.Sprite) {
+  const g = layer(parent).graphics
+  for (const x of [sideInset, 750 - sideInset]) pic(g, 'badge0', x, sideY, 104, 106)
+  pic(g, 'gear', sideInset, sideY - 3, 68, 65)
+  // A little two-handled cup, with the same gold star as the score counter.
+  g.save()
+  g.translate(750 - sideInset, sideY - 3)
+  for (const side of [-1, 1])
+    g.drawCurves(0, 0, [15 * side, -17, 40 * side, -23, 23 * side, -3, 19 * side, 1, 12 * side, 1], ivory, 5)
+  g.drawRoundRect(-4, 5, 8, 19, 3, 3, 3, 3, ivory)
+  g.drawRoundRect(-16, 19, 32, 7, 3, 3, 3, 3, ivory)
+  g.drawPoly(0, 0, [-20, -23, 20, -23, 17, -4, 12, 5, 6, 10, -6, 10, -12, 5, -17, -4], ivory)
+  g.drawRoundRect(-23, -26, 46, 6, 3, 3, 3, 3, ivory)
+  pic(g, 'star', 0, -8, 26)
+  g.restore()
+}
 const brown = '#723b26',
   ivory = '#fffbe7'
 function text(n: Laya.Sprite, v: string, x: number, y: number, size: number, c = brown) {
@@ -104,6 +122,12 @@ export class Journey {
   get playY() {
     return 1040 + layout.mid * 0.35
   }
+  homeControl(x: number, y: number) {
+    if (Math.hypot(x - sideInset, y - sideY) < 62) return 'settings'
+    if (Math.hypot(x - (750 - sideInset), y - sideY) < 62) return 'ranking'
+    if (Math.abs(x - 375) < 252 && Math.abs(y - this.playY) < 67) return 'play'
+    return null
+  }
   private action: Laya.Sprite
   private sparks: Laya.Sprite
   private crowd: Laya.Sprite
@@ -141,11 +165,9 @@ export class Journey {
     pill(g, 248, 39, 254, 74, '#39135a')
     pic(g, 'star', 292, 78, 51)
     text(n, total, 399, 77, Math.min(37, Math.floor(255 / total.length)), ivory)
-    pic(g, 'badge0', 84, 83, 99, 101)
-    pic(g, 'gear', 84, 80, 66, 63)
     this.hero = layer(n)
     pic(this.hero.graphics, 'halo', 0, 44, 750, 760, 0.85, '#ff9beb')
-    pic(this.hero.graphics, 'title', 0, 0, 672)
+    pic(this.hero.graphics, 'title', 0, 0, 524)
     this.hero.pos(375, 568)
     this.action = button(n, 'Level ' + id, 375, this.playY, 482, 128, 0, 49)
     for (const side of [-1, 1]) {
@@ -162,6 +184,7 @@ export class Journey {
       pic(tile.graphics, 'imp' + color, 0, -15, size * 0.76)
     }
     this.sparks = layer(n)
+    homeButtons(n)
   }
   result(win: boolean, l: Level, yarn: number, moves: number, refill = false) {
     this.reset(win ? 'win' : 'over')

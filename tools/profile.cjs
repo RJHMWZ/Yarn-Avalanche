@@ -5,6 +5,7 @@ const { chromium } = require('playwright-core')
 process.chdir(require('node:path').resolve(__dirname, '..'))
 const server = require('./preview.cjs')(0)
 const name = process.argv[2] || 'profile'
+const { target } = require('./guide-test.cjs')
 fs.mkdirSync('temp', { recursive: true })
 
 async function run() {
@@ -29,7 +30,7 @@ async function run() {
       })
       await p.goto('http://127.0.0.1:' + server.address().port)
       await p.waitForFunction(() => window.scene?.getComponent(Yarn.Main)?.game)
-      const startup = await p.evaluate(() => {
+      const startup = await p.evaluate((targets) => {
         const g = (window.game = scene.getComponent(Yarn.Main).game)
         Laya.timer.clear(g, g.tick)
         g.debug = null
@@ -50,9 +51,10 @@ async function run() {
         })
         window.hold = (id) => {
           const t = g.hud.base.graphics.cmds[0]
-          g.down(touch(375, t.y + t.height / 2))
+          const { from, toX, toY } = targets[id]
+          g.down(touch(from, t.y + t.height / 2))
           const top = g.frame.graphics.cmds[0].y + 40
-          window.aim = id === 50 ? touch(211, top + 246 + 104) : touch(375, top + 369 + 104)
+          window.aim = touch(toX, top + toY)
           g.move(aim)
           if (!g.drag?.valid) throw Error('Invalid drag on ' + id)
         }
@@ -72,7 +74,7 @@ async function run() {
           readyMs: Math.round(performance.now()),
           images: images.filter((r) => r.startTime < nextBatch).reduce((a, r) => a + r.encodedBodySize, 0),
         }
-      })
+      }, { 1: target(1, 0, 0), 50: target(50, 0, 0) })
       await p.waitForFunction(() => game.playReady !== false)
       const metrics = { startup }
       for (const phase of ['idle', 'lesson', 'drag', 'clear']) {

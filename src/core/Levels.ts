@@ -12,21 +12,21 @@ export const last = names.length
 // Shortest observed booster-free routes from 1024 trials per fixed opening (tools/campaign.ts).
 // prettier-ignore
 export const routeMoves = [
-  2, 2, 4, 3, 4, 4, 4, 5, 5, 6,
-  6, 6, 7, 7, 7, 7, 7, 6, 5, 7,
-  7, 6, 8, 10, 7, 7, 10, 11, 7, 8,
-  9, 10, 11, 8, 9, 11, 14, 14, 11, 8,
-  8, 10, 13, 12, 13, 13, 10, 14, 11, 12,
+  2, 2, 3, 5, 5, 6, 8, 6, 7, 8,
+  5, 7, 7, 6, 7, 9, 6, 8, 8, 9,
+  7, 8, 7, 10, 10, 7, 10, 11, 10, 12,
+  9, 10, 10, 8, 11, 10, 13, 14, 13, 9,
+  12, 13, 13, 11, 13, 13, 14, 13, 12, 19,
 ]
 // Extra turns above the verified route.
 // Tune by opening: the same allowance can have very different effects after a cascade.
 // prettier-ignore
 const allowances = [
-  0, 0, 4, 5, 4, 3, 3, 3, 4, 3,
-  4, 5, 4, 3, 4, 4, 4, 4, 2, 2,
-  6, 3, 5, 4, 6, 3, 3, 4, 2, 5,
-  3, 4, 3, 2, 2, 5, 3, 3, 2, 5,
-  3, 3, 3, 3, 3, 3, 2, 3, 3, 2,
+  0, 0, 5, 4, 5, 4, 4, 3, 4, 4,
+  5, 4, 3, 2, 4, 4, 3, 3, 2, 2,
+  4, 3, 3, 3, 3, 5, 3, 3, 2, 2,
+  4, 4, 2, 2, 4, 4, 2, 3, 2, 6,
+  2, 4, 2, 2, 2, 2, 4, 3, 3, 2,
 ]
 function spareMoves(id: number) {
   return allowances[id - 1]

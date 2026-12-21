@@ -2,6 +2,7 @@ const { chromium } = require('playwright-core')
 const assert = require('node:assert/strict')
 const { pathToFileURL } = require('node:url')
 const fs = require('node:fs')
+const { target } = require('./guide-test.cjs')
 process.chdir(__dirname + '/..')
 const prefix = process.argv[2] || 'vfx'
 const canvas = process.argv.includes('--canvas')
@@ -45,14 +46,16 @@ async function run() {
       )
       return p.screenshot({ path: 'temp/' + prefix + '-' + name + '.png' })
     }
-    for (const [id, slot, x, y, hits, total] of [
-      [1, 1, 375, 725, 8, 8],
-      [1, 2, 498, 479, 8, 16],
-      [12, 0, 211, 807, 15, 15],
-      [18, 0, 211, 561, 16, 16],
-      [21, 1, 375, 725, 8, 16],
+    for (const [id, step, hits, total] of [
+      [1, 0, 8, 8],
+      [1, 1, 16, 24],
+      [3, 0, 15, 15],
+      [13, 0, 16, 16],
+      [17, 0, 28, 28],
+      [11, 0, 16, 24],
     ]) {
-      const column = id === 1 && slot === 2
+      const { from, toX, toY } = target(id, step)
+      const column = id === 1 && step === 1
       const name = column ? '1-column' : String(id)
       if (!column) {
         await click(655, 78)
@@ -62,16 +65,16 @@ async function run() {
       }
       const moves = await p.evaluate(() => game.moves)
       await snap(name + '-ready')
-      await p.mouse.move((145 + slot * 230) * 0.6, 1117 * 0.6)
+      await p.mouse.move(from * 0.6, 1117 * 0.6)
       await p.mouse.down()
-      await p.mouse.move(x * 0.6, y * 0.6, { steps: 6 })
+      await p.mouse.move(toX * 0.6, toY * 0.6, { steps: 6 })
       await p.waitForFunction(() => game.drag?.valid)
       await p.waitForTimeout(130)
       const cells = await p.evaluate(() => game.drag.plan.hit.cells.length)
       assert.equal(cells, hits)
       if (id === 1) {
         const lines = await p.evaluate(() => [game.drag.hit.rows, game.drag.hit.cols, game.drag.clearsBoard])
-        assert.deepEqual(lines, column ? [[], [5], false] : [[4], [], false])
+        assert.deepEqual(lines, column ? [[], [1, 6], false] : [[4], [], false])
       }
       const preview = await snap(name + '-preview')
       if (record) frames.push([preview, 350])
@@ -88,7 +91,7 @@ async function run() {
         let last = 0
         const samples =
           id === 1 ? [14, 22, 29, 36, 45, 54, 65, 80, 102] : [19, 25, 31, 40, 53, 70, 82, 95, 108]
-        const end = id === 1 ? 114 : id === 12 ? 72 : 114
+        const end = id === 3 ? 72 : 114
         for (const frame of record ? Array.from({ length: end / 3 }, (_, j) => 3 * (j + 1)) : samples) {
           await p.evaluate(
             (n) => {
@@ -118,12 +121,12 @@ async function run() {
       console.log(name, state)
       assert.deepEqual(state, [moves - 1, total, 1])
       if (column) {
-        assert.equal(await p.evaluate(() => game.board.filter((c) => c >= 0).length), 7)
+        assert.equal(await p.evaluate(() => game.board.filter((c) => c >= 0).length), 6)
         await snap('ranking')
         await p.reload()
         await connect()
       }
-      if (id === 21) assert.equal(await p.evaluate(() => game.fx.notice.chain), 2)
+      if (id === 11) assert.equal(await p.evaluate(() => game.fx.notice.chain), 2)
     }
     assert.deepEqual(errors, [])
   } finally {

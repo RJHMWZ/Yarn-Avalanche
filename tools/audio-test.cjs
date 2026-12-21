@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright-core')
 const loudness = require('./loudness.cjs')
+const { target } = require('./guide-test.cjs')
 const root = __dirname + '/..'
 
 async function run() {
@@ -41,7 +42,7 @@ async function run() {
     })
     const click = (x, y) => p.mouse.click(x * 0.6, y * 0.6)
     const wait = (phase) => p.waitForFunction((s) => game.phase === s, phase, { timeout: 20000 })
-    await click(84, 83)
+    await click(62, 667)
     await p.waitForFunction(() => window.tap && game.hud.panelAge === 570)
     await click(488, 559)
     await click(488, 559)
@@ -74,10 +75,11 @@ async function run() {
     await drag(375, 375, tray - 115)
     await wait('ready')
     await p.waitForTimeout(200)
-    await drag(375, 375, top + 369 + 104)
+    const first = target(1, 0, top), second = target(1, 1, top)
+    await drag(first.from, first.toX, first.toY)
     await wait('ready')
     assert.deepEqual(await p.evaluate(() => [game.moves, game.knit.total]), [1, 8])
-    await drag(605, 498, top + 123 + 104)
+    await drag(second.from, second.toX, second.toY)
     await wait('ranking')
     await p.waitForTimeout(3300)
     await click(375, 1134)
@@ -99,12 +101,12 @@ async function run() {
     fs.mkdirSync(root + '/temp', { recursive: true })
     fs.writeFileSync(root + '/temp/first-level.webm', Buffer.from(result.data, 'base64'))
     assert(!result.events.includes('CheerPerfect'))
-    assert.equal(result.events.filter((name) => /^Place\d*$/.test(name)).length, 2)
+    assert.equal(result.events.filter((name) => name === 'Twins').length, 2)
     for (const name of [
       'Hello',
       'Invalid',
       'Flip',
-      'Place',
+      'Twins',
       'Fall',
       'Bow',
       'Knit',
@@ -117,11 +119,11 @@ async function run() {
     for (const [level, sound] of [
       [5, 'Twins'],
       [15, 'Twins'],
-      [25, 'Fall'],
+      [11, 'Fall'],
       [40, 'Deal'],
     ]) {
       await click(655, 78)
-      await click(607, 294 + (level / 5 - 1) * 68)
+      await click(143 + 116 * ((level - 1) % 5), 294 + Math.floor((level - 1) / 5) * 68)
       const start = await p.evaluate(() => events.length)
       await click(521, 991)
       await p.waitForFunction(([name, offset]) => events.includes(name, offset), [sound, start], { timeout: 10000 })

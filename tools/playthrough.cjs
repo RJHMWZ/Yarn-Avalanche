@@ -2,13 +2,7 @@ const { chromium } = require('playwright-core'),
   assert = require('node:assert/strict')
 require('./campaign.cjs')
 const paths = require('../temp/routes.json')
-const shapeMap = require('esbuild').buildSync({
-  entryPoints: ['src/board/PieceGenerator.ts'],
-  bundle: true,
-  platform: 'node',
-  outfile: 'temp/shapes.cjs',
-})
-const shapes = require('../temp/shapes.cjs').shapes
+const { shapes } = require('./guide-test.cjs')
 const server = require('./preview.cjs')(0)
 async function run() {
   const browser = await chromium.launch({

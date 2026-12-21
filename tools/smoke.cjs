@@ -2,6 +2,7 @@ const { chromium } = require('playwright-core'),
   start = require('./preview.cjs')
 require('fs').mkdirSync(__dirname + '/../temp', { recursive: true })
 const server = start(0)
+const { target } = require('./guide-test.cjs')
 async function run() {
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -32,9 +33,10 @@ async function run() {
     await page.mouse.click(225, 624)
     await page.waitForTimeout(2100)
     await snap('start')
-    await page.mouse.move(225, 668)
+    const first = target(1), second = target(1, 1)
+    await page.mouse.move(first.from * 0.6, 668)
     await page.mouse.down()
-    await page.mouse.move(225, 435, { steps: 7 })
+    await page.mouse.move(first.toX * 0.6, first.toY * 0.6, { steps: 7 })
     await pause(380)
     await snap('drag')
     await page.mouse.up()
@@ -44,9 +46,9 @@ async function run() {
     await snap('drop')
     await page.waitForFunction(() => scene.getComponent(Yarn.Main).game.phase === 'ready')
     await snap('after-fall')
-    await page.mouse.move(363, 670)
+    await page.mouse.move(second.from * 0.6, 670)
     await page.mouse.down()
-    await page.mouse.move(299, 287, { steps: 7 })
+    await page.mouse.move(second.toX * 0.6, second.toY * 0.6, { steps: 7 })
     await pause(260)
     await snap('column')
     await page.mouse.up()

@@ -12,9 +12,9 @@ assert.equal(rankOf(rivals[0].score + 1), 1)
 import { legal, place, lines, playable } from '../src/board/BoardModel'
 import { resolve } from '../src/board/CascadeSystem'
 import { cheer, combo } from '../src/feedback/ComboSystem'
-import { generate, shapes } from '../src/board/PieceGenerator'
-import { unit, trayLift } from '../src/input/DragController'
-import { layout, slotY } from '../src/ui/Art'
+import { generate, Piece, shapes } from '../src/board/PieceGenerator'
+import { DragController, unit, trayLift } from '../src/input/DragController'
+import { layout, slotY, X, Y } from '../src/ui/Art'
 {
   const oldHeight = layout.trayHeight
   // Measure the rendered corners against the rounded wells in tools/monster.cjs.
@@ -36,22 +36,39 @@ import { layout, slotY } from '../src/ui/Art'
   }
   layout.trayHeight = oldHeight
 }
-import { startLevel } from '../src/core/Levels'
+import { campaign, Mirror } from '../src/core/Campaign'
+import { demoRoutes } from '../src/core/DemoRoutes'
+import { last, nextHand, routeMoves, startLevel } from '../src/core/Levels'
 import { planMove, weaveFor, Weave } from '../src/board/Weave'
 import { resolveMove } from '../src/board/CascadeSystem'
 import { GravitySystem } from '../src/board/GravitySystem'
+import { FirstExperienceController, guideTarget, suggestMove } from '../src/tutorial/FirstExperienceController'
+function finger(piece: Piece, cell: number) {
+  const { w, h } = shapes[piece.shape]
+  return { x: X(cell) + (w - 1) * 41, y: Y(cell) + (h - 1) * 41 + Config.anim.lift }
+}
 {
   const empty = () => Array(64).fill(-1)
   const piece = { shape: 'one', color: 2 }
   const blank: Weave = { direction: 'down', deal: 0 }
-  let lastMirror = 0
-  for (let id = 1; id <= 50; id++) {
+  assert.equal(last, 50)
+  for (let id = 1; id <= last; id++) {
     const { board, hand, level } = startLevel(id)
     const weave = weaveFor(id)
     assert.deepEqual(weaveFor(id, 0), weave)
-    if (id < 5) assert(!weave.mirror && weave.direction === 'down')
-    if (weave.mirror) lastMirror = id
-    if (id >= 5) assert(id - lastMirror <= 2, 'Long gap between mirrors at ' + id)
+    const stage = campaign[id - 1]
+    const pattern = [stage.mirror, ...(stage.cycle || [])]
+    for (let deal = 0; deal < 2 * pattern.length; deal++) {
+      const current = weaveFor(id, deal)
+      const next = pattern[(deal + 1) % pattern.length]
+      assert(current.mirror, 'Missing symmetry at level ' + id)
+      assert.equal(current.deal, deal)
+      assert.equal(current.mirror, pattern[deal % pattern.length])
+      assert.equal(current.nextMirror, current.mirror === next ? undefined : next)
+      assert.equal(current.spinning, stage.gravity === 'spin')
+      const direction = current.spinning ? ['up', 'right', 'down', 'left'][deal % 4] : stage.gravity || 'down'
+      assert.equal(current.direction, direction)
+    }
     // A placement and each subsequent fall can only remove complete lines.
     for (const piece of hand) {
       if (!piece) continue
@@ -59,6 +76,12 @@ import { GravitySystem } from '../src/board/GravitySystem'
         const x = cell % 8, y = cell >> 3
         if (!legal(board, piece, x, y)) continue
         const plan = planMove(board, piece, x, y, weave)
+        const original = place(board, piece, x, y)
+        for (const i of plan.echoes) {
+          assert.equal(original[i], -1, 'Overlapping reflection at level ' + id)
+          original[i] = piece.color
+        }
+        assert.deepEqual(plan.board, original)
         assert.deepEqual(plan.hit, lines(plan.board))
         const result = resolveMove(plan)
         assert(result.board.some(c => c >= 0), 'One-move empty board on ' + id)
@@ -75,14 +98,35 @@ import { GravitySystem } from '../src/board/GravitySystem'
   assert.deepEqual(echo.echoes, [6])
   assert.deepEqual(echo.board.slice(0, 8), [3, 3, -1, -1, -1, -1, 3, 4])
   assert.equal(board[0], -1)
-  for (const mirror of ['cross', 'diagonal', 'anti'] as const) {
+  // Express the expected geometry in board coordinates, independently of the
+  // index arithmetic used in the resolver. Some orbits shrink on a diagonal.
+  const cell = (x: number, y: number) => x + 8 * y
+  const local = (n: number) => (n < 4 ? 3 : 11) - n
+  const images: Record<Mirror, (x: number, y: number) => number[]> = {
+    x: (x, y) => [cell(7 - x, y)],
+    y: (x, y) => [cell(x, 7 - y)],
+    diagonal: (x, y) => [cell(y, x)],
+    anti: (x, y) => [cell(7 - y, 7 - x)],
+    point: (x, y) => [cell(7 - x, 7 - y)],
+    cross: (x, y) => [cell(7 - x, y), cell(x, 7 - y), cell(7 - x, 7 - y)],
+    saltire: (x, y) => [cell(y, x), cell(7 - y, 7 - x), cell(7 - x, 7 - y)],
+    pinwheel: (x, y) => [cell(7 - y, x), cell(7 - x, 7 - y), cell(y, 7 - x)],
+    twinX: (x, y) => [cell(local(x), y)],
+    twinY: (x, y) => [cell(x, local(y))],
+  }
+  for (const mirror of Object.keys(images) as Mirror[]) {
     for (let i = 0; i < 64; i++) {
       const x = i % 8, y = i >> 3
-      const cells = mirror === 'cross'
-        ? [7 - x + y * 8, x + (7 - y) * 8, 63 - i]
-        : [mirror === 'diagonal' ? y + 8 * x : 7 - y + 8 * (7 - x)]
+      const cells = new Set(images[mirror](x, y))
+      cells.delete(i)
       const reflected = planMove(empty(), piece, x, y, { ...blank, mirror })
-      assert.deepEqual(reflected.echoes, cells.filter(n => n !== i))
+      assert.equal(reflected.echoes.length, cells.size)
+      assert.deepEqual(new Set(reflected.echoes), cells)
+      const blocked = empty()
+      for (const j of cells) blocked[j] = 4
+      const placed = planMove(blocked, piece, x, y, { ...blank, mirror })
+      assert.deepEqual(placed.echoes, [])
+      assert.deepEqual(placed.board, place(blocked, piece, x, y))
     }
   }
   // Straddling a seam must not double-count a reflection or overwrite a previous move.
@@ -92,20 +136,6 @@ import { GravitySystem } from '../src/board/GravitySystem'
   assert.deepEqual(crossed.echoes, [60])
   assert.equal(crossed.board[59], 1)
   assert.equal(crossed.board.filter(c => c >= 0).length, 4)
-  for (const [id, slot, x, y, copies, cleared] of [
-    [5, 1, 1, 3, 4, 16],
-    [9, 1, 3, 1, 4, 16],
-    [12, 0, 1, 5, 2, 15],
-    [15, 0, 1, 3, 2, 15],
-    [18, 0, 1, 2, 6, 16],
-    [50, 1, 1, 2, 12, 24],
-  ]) {
-    const { board, hand } = startLevel(id)
-    const plan = planMove(board, hand[slot], x, y, weaveFor(id))
-    assert.equal(plan.echoes.length, copies)
-    assert.equal(plan.hit.cells.length, cleared)
-    assert.equal(resolveMove(plan).rounds[0].hit, plan.hit)
-  }
   const falling = empty()
   falling[0] = 2
   falling[8] = 3
@@ -136,43 +166,120 @@ import { GravitySystem } from '../src/board/GravitySystem'
     })
   }
 }
-import { FirstExperienceController, guideTarget, suggestMove } from '../src/tutorial/FirstExperienceController'
 {
-  const mirrors = { 5: 'x', 9: 'y', 12: 'diagonal', 15: 'anti', 18: 'cross' }
-  const gravity = { 21: 'up', 25: 'left', 30: 'right', 40: 'up' }
-  for (let id = 3; id <= 50; id++) {
+  // First guided placement, number of reflected cells, and clear sizes by cascade.
+  const lessons: Record<number, [Mirror, number, number[]]> = {
+    1: ['x', 2, [8]],
+    2: ['y', 2, [8]],
+    3: ['diagonal', 3, [15]],
+    5: ['anti', 2, [15]],
+    11: ['point', 3, [16, 8]],
+    13: ['cross', 6, [16]],
+    15: ['saltire', 6, [28]],
+    17: ['pinwheel', 6, [28]],
+    21: ['twinX', 2, [8]],
+    23: ['twinY', 2, [8]],
+    31: ['x', 2, [8]],
+    40: ['point', 2, [28]],
+  }
+  for (let id = 1; id <= last; id++) {
     const { board, hand } = startLevel(id)
     const weave = weaveFor(id)
     const tutorial = new FirstExperienceController(id, board, hand, weave)
-    assert.equal(tutorial.scripted, id in mirrors || id in gravity, 'Guide for level ' + id)
+    assert.equal(tutorial.scripted, id in lessons, 'Guide for level ' + id)
     if (!tutorial.scripted) continue
     const { slot, x, y } = tutorial.target
+    const [mirror, copies, cleared] = lessons[id]
+    assert.equal(weave.mirror, mirror)
     assert(legal(board, hand[slot], x, y))
     assert.deepEqual(tutorial.lesson, planMove(board, hand[slot], x, y, weave))
-    assert(tutorial.lesson.hit.cells.length > 0)
-    if (id in mirrors) {
-      assert.equal(weave.mirror, mirrors[id])
-      assert.equal(weave.direction, 'down')
-      assert(tutorial.lesson.echoes.every(cell => tutorial.lesson.hit.cells.includes(cell)))
-    } else {
-      assert(!weave.mirror)
-      assert.equal(weave.direction, gravity[id])
-      assert.equal(weave.spinning, id === 40)
-      if (id === 40) assert.equal(hand.filter(Boolean).length, 1)
-      const { rounds } = resolveMove(tutorial.lesson)
-      assert.deepEqual(rounds.map(r => r.hit.cells.length), [8, 8])
-      const distances = rounds[0].drop.moves.map(({ from, to }) =>
-        id === 25 ? from % 8 - to % 8 : id === 30 ? to % 8 - from % 8 : (from >> 3) - (to >> 3),
-      )
+    const { echoes, hit } = tutorial.lesson
+    assert.equal(echoes.length, copies)
+    assert(echoes.every(cell => hit.cells.includes(cell)), 'Guide must clear its reflections at level ' + id)
+    const { rounds } = resolveMove(tutorial.lesson)
+    assert.deepEqual(rounds.map(r => r.hit.cells.length), cleared)
+    assert.equal(rounds[0].hit, hit)
+    // Either gap produces the taught board. A legal placement elsewhere must still return.
+    if (id <= 2) {
+      const piece = hand[slot]
+      const opposite = finger(piece, id === 1 ? 5 + 4 * 8 : 3 + 5 * 8)
+      assert.deepEqual(tutorial.snap(piece, opposite.x, opposite.y), opposite)
+      const row = id === 1 ? 7 : 0
+      assert(legal(board, piece, 0, row))
+      const other = finger(piece, row * 8)
+      assert.equal(tutorial.snap(piece, other.x, other.y), null)
+    }
+    if (id === 31 || id === 40) assert.equal(hand.filter(Boolean).length, 1)
+    if (id === 40) {
+      assert.equal(weave.direction, 'up')
+      assert(weave.spinning)
+      const distances = rounds[0].drop.moves.map(({ from, to }) => (from >> 3) - (to >> 3))
       assert(distances.every(d => d >= 0) && distances.some(d => d >= 2))
     }
     const blocked = board.slice()
-    blocked[y * 8 + x] = 0
+    blocked[y * 8 + x + shapes[hand[slot].shape].offsets[0]] = 0
     assert(!new FirstExperienceController(id, blocked, hand, weave).scripted)
-    assert.equal(guideTarget(id, 1), null)
+    assert.equal(guideTarget(id, id <= 2 ? 2 : 1), null)
     tutorial.dismiss()
     assert(!tutorial.scripted && !tutorial.target && !tutorial.lesson)
   }
+}
+// Replay the same packed slot/cell sequence as the in-game demo. The final
+// placement of a tray must finish every cascade before the rule changes.
+assert.equal(demoRoutes.length, last)
+for (const [index, route] of demoRoutes.entries()) {
+  const id = index + 1
+  const game = startLevel(id)
+  const trays: Weave[] = [weaveFor(id)]
+  let collected = 0
+  assert.equal(route.length, routeMoves[index], 'Stale demo route at level ' + id)
+  assert(route.length <= game.level.moves, 'Demo exceeds move limit at level ' + id)
+  for (const [step, packed] of route.entries()) {
+    assert(collected < game.level.goal, 'Moves after win at level ' + id)
+    if (!game.hand.some(Boolean)) {
+      game.hand = nextHand(game.level, game.rng, trays.length)
+      trays.push(weaveFor(id, trays.length))
+    }
+    const weave = trays[trays.length - 1]
+    const slot = packed >> 6, x = packed & 7, y = (packed >> 3) & 7
+    const target = guideTarget(id, step)
+    if (target) assert.deepEqual({ slot, x, y }, target)
+    const piece = game.hand[slot]
+    assert(piece && legal(game.board, piece, x, y), 'Illegal demo move at level ' + id + ', step ' + step)
+    const drag = new DragController(piece, slot, 0, game.board, weave)
+    const point = finger(piece, x + 8 * y)
+    assert(drag.move(point.x, point.y))
+    assert.deepEqual(drag.plan, planMove(game.board, piece, x, y, weave))
+    const result = resolveMove(drag.plan)
+    game.board = result.board
+    game.hand[slot] = null
+    for (const round of result.rounds) {
+      assert.deepEqual(round.weave, weave)
+      collected += round.hit.cells.length
+    }
+  }
+  assert(collected >= game.level.goal, 'Demo stopped early at level ' + id)
+  const stage = campaign[index]
+  if (stage.cycle) assert(trays.length > stage.cycle.length, 'Incomplete symmetry cycle at level ' + id)
+  if (id === 31) assert.deepEqual(trays.slice(0, 2).map(t => t.mirror), ['x', 'y'])
+  if (stage.gravity === 'spin') {
+    assert.deepEqual(trays.slice(0, 4).map(t => t.direction), ['up', 'right', 'down', 'left'])
+  }
+  if (id === 50) {
+    assert.deepEqual(trays.slice(0, 5).map(t => t.mirror), ['x', 'y', 'diagonal', 'pinwheel', 'saltire'])
+  }
+}
+// Straddle the partition to stitch both halves on 22 and 24. On 50 the
+// familiar left/right reflection fills both eyes and triggers a second clear.
+for (const [id, slot, x, y, copies, cleared] of [
+  [22, 0, 2, 4, 4, [8, 16]],
+  [24, 1, 0, 2, 3, [8]],
+  [50, 0, 1, 2, 4, [16, 16]],
+] as const) {
+  const { board, hand } = startLevel(id)
+  const plan = planMove(board, hand[slot], x, y, weaveFor(id))
+  assert.equal(plan.echoes.length, copies)
+  assert.deepEqual(resolveMove(plan).rounds.map(r => r.hit.cells.length), cleared)
 }
 {
   const board = Array(64).fill(0)
@@ -203,31 +310,41 @@ for (const id of [1, 2, 3]) {
   for (let step = 0; step < steps; step++) {
     const { slot, x, y } = guideTarget(id, step)
     assert.deepEqual(tutorial.target, { slot, x, y })
+    assert(tutorial.scripted)
+    assert.deepEqual(tutorial.lesson, planMove(game.board, game.hand[slot], x, y, weaveFor(id)))
+    const { hit, echoes } = tutorial.lesson
+    // In each opening the mirror itself must add at least one completed line.
+    if (step === 0) assert(hit.count > lines(place(game.board, game.hand[slot], x, y)).count)
     if (id === 1) {
-      assert.equal(tutorial.scripted, true)
-      assert.equal(game.level.goal, 16)
-      assert.equal(game.level.moves, 2)
-      assert.equal(legal(game.board, game.hand[2], 5, 0), step === 1)
-      assert.deepEqual(tutorial.lesson.hit.rows, step === 0 ? [4] : [])
-      assert.deepEqual(tutorial.lesson.hit.cols, step === 1 ? [5] : [])
+      assert.equal(legal(game.board, game.hand[2], 1, 0), step === 1)
+      assert.deepEqual(hit.rows, step === 0 ? [4] : [])
+      assert.deepEqual(hit.cols, step === 1 ? [1, 6] : [])
+      assert.deepEqual(echoes, step === 0 ? [38, 37] : [6, 14])
+    } else if (id === 2) {
+      assert.deepEqual(hit.cols, step === 0 ? [3] : [])
+      assert.deepEqual(hit.rows, step === 1 ? [7] : [])
+      assert.deepEqual(echoes, step === 0 ? [51, 43] : [7])
+    } else {
+      assert.deepEqual(echoes, [5, 13, 21])
     }
-    const result = resolve(place(game.board, game.hand[slot], x, y))
+    const result = resolveMove(tutorial.lesson)
     game.hand[slot] = null
     game.board = result.board
     tutorial.advance(game.board, game.hand, result.weave)
     const sizes = result.rounds.map((r) => r.hit.cells.length)
     collected += sizes.reduce((a, b) => a + b, 0)
-    if (id === 1) {
-      assert.deepEqual(sizes, [8])
-      assert.equal(game.board.filter(c => c >= 0).length, step === 0 ? 12 : 7)
-      assert(!result.rounds[0].reward.empty)
-    }
-    if (id === 2) assert.deepEqual(sizes, step === 0 ? [8, 8] : [8])
+    if (id === 1) assert.deepEqual(sizes, step === 0 ? [8] : [16])
+    if (id === 2) assert.deepEqual(sizes, step === 0 ? [8] : [8, 8])
+    if (id <= 2) assert(game.board.some(c => c >= 0))
     if (id === 3) assert(playable(game.board, game.hand))
   }
   assert.equal(guideTarget(id, steps), null)
   assert.equal(tutorial.target, null)
-  assert.equal(collected >= game.level.goal, id < 3)
+  assert(!tutorial.scripted)
+  if (id < 3) {
+    assert.equal(game.level.moves, 2)
+    assert.equal(collected, game.level.goal)
+  } else assert(collected < game.level.goal)
 }
 // Row scissors and the yarn ball follow the same conservation rule as a placed piece.
 for (const tool of [4, { center: 27 }]) {
@@ -242,10 +359,11 @@ const { board: start, hand } = startLevel(3),
   { x, y, slot } = guideTarget(3, 0)
 assert.equal(lines(start).count, 0)
 assert(legal(start, hand[slot], x, y))
-const b = place(start, hand[slot], x, y)
-assert.deepEqual(lines(b).cols, [3])
-assert.deepEqual(lines(b).rows, [4])
-const demo = resolve(b)
+const openingPlan = planMove(start, hand[slot], x, y, weaveFor(3))
+const b = openingPlan.board
+assert.deepEqual(lines(b).cols, [5])
+assert.deepEqual(lines(b).rows, [5])
+const demo = resolveMove(openingPlan)
 assert.deepEqual(
   demo.rounds.map((a) => a.hit.cells.length),
   [15],
@@ -271,7 +389,7 @@ for (const p of hand) {
   assert(playable(start, [p]))
   for (let i = 0; i < 64; i++) {
     if (!legal(start, p, i % 8, i >> 3)) continue
-    const alt = resolve(place(start, p, i % 8, i >> 3))
+    const alt = resolveMove(planMove(start, p, i % 8, i >> 3, weaveFor(3)))
     assert.equal(lines(alt.board).count, 0)
   }
 }
@@ -427,17 +545,17 @@ assert(!playable(gate.board, [gate.hand[0]]))
 const opened = resolveMove(planMove(gate.board, gate.hand[2], 3, 0, weaveFor(34)))
 assert(playable(opened.board, [gate.hand[0]]))
 
-// The first independent puzzle must require a setup, even with the single stitch.
+// The first independent puzzle must require a setup even with the reflection.
 const setup = startLevel(4)
+const weave = weaveFor(4)
 for (const p of setup.hand) {
   for (let cell = 0; cell < 64; cell++) {
     const x = cell % 8, y = cell >> 3
-    if (legal(setup.board, p, x, y)) assert.equal(lines(place(setup.board, p, x, y)).count, 0)
+    if (legal(setup.board, p, x, y)) assert.equal(planMove(setup.board, p, x, y, weave).hit.count, 0)
   }
 }
 
 // An idle player should see a useful setup, then a clear on the newly opened line.
-const weave = weaveFor(4)
 for (let i = 0; i < 2; i++) {
   const { slot, cell } = suggestMove(setup.board, setup.hand, weave)
   const move = planMove(setup.board, setup.hand[slot], cell % 8, cell >> 3, weave)

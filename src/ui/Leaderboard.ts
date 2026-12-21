@@ -157,6 +157,7 @@ class RankBanner {
   constructor(
     parent: Laya.Sprite,
     private rising: boolean,
+    private currentRank = 0,
   ) {
     const n = (this.node = layer(parent))
     pic(n.graphics, 'halo', 0, 0, 835, 203, 0.84, '#fa398c')
@@ -175,6 +176,7 @@ class RankBanner {
     }
     this.trim = layer(n)
     this.word = layer(n)
+    if (currentRank) caption(this.word, 0, -4, 54, 'Rank ' + formatScore(currentRank), gold, 5)
     this.digits = layer(n)
     this.sheen = layer(n)
     pic(this.sheen.graphics, 'shine', 0, 0, 51)
@@ -185,6 +187,7 @@ class RankBanner {
     const w = this.word.graphics
     g.clear()
     w.clear()
+    if (this.currentRank) return
     if (!this.rising) return pic(w, 'champion', 0, -2, 366, 94)
     if (!count) return pic(w, 'rankUp', 0, -2, 314, 105)
     const chars = String(count)
@@ -255,6 +258,7 @@ export class Leaderboard {
     private reduced = false,
     private quality = 2,
     private haptics = true,
+    readonly fromHome = false,
   ) {
     this.start = this.lastRank = rankOf(before)
     this.end = rankOf(before + points)
@@ -274,9 +278,10 @@ export class Leaderboard {
     for (let i = 0; i < 8; i++) this.rows.push(new Entry(n))
     this.wake = layer(n)
     this.player = new Entry(n, 0, true)
-    this.banner = new RankBanner(n, this.start > this.end)
+    const showRank = fromHome && this.start === this.end && this.end !== 1
+    this.banner = new RankBanner(n, this.start > this.end, showRank ? this.end : 0)
     pic(g, 'patch0', 375, continueY, 456, 122)
-    caption(n, 375, continueY - 6, 46, 'Continue', white, 4)
+    caption(n, 375, continueY - 6, 46, fromHome ? 'Close' : 'Continue', white, 4)
     this.jumper = layer(n)
     pic(this.jumper.graphics, 'halo', 0, 0, 250, 250, 1, '#ffcf39')
     pic(this.jumper.graphics, 'toy' + avatar, 0, 0, 166)
@@ -301,6 +306,8 @@ export class Leaderboard {
     return Math.abs(x - 375) < 222 && Math.abs(y - continueY) < 65
   }
   draw(t: number) {
+    // Open directly on the settled standings, retaining the idle stage animation.
+    if (this.fromHome) t += landing + 1500
     const moving = !this.reduced
     const rise = this.start - this.end
     const promote = rise > 0 && this.end <= 3
@@ -327,7 +334,7 @@ export class Leaderboard {
       this.halfway = true
       this.audio.play('Stars2')
     }
-    if (!this.landed && t >= landing) {
+    if (!this.fromHome && !this.landed && t >= landing) {
       this.landed = true
       this.lastRank = rank
       this.audio.play(diff ? 'Stars3' : 'Stars1')

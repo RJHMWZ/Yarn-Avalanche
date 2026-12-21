@@ -1,6 +1,7 @@
 const fs = require('node:fs'),
   assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')
+const { target } = require('./guide-test.cjs')
 process.chdir(require('node:path').resolve(__dirname, '..'))
 fs.mkdirSync('temp', { recursive: true })
 const server = require('./preview.cjs')(0)
@@ -52,11 +53,11 @@ async function run() {
     for (let i = 0; i < 5; i++) {
       // Keep five pickup samples, ending with both successful drags.
       if (i === 4) await page.waitForFunction(() => game.phase === 'ready' && game.knit.total === 8)
-      await page.mouse.move(i === 4 ? 363 : 225, 670)
+      const { from, toX, toY } = target(1, i === 4 ? 1 : 0)
+      await page.mouse.move(from * 0.6, 670)
       await page.mouse.down()
       await page.waitForTimeout(120)
-      if (i === 3) await page.mouse.move(225, 435, { steps: 5 })
-      if (i === 4) await page.mouse.move(299, 287, { steps: 5 })
+      if (i >= 3) await page.mouse.move(toX * 0.6, toY * 0.6, { steps: 5 })
       await page.mouse.up()
       await page.waitForFunction(() => !game.drag)
     }

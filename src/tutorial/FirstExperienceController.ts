@@ -13,7 +13,7 @@ import { tension } from '../input/PlacementPreview'
 
 // Times in the repeating gesture. Leave a pause between landing and the first fall.
 const landedAt = 1410
-const fallAt = landedAt + 540
+const fallAt = landedAt + 1130
 const mirrorEnd = 2740
 
 export function guideTarget(level: number, step: number) {
@@ -95,6 +95,7 @@ export class FirstExperienceController {
   lesson: Plan = null
   private fall: DropView = null
   private copies: { from: number; to: number }[] = []
+  private landings: { x: number; y: number }[] = []
   demonstration: Plan = null
   target: ReturnType<typeof guideTarget>
   constructor(
@@ -115,13 +116,14 @@ export class FirstExperienceController {
     this.lesson = null
     this.fall = null
     this.copies = []
+    this.landings = []
   }
   private setStep(step: number, board: Board, hand: Piece[], weave: Weave) {
     this.dismiss()
     this.step = step
     this.hintDelay = this.level === 1 && step === 1 ? 3000 : 0
     this.target = guideTarget(this.level, step)
-    if (this.target && this.level !== 3 && (step === 0 || this.level === 1)) {
+    if (this.target) {
       const { slot, x, y } = this.target
       const p = hand[slot]
       // A custom opening must never leave the player locked to an impossible move.
@@ -131,6 +133,14 @@ export class FirstExperienceController {
       }
       const origin = x + y * 8
       this.lesson = planMove(board, p, x, y, weave)
+      // Either side of a gap is a valid answer if it produces exactly the
+      // taught board. Cache equivalent placements once, outside the drag loop.
+      for (let cell = 0; cell < 64; cell++) {
+        const x = cell % 8, y = cell >> 3
+        if (!legal(board, p, x, y)) continue
+        const plan = planMove(board, p, x, y, weave)
+        if (plan.board.every((v, i) => v === this.lesson.board[i])) this.landings.push({ x, y })
+      }
       if (weave.mirror) {
         // Trace each stitch to its own reflection, including the three copies at a crossing.
         for (const offset of shapes[p.shape].offsets) {
@@ -138,12 +148,23 @@ export class FirstExperienceController {
             if (this.lesson.echoes.indexOf(to) >= 0) this.copies.push({ from: origin + offset, to })
           }
         }
-      } else if (this.level !== 1) {
-        addHead(board, this.lesson.board, p, origin)
+      }
+      if (weave.spinning) {
+        addHead(board, this.lesson.board, p, origin, this.lesson.echoes[0])
         const first = resolveMove(this.lesson).rounds[0]
         if (first) this.fall = new DropView(first)
       }
     }
+  }
+  snap(piece: Piece, mx: number, my: number) {
+    const shape = shapes[piece.shape]
+    for (const { x, y } of this.landings) {
+      const cx = 47 + (x + shape.w / 2) * 82
+      const cy = layout.top + (y + shape.h / 2) * 82
+      if (Math.abs(mx - cx) < 70 && my >= cy - 26 && my <= cy + Config.anim.lift + 54)
+        return { x: cx, y: cy + Config.anim.lift }
+    }
+    return null
   }
   retry() {
     this.hintDelay = 0
@@ -154,7 +175,7 @@ export class FirstExperienceController {
     this.demonstration = null
   }
   get scripted() {
-    return (this.level <= 2 && !!this.target) || !!this.lesson
+    return !!this.lesson
   }
   private showCopies(g: G, progress: number, pulse: number) {
     const u = progress * progress * (3 - 2 * progress)
@@ -167,8 +188,20 @@ export class FirstExperienceController {
       if (!u) continue
       const dx = x - X(from),
         dy = y - Y(from)
-      const px = X(from) + dx * u,
+      let px = X(from) + dx * u,
         py = Y(from) + dy * u
+      const mirror = this.lesson.weave.mirror
+      if (mirror === 'point' || mirror === 'pinwheel') {
+        // Rotate around the same pivot as the board marker. Keep the three
+        // copies equally spaced at the end of the gesture.
+        const ox = 375, oy = layout.top + 328
+        const start = Math.atan2(Y(from) - oy, X(from) - ox)
+        const end = Math.atan2(y - oy, x - ox)
+        const theta = start + ((end - start + 2 * Math.PI) % (2 * Math.PI)) * u
+        const radius = Math.hypot(X(from) - ox, Y(from) - oy)
+        px = ox + radius * Math.cos(theta)
+        py = oy + radius * Math.sin(theta)
+      }
       if (u < 1) {
         const tail = Math.min(u, 64 / Math.hypot(dx, dy), (1 - u) * 4)
         g.drawLine(px - dx * tail, py - dy * tail, px, py, '#91ffff', 5)
@@ -212,20 +245,21 @@ export class FirstExperienceController {
       f = u * u * (3 - 2 * u)
     const copy = reduced ? 1 : clamp((t - landedAt) / 520)
     const placed = this.copies.length ? copy === 1 : t >= landedAt
-    const arrived = !dragging && (reduced || (placed && (!!this.fall || t < mirrorEnd)))
+    const release = this.fall ? fallAt : mirrorEnd
+    const arrived = !dragging && (reduced || (placed && t < release))
     this.demonstration = arrived ? this.lesson : null
     // Keep the frame, the goal and the pause button readable. The board alone recedes.
-    if (this.level === 1) {
-      // Highlight the whole line, so the opening has a visible purpose.
-      const row = this.lesson.hit.rows.length > 0
-      const x = row ? 47 : cx - 41,
-        y = row ? cy - 41 : layout.top
-      g.drawRoundRect(x, y, row ? 656 : 82, row ? 82 : 656, 12, 12, 12, 12, '#ffdb661a', '#ffdf7b', 3)
+    if (this.level <= 3) {
+      // Show the lines made by both the original and the copy.
+      const highlight = (x: number, y: number, w: number, h: number) =>
+        g.drawRoundRect(x, y, w, h, 12, 12, 12, 12, '#ffdb661a', '#ffdf7b', 3)
+      for (const row of this.lesson.hit.rows) highlight(47, layout.top + row * 82, 656, 82)
+      for (const col of this.lesson.hit.cols) highlight(47 + col * 82, layout.top, 82, 656)
       if (arrived) tension(overlay, this.lesson.hit, reduced ? 180 : t - landedAt)
     } else {
       g.drawRoundRect(47, layout.top, 656, 656, 18, 18, 18, 18, dragging ? '#0d072a55' : '#0d072a91')
     }
-    if (this.copies.length) this.showCopies(g, dragging || t >= mirrorEnd ? 0 : copy, pulse)
+    if (this.copies.length && t < release) this.showCopies(g, dragging ? 0 : copy, pulse)
     if (arrived) {
       for (const i of this.lesson.hit.cells) {
         pic(g, 'halo', X(i), Y(i), 99, 99, 0.46, '#ffdb66')
@@ -260,7 +294,6 @@ export class FirstExperienceController {
     g.restore()
     const px = sx + dx * f,
       py = sy + dy * f
-    const release = this.fall ? fallAt : mirrorEnd
     if (f > 0 && t < release) {
       const size = unit(piece) + (82 - unit(piece)) * f
       overlay.save()
@@ -276,14 +309,14 @@ export class FirstExperienceController {
     if (this.fall && t > fallAt) this.showFall(overlay, t - fallAt, cycle - t)
   }
   draw(g: G, overlay: G, piece: Piece, dt: number, reduced: boolean, dragging: boolean) {
-    if (!this.target || !piece) return 0
+    if (!this.target || !this.lesson || !piece) return 0
     // Give the player time to recognise the column before tracing the answer.
     if (this.hintDelay > 0) {
       this.hintDelay -= dt
       return dragging ? 0 : reduced ? 0.7 : 0.7 + 0.25 * Math.cos(this.hintDelay / 220)
     }
     if (!dragging) this.time += dt
-    const { slot, x, y } = this.target
+    const { x, y } = this.target
     const shape = shapes[piece.shape]
     const left = 47 + 82 * x,
       top = layout.top + 82 * y
@@ -292,8 +325,8 @@ export class FirstExperienceController {
     const cx = left + width / 2,
       cy = top + height / 2
     const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.cos(this.time / 205)
-    if (this.lesson) this.showLesson(g, overlay, piece, cx, cy, pulse, reduced, dragging)
-    if (this.lesson) {
+    this.showLesson(g, overlay, piece, cx, cy, pulse, reduced, dragging)
+    {
       // Trace the four corners of the first hole, keeping the lesson hand above the light.
       const t = reduced ? 0 : this.time * 0.004
       for (let j = 0; j < 4; j++) {
@@ -326,32 +359,6 @@ export class FirstExperienceController {
     g.restore()
     pic(g, 'shine', left + width, top, 25 + pulse * 17)
     if (dragging) return 0
-    if (this.lesson) return 0.55 + 0.45 * pulse
-    const t = (this.time - Config.anim.hint) % 2330
-    if (!reduced && t > 0 && t < 1980) {
-      const u = clamp((t - 245) / 1030)
-      const f = u * u * (3 - 2 * u)
-      const px = slotX(slot) + (cx - slotX(slot)) * f
-      // A dashed trail follows the gesture and disappears before the hand lifts.
-      if (this.level < 3 && f > 0 && f < 1) {
-        for (let j = 1; j <= 7; j++) {
-          const u = f - j * 0.046
-          if (u <= 0) break
-          const x = slotX(slot) + (cx - slotX(slot)) * u,
-            y = slotY() + (cy - slotY()) * u
-          overlay.drawLine(x, y, x + (cx - slotX(slot)) * 0.021, y + (cy - slotY()) * 0.021, '#ffeab1', 5)
-        }
-      }
-      const py = slotY() + (cy - slotY()) * f
-      const alpha = clamp(t / 140) * clamp((1980 - t) / 340)
-      if (f > 0) {
-        overlay.save()
-        overlay.alpha(alpha * 0.72)
-        drawPiece(overlay, piece, px, py, unit(piece) + (82 - unit(piece)) * f, 0)
-        overlay.restore()
-      }
-      pic(overlay, 'hand', px + 14, py + 34 + Config.anim.lift * f, 88, 103, alpha)
-    }
-    return 0.45 + 0.55 * pulse
+    return 0.55 + 0.45 * pulse
   }
 }

@@ -131,6 +131,7 @@ export class GameController {
   private playReady = false
   private loadingPlay = false
   private pendingLevel = 0
+  private pendingRanking = false
   private pendingDebug: DebugAction
   private async warmPlay() {
     if (this.loadingPlay || this.playReady) return
@@ -140,6 +141,7 @@ export class GameController {
       this.playReady = true
     } catch (err) {
       this.pendingLevel = 0
+      this.pendingRanking = false
       this.pendingDebug = null
       console.error(err)
     } finally {
@@ -311,7 +313,7 @@ export class GameController {
     this.tools.layout()
     const g = this.bg.graphics
     g.clear()
-    pic(g, this.phase === 'home' ? 'cloth' : 'fur', w / 2, h / 2, (h * 750) / 1334, h)
+    pic(g, this.phase === 'home' || this.ranking?.fromHome ? 'cloth' : 'fur', w / 2, h / 2, (h * 750) / 1334, h)
     const bars = this.borders.graphics
     bars.clear()
     if (this.margin > 0) {
@@ -407,7 +409,7 @@ export class GameController {
     }
   }
   private down(e: Laya.Event) {
-    if (this.hidden || this.pendingLevel) return
+    if (this.hidden || this.pendingLevel || this.pendingRanking) return
     if (e.stageX < this.margin || e.stageX > Laya.stage.width - this.margin) return
     if (this.rewards.pending) {
       // Allow a restart to abandon an unanswered local provider.
@@ -424,7 +426,7 @@ export class GameController {
       y = (e.stageY - this.root.y) / this.root.scaleY
     const py = y - layout.mid
     if (this.phase === 'ranking') {
-      if (this.elapsed >= 360 && this.ranking.closeAt(x, py)) this.closeRanking()
+      if ((this.ranking.fromHome || this.elapsed >= 360) && this.ranking.closeAt(x, py)) this.closeRanking()
       return
     }
     if (this.debug && !this.paused && e.touchId !== autoTouch) {
@@ -467,8 +469,10 @@ export class GameController {
       return
     }
     if (this.phase === 'home') {
-      if (Math.hypot(x - 84, py - 83) < 60) this.pause()
-      else if (Math.abs(x - 375) < 252 && Math.abs(py - this.journey.playY) < 67) this.restart()
+      const control = this.journey.homeControl(x, py)
+      if (control === 'settings') this.pause()
+      else if (control === 'ranking') this.openHomeRanking()
+      else if (control === 'play') this.restart()
       return
     }
     if (this.phase === 'win' || this.phase === 'over') {
@@ -503,7 +507,7 @@ export class GameController {
     if (this.phase !== 'ready' && !this.settling) return
     let board = this.board
     if (this.settling) {
-      // Let the column form before accepting the second gesture in the opening lesson.
+      // Let both columns form before accepting the second gesture in the opening lesson.
       if (this.level.id === 1) return
       if (this.drag || !this.moves || Math.abs(y - layout.tray) > layout.trayHeight / 2) return
       const remaining = this.rounds.slice(this.roundIndex + (this.phase === 'drop' ? 1 : 0))
@@ -644,11 +648,9 @@ export class GameController {
       y = (e.stageY - this.root.y) / this.root.scaleY
     const target = this.tutorial.target
     if (this.tutorial.scripted && target) {
-      const shape = shapes[d.piece.shape]
-      const cx = 47 + (target.x + shape.w / 2) * 82
-      const cy = layout.top + (target.y + shape.h / 2) * 82
-      if (Math.abs(x - cx) < 70 && y >= cy - 26 && y <= cy + Config.anim.lift + 54) {
-        if (d.move(cx, cy + Config.anim.lift)) this.audio.play('Snap')
+      const landing = this.tutorial.snap(d.piece, x, y)
+      if (landing) {
+        if (d.move(landing.x, landing.y)) this.audio.play('Snap')
       } else d.move(x, y, false)
     } else if (d.move(x, y)) this.audio.play('Snap')
   }
@@ -819,7 +821,32 @@ export class GameController {
     this.enter('revive')
     this.audio.play('Revive')
   }
+  private openHomeRanking() {
+    // The podium and monster atlas load in the background after home appears.
+    if (!this.playReady) {
+      this.pendingRanking = true
+      this.warmPlay()
+      return
+    }
+    this.pendingRanking = false
+    const { lastWin, rankScore, cleared, reduced, quality } = this.save.data
+    const before = lastWin?.before ?? rankScore
+    const avatar = lastWin?.level ?? Math.max(1, cleared)
+    this.enter('ranking')
+    this.journey.reset('ranking')
+    this.ranking = new Leaderboard(
+      this.journey.node, before, rankScore - before, avatar, this.audio, reduced, quality, false, true,
+    )
+    this.audio.play('Button')
+  }
   private closeRanking() {
+    if (this.ranking.fromHome) {
+      this.ranking = null
+      this.enter('home')
+      this.journey.home()
+      this.audio.play('Button')
+      return
+    }
     this.session.log('ranking_close', String(Math.round(this.elapsed)))
     if (this.level.id < last) this.session.log('next_available')
     this.session.flush()
@@ -841,6 +868,7 @@ export class GameController {
       d.stars[id - 1] = Math.max(d.stars[id - 1], stars)
       this.score = id % 5 === 0 ? Config.winPoints.special : Config.winPoints.normal
       const before = d.rankScore
+      d.lastWin = { level: id, before }
       d.best = Math.max(d.best, this.score)
       d.rankScore += this.score
       this.hud.setScore(d.rankScore)
@@ -865,6 +893,7 @@ export class GameController {
   }
   private tick() {
     if (this.hidden || this.debug?.opened) return
+    if (this.pendingRanking && this.playReady) this.openHomeRanking()
     if (this.pendingLevel && this.playReady) {
       const action = this.pendingDebug
       this.pendingDebug = null
@@ -1169,7 +1198,10 @@ export class GameController {
     }
     if (this.settling && !dragging) {
       // A new tray can already be ready for buffered input while the old one is still falling.
-      drawWeave(f, this.rounds[this.roundIndex].weave, null, this.now, reduced, false)
+      drawWeave(f, this.rounds[this.roundIndex].weave, null, this.now, reduced, false, {
+        g: b,
+        weave: this.weave,
+      })
     } else if (
       face === 'tiles' &&
       (intro || dragging || placing || phase === 'ready' || phase === 'return' || phase === 'tool')

@@ -7,6 +7,7 @@ function freshData() {
     stars: Array(50).fill(0) as number[],
     best: 0,
     rankScore: 0,
+    lastWin: null as { level: number; before: number } | null,
     music: true,
     guide: false,
     shake: true,

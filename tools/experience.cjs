@@ -3,6 +3,7 @@ const { chromium } = require('playwright-core'),
   fs = require('fs'),
   server = require('./preview.cjs')(0)
 const prefix = 'temp/' + (process.argv[2] || 'current')
+const { target } = require('./guide-test.cjs')
 async function run() {
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -54,18 +55,16 @@ async function run() {
       game.frame.graphics.cmds[0].y + 40,
       game.hud.base.graphics.cmds[0].y + game.hud.base.graphics.cmds[0].height / 2,
     ])
-    for (const [from, x, y, name] of [
-      [375, 375, top + 369 + 104, 'preview'],
-      [605, 498, top + 123 + 104, 'column-preview'],
-    ]) {
+    for (const [step, name] of ['preview', 'column-preview'].entries()) {
+      const { from, toX, toY } = target(1, step, top)
       await wait('ready')
-      if (from === 605) {
+      if (step === 1) {
         await p.waitForTimeout(600)
         await shot('after-fall')
       }
       await p.mouse.move(from * 0.52, tray * 0.52)
       await p.mouse.down()
-      await p.mouse.move(x * 0.52, y * 0.52, { steps: 15 })
+      await p.mouse.move(toX * 0.52, toY * 0.52, { steps: 15 })
       await p.waitForTimeout(230)
       await shot(name)
       await p.mouse.up()
