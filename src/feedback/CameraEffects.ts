@@ -6,12 +6,13 @@ export function camera(
   level: number,
   shake: boolean,
   reduced: boolean,
-  intro: number,
+  focus: number,
 ) {
   const k = level - 1,
     p = wave(t),
     amp = shake && level && !reduced ? Config.anim.shake[k] * p * (1 - t) : 0
-  const scale = reduced ? 1 : intro * (1 + (Config.anim.zoom[k] || 0) * p)
+  // Only push in during a guided drop. The touch plane and HUD stay at 1:1.
+  const scale = reduced ? 1 : 1 + (Config.anim.zoom[k] || 0) * p + 0.037 * focus
   const y = layout.top + 328
   n.pivot(375, y)
   n.pos(375 + amp * Math.sin(t * 32), y + amp * Math.cos(t * 45))

@@ -15,6 +15,8 @@ const unused = new Set([
 ])
 
 async function build() {
+  // When testing difficulty offline, use the same booster stock as the mini game.
+  const campaign = process.argv.includes('--campaign')
   const scripts = libs.map((name) => fs.readFileSync(path.join(engine, 'laya.' + name + '.js'), 'utf8'))
   const runtime = esbuild.transformSync(fs.readFileSync(__dirname + '/canvas-runtime.js', 'utf8'), {
     minify: true,
@@ -26,7 +28,7 @@ async function build() {
     ...scripts,
     '}',
     'function loadGame(Laya){',
-    bundle(true),
+    bundle(!campaign),
     'return Yarn}',
   ]
     .join('\n;\n')
@@ -56,7 +58,7 @@ async function build() {
     .readFileSync(__dirname + '/standalone.html.in', 'utf8')
     .replace('/*CODE*/', () => code)
     .replace('/*ASSETS*/', () => JSON.stringify(assets))
-  const output = root + '/release/Yarn-Avalanche.html'
+  const output = root + (campaign ? '/release/Yarn-Avalanche-campaign.html' : '/release/Yarn-Avalanche.html')
   fs.mkdirSync(path.dirname(output), { recursive: true })
   fs.writeFileSync(output, html)
   console.log(output, Buffer.byteLength(html), 'bytes,', files.length, 'resources')

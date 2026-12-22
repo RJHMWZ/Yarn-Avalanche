@@ -113,7 +113,7 @@ async function test(mode) {
     await touch('touchStart', second.from, 1117)
     await touch('touchMove', second.toX, second.toY)
     await p.waitForFunction(() => game.drag?.valid)
-    await snap('column')
+    await snap('corner')
     await touch('touchEnd', second.toX, second.toY)
     await p.waitForFunction(() => game.phase === 'ranking')
     await snap('ranking')

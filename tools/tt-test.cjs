@@ -38,15 +38,12 @@ async function run() {
     assert.ok(
       await p.evaluate(() => {
         window.game = scene.getComponent(Yarn.Main).game
-        game.restart(6)
+        game.restart(8)
         return (game.root.y / Laya.stage.height) * 844 >= 85
       }),
     )
     await p.waitForFunction(() => game.phase === 'ready')
-    await p.evaluate(() => {
-      game.tutorial.idle = 8000
-    })
-    await p.waitForFunction(() => game.tutorial.suggestion, null, { timeout: 3000 })
+    assert(await p.evaluate(() => !game.tutorial.scripted && game.tools.node.visible))
     const result = await p.evaluate(() => {
       const tray = game.hud.base.graphics.cmds[0]
       game.down({
@@ -117,12 +114,12 @@ async function run() {
         game.moves,
         game.phase,
         stats.counts.revive,
-        stats.counts['L6.loss.moves'],
+        stats.counts['L8.loss.moves'],
       ]
     })
     assert.deepEqual(snapshot, [true, 2, true, true, 5, 'revive', 1, 1])
     assert.deepEqual(errors, [])
-    console.log('TT mock: insets, hint, drag cancellation, suspend and resume OK')
+    console.log('TT mock: insets, free play, drag cancellation, suspend and resume OK')
   } finally {
     await browser.close()
   }

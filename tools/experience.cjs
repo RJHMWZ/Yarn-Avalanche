@@ -55,7 +55,7 @@ async function run() {
       game.frame.graphics.cmds[0].y + 40,
       game.hud.base.graphics.cmds[0].y + game.hud.base.graphics.cmds[0].height / 2,
     ])
-    for (const [step, name] of ['preview', 'column-preview'].entries()) {
+    for (const [step, name] of ['preview', 'corner-preview'].entries()) {
       const { from, toX, toY } = target(1, step, top)
       await wait('ready')
       if (step === 1) {

@@ -100,7 +100,7 @@ async function run() {
     })
     fs.mkdirSync(root + '/temp', { recursive: true })
     fs.writeFileSync(root + '/temp/first-level.webm', Buffer.from(result.data, 'base64'))
-    assert(!result.events.includes('CheerPerfect'))
+    assert.equal(result.events.filter((name) => name === 'CheerPerfect').length, 1)
     assert.equal(result.events.filter((name) => name === 'Twins').length, 2)
     for (const name of [
       'Hello',

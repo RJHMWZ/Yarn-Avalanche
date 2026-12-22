@@ -6,6 +6,7 @@ require('esbuild').buildSync({
   stdin: {
     resolveDir: __dirname + '/../src',
     contents: `
+      export { freeOpenings } from '../tools/free-openings'
       export { campaign } from './core/Campaign'
       export { demoRoutes } from './core/DemoRoutes'
       export { Config } from './core/GameConfig'
@@ -16,11 +17,13 @@ require('esbuild').buildSync({
   platform: 'node',
   outfile: file,
 })
-const { campaign, demoRoutes, Config, shapes } = require(file)
+const { campaign, demoRoutes, Config, shapes, freeOpenings } = require(file)
 require('node:fs').unlinkSync(file)
 
-function aim(level, { slot, x, y }, top = 252) {
-  const { w, h } = shapes[campaign[level - 1].hand[slot]]
+function aim(level, { slot, x, y }, top = 252, step = 0) {
+  const stage = campaign[level - 1]
+  const tray = step < stage.hand.filter(Boolean).length ? stage.hand : stage.next
+  const { w, h } = shapes[tray[slot]]
   return {
     slot, x, y, w, h,
     from: 145 + 230 * slot,
@@ -31,10 +34,10 @@ function aim(level, { slot, x, y }, top = 252) {
 
 function target(level, step = 0, top = 252) {
   const code = demoRoutes[level - 1][step]
-  const move = campaign[level - 1].guide?.[step] || {
+  const move = campaign[level - 1].guide?.[step] || (step === 0 && freeOpenings[level]) || {
     slot: code >> 6, x: code & 7, y: (code >> 3) & 7,
   }
-  return aim(level, move, top)
+  return aim(level, move, top, step)
 }
 
-module.exports = { aim, campaign, shapes, target }
+module.exports = { aim, campaign, Config, demoRoutes, shapes, target }

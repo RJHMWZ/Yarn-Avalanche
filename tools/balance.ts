@@ -1,4 +1,4 @@
-import { nextHand, startLevel } from '../src/core/Levels'
+import { lessons, nextHand, startLevel } from '../src/core/Levels'
 import { guideTarget } from '../src/tutorial/FirstExperienceController'
 import { Random } from '../src/core/GameConfig'
 import { shapes } from '../src/board/PieceGenerator'
@@ -23,7 +23,7 @@ function run(id: number, skill: number, trial: number, tool = -1) {
     blocked = false
   // Separate run with all available free moves used upfront, other tools excluded.
   const bonus =
-    process.argv.includes('--free-moves') && id >= 3 ? level.boosts[3] * (level.bonusMoves ?? 5) : 0
+    process.argv.includes('--free-moves') && id > lessons ? level.boosts[3] * (level.bonusMoves ?? 5) : 0
   let limit = level.moves + bonus + Number(tool === 3) * (level.bonusMoves ?? 5)
   let available = tool >= 0 && tool !== 3
   function play() {
@@ -171,7 +171,7 @@ for (let id = 1; id <= 50; id++)
       i === 1 ? v / Math.max(sums[0], 1) : (v / trials) * (i === 0 || i >= 5 ? 100 : 1),
     )
     const tools = []
-    if (full && skill === 1 && id > 2)
+    if (full && skill === 1 && id > lessons)
       for (let tool = 0; tool < 5; tool++) {
         let wins = 0
         for (let j = 0; j < trials; j++) wins += run(id, skill, 9000 + j, tool)[0]

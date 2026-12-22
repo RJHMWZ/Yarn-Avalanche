@@ -1,9 +1,12 @@
 import { Weave, weaveFor } from '../board/Weave'
-import { drawWeave, turnArrow } from '../feedback/WeaveEffects'
+import { drawWeave } from '../feedback/WeaveEffects'
+import {
+  directionDuration, inspectGravity, pointGravity, showTurn, turnDuration,
+} from '../feedback/GravityEffects'
 import { addHead, heads, imp, glance } from '../ui/ImpFaces'
 import { Session, Rewards } from '../services/Session'
 import { drawScissors, sweepEnd } from '../feedback/ScissorCut'
-import { Level, startLevel, nextHand, last, starsForWin } from './Levels'
+import { Level, startLevel, nextHand, last, lessons, starsForWin } from './Levels'
 import { AutoPlay, autoTouch } from './AutoPlay'
 import { DebugAction, DebugPanel } from '../ui/DebugPanel'
 import { Journey } from '../ui/Journey'
@@ -60,8 +63,8 @@ export class GameController {
   private toolFx: ToolEffects
   private revival: Revival
   weave: Weave
-  private turnFrom: Weave['direction']
-  private turnTime = 0
+  // A stationary reminder, or the old direction of a pending quarter turn.
+  private gravityCue: 'point' | Weave['direction']
   private guidedClear = false
   level: Level
   moves = 0
@@ -225,7 +228,7 @@ export class GameController {
     const start = startLevel(id)
     this.level = start.level
     this.weave = weaveFor(id)
-    this.turnFrom = null
+    this.gravityCue = null
     this.guidedClear = false
     this.moves = this.level.moves
     this.uses = this.debug ? this.level.boosts.map(() => 99) : this.level.boosts.slice()
@@ -271,7 +274,7 @@ export class GameController {
     )
     this.rng = start.rng
     this.tutorial = new FirstExperienceController(id, start.board, start.hand, this.weave)
-    this.tools.node.visible = id > 2
+    this.tools.node.visible = id > lessons
     this.streak = this.score = this.now = this.acc = 0
     this.dealt = previewTime - 410
     this.rounds = []
@@ -348,7 +351,6 @@ export class GameController {
     }
   }
   private enter(state: Phase) {
-    this.tutorial.resetIdle()
     this.phase = state
     this.elapsed = 0
     this.updateDebug()
@@ -507,8 +509,8 @@ export class GameController {
     if (this.phase !== 'ready' && !this.settling) return
     let board = this.board
     if (this.settling) {
-      // Let both columns form before accepting the second gesture in the opening lesson.
-      if (this.level.id === 1) return
+      // Never buffer a move past a lesson the player has not seen yet.
+      if (this.tutorial.scripted) return
       if (this.drag || !this.moves || Math.abs(y - layout.tray) > layout.trayHeight / 2) return
       const remaining = this.rounds.slice(this.roundIndex + (this.phase === 'drop' ? 1 : 0))
       if (this.knit.total + remaining.reduce((sum, r) => sum + r.hit.cells.length, 0) >= this.level.goal)
@@ -516,13 +518,13 @@ export class GameController {
       board = this.rounds[this.rounds.length - 1].drop.next
       if (!playable(board, this.hand)) return
     }
-    if (!this.tutorial.scripted && y >= layout.tools - 52 && y <= layout.tools + 55) {
+    if (this.tools.node.visible && !this.tutorial.scripted && y >= layout.tools - 52 && y <= layout.tools + 55) {
+      this.gravityCue = null
       const i = this.uses.findIndex((_, i) => Math.abs(x - toolX(i)) < 67)
       if (i >= 0 && i !== 1 && i !== 4 && this.uses[i] && (i !== 2 || this.history.length)) {
         this.cancelTool()
         this.selectedTool = i
         this.aimTouch = e.touchId
-        this.tutorial.resetIdle()
       } else if (i >= 0) this.boost(i)
       return
     }
@@ -535,6 +537,7 @@ export class GameController {
     const slot = Math.round((x - 145) / 230),
       p = this.hand[slot]
     if (!p || (this.tutorial.scripted && slot !== this.tutorial.target?.slot)) return
+    this.gravityCue = null
     if (this.tutorial.lesson) this.tutorial.resetGesture()
     this.audio.music()
     this.audio.play('Pickup')
@@ -569,7 +572,6 @@ export class GameController {
     this.clear(i === 1)
   }
   private boost(i: number) {
-    this.tutorial.resetIdle()
     if (i === 3 && this.toolFx.pendingMoves) return
     if (!this.uses[i] || (i === 2 && !this.history.length)) {
       this.audio.play('Invalid')
@@ -618,8 +620,8 @@ export class GameController {
         s.wraps = prev.wraps[i]
       })
       this.moves++
+      this.gravityCue = prev.weave.direction !== this.weave.direction ? 'point' : null
       this.weave = prev.weave
-      this.turnFrom = null
       this.streak = prev.streak
       this.fx.dismissNotice()
       this.dealt = this.now - 500
@@ -697,7 +699,7 @@ export class GameController {
   private commitDrag() {
     const d = this.drag
     if (!d.valid) {
-      this.tutorial.retry()
+      this.tutorial.resetGesture()
       this.audio.play('Invalid')
       this.enter('return')
       return
@@ -716,7 +718,7 @@ export class GameController {
     if (this.history.length > 2) this.history.shift()
     this.session.log('first_place')
     this.guidedClear = this.tutorial.scripted
-    this.turnFrom = null
+    this.gravityCue = null
     this.moves--
     const previous = this.board
     this.board = d.plan.board
@@ -727,7 +729,6 @@ export class GameController {
     this.weave = result.weave
     if (!this.rounds.length) this.streak = 0
     this.roundIndex = 0
-    this.tutorial.advance(result.board, this.hand, this.weave)
     for (const i of d.plan.echoes) this.fx.burst(X(i), Y(i), d.piece.color, 5, 0)
     this.audio.play(d.plan.echoes.length ? 'Twins' : 'Place')
     if (!this.auto) this.audio.haptic('light')
@@ -740,8 +741,7 @@ export class GameController {
   private deal() {
     this.hand = nextHand(this.level, this.rng, this.weave.deal + 1)
     if (this.weave.spinning) {
-      this.turnFrom = this.weave.direction
-      this.turnTime = 0
+      this.gravityCue = this.weave.direction
     }
     this.weave = weaveFor(this.level.id, this.weave.deal + 1)
     this.dealt = this.now
@@ -753,7 +753,7 @@ export class GameController {
       this.roundIndex === this.rounds.length - 1 && this.knit.total + r.hit.cells.length >= this.level.goal
     this.unravel = new YarnUnravelSystem(
       r,
-      this.level.id <= 3 && this.knit.total === 0,
+      this.level.id <= lessons && this.knit.total === 0,
       this.spools,
       snip,
       final,
@@ -761,6 +761,7 @@ export class GameController {
     if (this.roundIndex === 0) {
       this.drag = null
       if (
+        !this.tutorial.scripted &&
         !this.hand.some(Boolean) &&
         this.moves > 0 &&
         this.knit.total + this.rounds.reduce((sum, round) => sum + round.hit.cells.length, 0) <
@@ -799,10 +800,13 @@ export class GameController {
     }
     this.drag = null
     if (this.knit.total >= this.level.goal) {
+      this.tutorial.dismiss()
       this.enter(this.flights.length ? 'collect' : 'flip')
       return
     }
     if (!this.hand.some(Boolean)) this.deal()
+    // Only now are the settled board, actual tray and gravity all for the next move.
+    if (this.guidedClear) this.tutorial.advance(this.board, this.hand, this.weave)
     if (this.moves <= 0 || !playable(this.board, this.hand)) {
       if (this.flights.length) this.enter('collect')
       else this.result(false)
@@ -941,7 +945,12 @@ export class GameController {
         break
       case 'intro':
         if (prev < previewTime - 540 && t >= previewTime - 540) this.audio.play('Flip')
-        if (t >= previewTime) this.enter('ready')
+        if (t >= previewTime) {
+          // The opening lessons introduce gravity on the actual clear. Later levels
+          // announce it on the first playable frame without a new input lock.
+          if (this.level.id > lessons) this.gravityCue = 'point'
+          this.enter('ready')
+        }
         break
       case 'return':
         if (t >= a.return) {
@@ -972,14 +981,16 @@ export class GameController {
           if (r.reward.level === 5) for (const s of this.spools) s.wind(2)
           this.knit.add(r.hit.cells.length)
           this.knit.shown = this.knit.total
-          // Give the player time to see the second opening form.
-          this.drop = new DropView(r, this.level.id === 1 && this.tutorial.target ? 1.65 : undefined)
+          const teaching = this.guidedClear && !this.save.data.reduced
+          const focus = this.roundIndex === 0 && this.tutorial.target?.showGravity
+          this.drop = new DropView(r, teaching ? 2.4 : undefined, focus)
           this.enter('drop')
-          if (this.drop.duration) this.audio.play('Fall')
+          if (this.drop.duration && !this.drop.focus) this.audio.play('Fall')
         }
         break
       }
       case 'drop':
+        if (this.drop.focus && prev < this.drop.fallAt && t >= this.drop.fallAt) this.audio.play('Fall')
         if (t >= this.drop.duration) {
           this.board = this.rounds[this.roundIndex++].drop.next
           if (this.roundIndex < this.rounds.length) this.clear()
@@ -1012,6 +1023,9 @@ export class GameController {
         if (t >= Config.feedback.celebrate) this.result(true)
         break
     }
+    // The frame above still showed the previous animation. Paint the new
+    // target before accepting the next pointer event, even on a slow device.
+    if (this.phase === 'ready' && this.elapsed === 0 && this.tutorial.scripted) this.render(0, 0)
   }
   private render(dt: number, prev: number) {
     const [tiles, threads, tray] = this.dynamic,
@@ -1032,7 +1046,12 @@ export class GameController {
       placing = phase === 'place'
     const hit = dragging ? d.hit : placing ? this.rounds[0]?.hit : null
     const zoom = phase === 'unravel' && this.unravel.round.reward.empty ? this.unravel.round.reward.level : 0
-    camera(this.world, zoom ? t / this.unravel.duration : 0, zoom, this.save.data.shake, reduced, 1)
+    const falling = phase === 'drop' && this.drop.focus
+    const focus = falling ? wave(t / this.drop.duration) : 0
+    camera(this.world, zoom ? t / this.unravel.duration : 0, zoom, this.save.data.shake, reduced, focus)
+    // Quiet the outgoing threads quickly. They always fly down, even on an upward fall.
+    this.effects.alpha = falling ? 1 - 0.95 * clamp(t / 190) * clamp((this.drop.duration - t) / 360) : 1
+    tray.alpha = 1 - 0.55 * focus
     const face =
       intro || phase === 'flip' ? this.turn.draw(g, this.board, this.level.id, t, intro, reduced) : 'tiles'
     this.hud.watch(
@@ -1048,7 +1067,7 @@ export class GameController {
     else if (phase === 'celebrate') patternFace(g, this.level.id, 1, t, reduced)
     else if (phase === 'unravel') {
       this.unravel.draw(g, f, t, prev, this.fx)
-    } else if (phase === 'drop') this.drop.draw(g, t, prev, this.fx)
+    } else if (phase === 'drop') this.drop.draw(g, t, prev, this.fx, reduced)
     else if (face === 'tiles' && !reuse) {
       if (hit?.count) g.drawRect(47, layout.top, 656, 656, 'rgba(7,14,37,0.12)')
       for (let i = 0; i < 64; i++) {
@@ -1148,6 +1167,7 @@ export class GameController {
         }
       }
     }
+    const cue = this.gravityCue
     const target = this.tutorial.target
     const hint =
       target &&
@@ -1155,8 +1175,6 @@ export class GameController {
       (phase === 'ready' || (dragging && d.slot === target.slot && !d.valid))
         ? this.tutorial.draw(b, this.glint.graphics, this.hand[target.slot], dt, reduced, dragging)
         : 0
-    if (phase === 'ready' && !this.auto && !target && this.selectedTool < 0)
-      this.tutorial.suggest(b, this.board, this.hand, dt, this.weave)
     this.hand.forEach((p, i) => {
       if (!p || this.toolFx.hides(i) || ((dragging || phase === 'return') && i === d.slot)) return
       const u = back((this.now - this.dealt - i * 80) / 260),
@@ -1196,7 +1214,7 @@ export class GameController {
         } else tension(this.glint.graphics, hit, d.age - d.changed)
       }
     }
-    if (this.settling && !dragging) {
+    if (this.settling && !dragging && !falling) {
       // A new tray can already be ready for buffered input while the old one is still falling.
       drawWeave(f, this.rounds[this.roundIndex].weave, null, this.now, reduced, false, {
         g: b,
@@ -1214,18 +1232,14 @@ export class GameController {
         reduced,
         placing,
       )
+      if (dragging && !this.released) inspectGravity(b, d.weave.direction, d.age, !!hit?.count)
     }
     // Finish the old tray's cascades before illustrating the change of gravity.
-    if (this.turnFrom && phase === 'ready') {
-      this.turnTime += dt
-      if (this.turnTime >= 1100 || this.selectedTool >= 0) this.turnFrom = null
-      else {
-        const cue = this.glint.graphics
-        cue.save()
-        cue.alpha(clamp((1100 - this.turnTime) / 240))
-        turnArrow(cue, this.turnFrom, reduced ? 1 : clamp(this.turnTime / 670))
-        cue.restore()
-      }
+    if (cue && phase === 'ready') {
+      const duration = cue === 'point' ? directionDuration : turnDuration
+      if (t >= duration || this.selectedTool >= 0) this.gravityCue = null
+      else if (cue === 'point') pointGravity(this.glint.graphics, this.weave.direction, t / duration, reduced)
+      else showTurn(this.glint.graphics, cue, t / duration, reduced)
     }
     for (const s of this.spools) s.draw(b, dt, reduced, phase === 'flip' ? t : -1)
     this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx, reduced)

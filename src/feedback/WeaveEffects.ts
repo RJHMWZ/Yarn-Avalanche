@@ -1,55 +1,7 @@
-import { Direction } from '../board/GravitySystem'
 import { Plan, Weave } from '../board/Weave'
 import type { Mirror } from '../core/Campaign'
 import { G, layout, pic, X, Y } from '../ui/Art'
 import { imp } from '../ui/ImpFaces'
-
-const angle = (direction: Direction) => (({ up: 0, right: 1, down: 2, left: 3 })[direction] * Math.PI) / 2
-
-// Travel around a quarter of the board, then point toward the new landing edge.
-export function turnArrow(g: G, from: Direction, progress: number) {
-  g.save()
-  g.translate(375, layout.top + 328)
-  g.rotate(angle(from))
-  for (let j = 0; j < 18; j++) {
-    const a = (j * Math.PI) / 36
-    g.drawCircle(274 * Math.sin(a), -274 * Math.cos(a), 5, '#83ffff', '#12445d', 2)
-  }
-  g.rotate((progress * Math.PI) / 2)
-  g.translate(0, -274)
-  pic(g, 'halo', 0, 0, 152, 152, 0.96, '#11ffff')
-  g.drawCircle(0, 0, 43, '#103955', '#91ffff', 5)
-  pic(g, 'chevron', 0, -10, 51, 34)
-  pic(g, 'chevron', 0, 12, 44, 30)
-  g.restore()
-}
-
-function current(g: G, direction: Direction, time: number) {
-  g.save()
-  g.translate(375, layout.top + 328)
-  g.rotate(angle(direction))
-  const shift = Math.sin(time / 180)
-  for (const x of [-348, 348]) for (const y of [-146, 146]) pic(g, 'halo', x, y, 65, 122, 0.83, '#00fff3')
-  for (const x of [-348, 348]) {
-    for (const y of [-146, 146]) {
-      for (let i = -1; i <= 1; i++)
-        pic(g, 'chevron', x, y + i * 21 - shift * 7, 39, 26, 0.84 + 0.16 * Math.cos(i + time / 130))
-    }
-  }
-  g.restore()
-}
-
-export function gravityGuide(g: G, direction: Direction, flow: number) {
-  g.save()
-  g.translate(375, layout.top + 328)
-  g.rotate(angle(direction))
-  for (const x of [-212, 212]) {
-    const y = 185 - flow * 370
-    pic(g, 'halo', x, y, 126, 210, 0.88, '#11faff')
-    for (let j = -1; j <= 1; j++) pic(g, 'chevron', x, y + j * 35, 69, 46, 0.87 - j * 0.13)
-  }
-  g.restore()
-}
 
 type Axis = 'x' | 'y' | 'diagonal' | 'anti'
 type Rotation = 'point' | 'pinwheel'
@@ -148,8 +100,7 @@ export function drawWeave(
   tray?: { g: G; weave: Weave },
 ) {
   const t = reduced ? 0 : now
-  const { direction, mirror } = weave
-  if (direction !== 'down' || weave.spinning) current(g, direction, t)
+  const { mirror } = weave
   const shown = tray?.weave ?? weave
   if (shown.mirror && shown.nextMirror) forecast(tray?.g ?? g, shown.mirror, shown.nextMirror)
   if (mirror) {

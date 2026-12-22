@@ -35,13 +35,18 @@ async function run() {
     await page.mouse.up()
     await page.waitForTimeout(460)
     await snap('pull')
-    await page.waitForTimeout(1350)
+    // Wait for the full guided fall, including on a slow IDE preview.
+    await page.waitForFunction(() => {
+      const scene = Laya.Scene.root.getChildAt(0)
+      const game = scene?.components?.find(c => c.game)?.game
+      return game?.phase === 'ready' && game.tutorial.target?.slot === 2 && game.hand[2]?.shape === 'box'
+    })
     await snap('after-fall')
     await page.mouse.move(second.from * 0.6, 670)
     await page.mouse.down()
     await page.mouse.move(second.toX * 0.6, second.toY * 0.6, { steps: 5 })
     await page.waitForTimeout(260)
-    await snap('column-preview')
+    await snap('corner-preview')
     await page.mouse.up()
     await page.waitForFunction(() => {
       const data = JSON.parse(Laya.LocalStorage.getItem('YarnAvalanche.v1') || '{}')

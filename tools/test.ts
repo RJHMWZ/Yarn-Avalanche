@@ -36,13 +36,14 @@ import { layout, slotY, X, Y } from '../src/ui/Art'
   }
   layout.trayHeight = oldHeight
 }
+import { freeOpenings } from './free-openings'
 import { campaign, Mirror } from '../src/core/Campaign'
 import { demoRoutes } from '../src/core/DemoRoutes'
-import { last, nextHand, routeMoves, startLevel } from '../src/core/Levels'
+import { last, lessons, nextHand, routeMoves, startLevel } from '../src/core/Levels'
 import { planMove, weaveFor, Weave } from '../src/board/Weave'
 import { resolveMove } from '../src/board/CascadeSystem'
 import { GravitySystem } from '../src/board/GravitySystem'
-import { FirstExperienceController, guideTarget, suggestMove } from '../src/tutorial/FirstExperienceController'
+import { FirstExperienceController, guideTarget } from '../src/tutorial/FirstExperienceController'
 function finger(piece: Piece, cell: number) {
   const { w, h } = shapes[piece.shape]
   return { x: X(cell) + (w - 1) * 41, y: Y(cell) + (h - 1) * 41 + Config.anim.lift }
@@ -167,12 +168,16 @@ function finger(piece: Piece, cell: number) {
   }
 }
 {
-  // First guided placement, number of reflected cells, and clear sizes by cascade.
-  const lessons: Record<number, [Mirror, number, number[]]> = {
+  // Also exercise the same clears in free play without relying on tutorial targets.
+  assert.equal(lessons, 3)
+  const examples: Record<number, [Mirror, number, number[]]> = {
     1: ['x', 2, [8]],
-    2: ['y', 2, [8]],
+    2: ['y', 2, []],
     3: ['diagonal', 3, [15]],
-    5: ['anti', 2, [15]],
+    4: ['x', 2, [8]],
+    6: ['y', 2, [8]],
+    7: ['diagonal', 3, [15]],
+    9: ['anti', 2, [15]],
     11: ['point', 3, [16, 8]],
     13: ['cross', 6, [16]],
     15: ['saltire', 6, [28]],
@@ -186,27 +191,32 @@ function finger(piece: Piece, cell: number) {
     const { board, hand } = startLevel(id)
     const weave = weaveFor(id)
     const tutorial = new FirstExperienceController(id, board, hand, weave)
-    assert.equal(tutorial.scripted, id in lessons, 'Guide for level ' + id)
-    if (!tutorial.scripted) continue
-    const { slot, x, y } = tutorial.target
-    const [mirror, copies, cleared] = lessons[id]
+    assert.equal(tutorial.scripted, id <= lessons, 'Guide for level ' + id)
+    if (id > lessons) {
+      assert(!campaign[id - 1].guide && !tutorial.target && !tutorial.lesson)
+      assert.equal(guideTarget(id, 0), null)
+      assert.equal(tutorial.snap(hand.find(Boolean), 375, 441), null)
+    }
+    if (!examples[id]) continue
+    const { slot, x, y } = tutorial.target ?? freeOpenings[id]
+    const [mirror, copies, cleared] = examples[id]
     assert.equal(weave.mirror, mirror)
     assert(legal(board, hand[slot], x, y))
-    assert.deepEqual(tutorial.lesson, planMove(board, hand[slot], x, y, weave))
-    const { echoes, hit } = tutorial.lesson
+    const plan = planMove(board, hand[slot], x, y, weave)
+    if (tutorial.scripted) assert.deepEqual(tutorial.lesson, plan)
+    const { echoes, hit } = plan
     assert.equal(echoes.length, copies)
-    assert(echoes.every(cell => hit.cells.includes(cell)), 'Guide must clear its reflections at level ' + id)
-    const { rounds } = resolveMove(tutorial.lesson)
+    if (cleared.length) assert(echoes.every(cell => hit.cells.includes(cell)), 'Example must clear its reflections at level ' + id)
+    const { rounds } = resolveMove(plan)
     assert.deepEqual(rounds.map(r => r.hit.cells.length), cleared)
-    assert.equal(rounds[0].hit, hit)
+    if (cleared.length) assert.equal(rounds[0].hit, hit)
     // Either gap produces the taught board. A legal placement elsewhere must still return.
-    if (id <= 2) {
+    if (id === 1) {
       const piece = hand[slot]
-      const opposite = finger(piece, id === 1 ? 5 + 4 * 8 : 3 + 5 * 8)
+      const opposite = finger(piece, 5 + 4 * 8)
       assert.deepEqual(tutorial.snap(piece, opposite.x, opposite.y), opposite)
-      const row = id === 1 ? 7 : 0
-      assert(legal(board, piece, 0, row))
-      const other = finger(piece, row * 8)
+      assert(legal(board, piece, 0, 0))
+      const other = finger(piece, 0)
       assert.equal(tutorial.snap(piece, other.x, other.y), null)
     }
     if (id === 31 || id === 40) assert.equal(hand.filter(Boolean).length, 1)
@@ -216,10 +226,13 @@ function finger(piece: Piece, cell: number) {
       const distances = rounds[0].drop.moves.map(({ from, to }) => (from >> 3) - (to >> 3))
       assert(distances.every(d => d >= 0) && distances.some(d => d >= 2))
     }
+    if (!tutorial.scripted) continue
     const blocked = board.slice()
     blocked[y * 8 + x + shapes[hand[slot].shape].offsets[0]] = 0
     assert(!new FirstExperienceController(id, blocked, hand, weave).scripted)
-    assert.equal(guideTarget(id, id <= 2 ? 2 : 1), null)
+    const expectedSteps = id === 1 ? 2 : 3
+    assert.equal(campaign[id - 1].guide.length, expectedSteps)
+    assert.equal(guideTarget(id, expectedSteps), null)
     tutorial.dismiss()
     assert(!tutorial.scripted && !tutorial.target && !tutorial.lesson)
   }
@@ -243,7 +256,7 @@ for (const [index, route] of demoRoutes.entries()) {
     const weave = trays[trays.length - 1]
     const slot = packed >> 6, x = packed & 7, y = (packed >> 3) & 7
     const target = guideTarget(id, step)
-    if (target) assert.deepEqual({ slot, x, y }, target)
+    if (target) assert.deepEqual([slot, x, y], [target.slot, target.x, target.y])
     const piece = game.hand[slot]
     assert(piece && legal(game.board, piece, x, y), 'Illegal demo move at level ' + id + ', step ' + step)
     const drag = new DragController(piece, slot, 0, game.board, weave)
@@ -263,7 +276,9 @@ for (const [index, route] of demoRoutes.entries()) {
   if (stage.cycle) assert(trays.length > stage.cycle.length, 'Incomplete symmetry cycle at level ' + id)
   if (id === 31) assert.deepEqual(trays.slice(0, 2).map(t => t.mirror), ['x', 'y'])
   if (stage.gravity === 'spin') {
-    assert.deepEqual(trays.slice(0, 4).map(t => t.direction), ['up', 'right', 'down', 'left'])
+    const wheel = ['up', 'right', 'down', 'left']
+    assert(trays.length >= (id <= 5 ? 2 : 4))
+    assert.deepEqual(trays.map(t => t.direction), trays.map((_, j) => wheel[j % 4]))
   }
   if (id === 50) {
     assert.deepEqual(trays.slice(0, 5).map(t => t.mirror), ['x', 'y', 'diagonal', 'pinwheel', 'saltire'])
@@ -302,64 +317,102 @@ assert.equal(cheer(3, 1, false), 'Great')
 assert.equal(cheer(1, 4, false), 'Excellent')
 assert.equal(cheer(1, 7, false), 'Excellent')
 assert.equal(cheer(1, 7, true), 'Perfect')
-for (const id of [1, 2, 3]) {
+// Fast placements must advance the guide without waiting for the demonstration.
+for (const [id, directions, sizes] of [
+  [1, ['down', 'down'], [[8], [16]]],
+  [2, ['right', 'right', 'right'], [[], [8], [16]]],
+  [3, ['up', 'up', 'up'], [[15], [8], [8]]],
+] as const) {
   const game = startLevel(id)
+  let weave = weaveFor(id)
+  const tutorial = new FirstExperienceController(id, game.board, game.hand, weave)
   let collected = 0
-  const steps = id <= 2 ? 2 : 1
-  const tutorial = new FirstExperienceController(id, game.board, game.hand, weaveFor(id))
-  for (let step = 0; step < steps; step++) {
-    const { slot, x, y } = guideTarget(id, step)
-    assert.deepEqual(tutorial.target, { slot, x, y })
+  for (const [step, direction] of directions.entries()) {
+    const target = guideTarget(id, step)
+    const { slot, x, y } = target
+    const piece = game.hand[slot]
+    assert.deepEqual(tutorial.target, target)
     assert(tutorial.scripted)
-    assert.deepEqual(tutorial.lesson, planMove(game.board, game.hand[slot], x, y, weaveFor(id)))
+    assert.equal(weave.direction, direction)
+    const point = finger(piece, x + 8 * y)
+    assert.deepEqual(tutorial.snap(piece, point.x, point.y), point)
+    assert.deepEqual(tutorial.lesson, planMove(game.board, piece, x, y, weave))
     const { hit, echoes } = tutorial.lesson
-    // In each opening the mirror itself must add at least one completed line.
-    if (step === 0) assert(hit.count > lines(place(game.board, game.hand[slot], x, y)).count)
+    if (step === 0 && id !== 2) assert(hit.count > lines(place(game.board, piece, x, y)).count)
     if (id === 1) {
-      assert.equal(legal(game.board, game.hand[2], 1, 0), step === 1)
-      assert.deepEqual(hit.rows, step === 0 ? [4] : [])
-      assert.deepEqual(hit.cols, step === 1 ? [1, 6] : [])
-      assert.deepEqual(echoes, step === 0 ? [38, 37] : [6, 14])
+      assert.deepEqual(hit.rows, step === 0 ? [4] : [6, 7])
+      assert.deepEqual(hit.cols, [])
+      assert.deepEqual(echoes, step === 0 ? [38, 37] : [49, 48, 57, 56])
+      // The square fits before the fall, but only the landing creates two rows to finish.
+      for (const corner of [0, 6]) {
+        const finish = planMove(game.board, game.hand[2], corner, 6, weave)
+        assert.deepEqual(finish.hit.rows, step === 0 ? [] : [6, 7])
+        if (step === 1) assert.deepEqual(finish.board, tutorial.lesson.board)
+      }
     } else if (id === 2) {
-      assert.deepEqual(hit.cols, step === 0 ? [3] : [])
-      assert.deepEqual(hit.rows, step === 1 ? [7] : [])
-      assert.deepEqual(echoes, step === 0 ? [51, 43] : [7])
-    } else {
-      assert.deepEqual(echoes, [5, 13, 21])
+      assert.deepEqual(echoes, [[21, 13], [37], [6, 7]][step])
+      assert.deepEqual(hit.rows, [])
+      assert.deepEqual(hit.cols, [[], [5], [6, 7]][step])
+      // Either half of the horizontal mirror must yield the same board.
+      const other = 8 - y - shapes[piece.shape].h
+      assert.deepEqual(planMove(game.board, piece, x, other, weave).board, tutorial.lesson.board)
+      const reflected = finger(piece, x + 8 * other)
+      assert.deepEqual(tutorial.snap(piece, reflected.x, reflected.y), reflected)
+    } else if (id === 3) {
+      assert.deepEqual(echoes, [[7, 15, 23], [7], [56, 57]][step])
+      assert.deepEqual(hit.rows, [step ? 0 : 7])
+      assert.deepEqual(hit.cols, step ? [] : [7])
+      if (step === 1) assert.equal(lines(place(game.board, piece, x, y)).count, 0)
     }
     const result = resolveMove(tutorial.lesson)
+    assert.deepEqual(result.rounds.map(r => r.hit.cells.length), sizes[step])
+    if (id === 2 && step === 0) assert.deepEqual(result.board, tutorial.lesson.board)
+    // Verify the teaching moves cause visible travel, not just a new arrow.
+    assert.equal(!!target.showGravity, step === ({ 1: 0, 2: 1, 3: 0 })[id])
+    if (target.showGravity) {
+      const travel = result.rounds[0].drop.moves.map(({from, to}) =>
+        direction === 'right' ? to % 8 - from % 8 : ((to >> 3) - (from >> 3)) * (direction === 'up' ? -1 : 1))
+      assert(travel.every(d => d >= 0) && travel.some(d => d >= 3))
+      if (id === 1) {
+        assert.deepEqual(travel.sort(), [5, 5, 5, 5, 6, 6, 6, 6])
+        assert(result.rounds[0].drop.moves.every(({ from, to }) => from % 8 === to % 8))
+      } else if (id === 2 || id === 3) {
+        assert.equal(travel.length, id === 2 ? 12 : 13)
+        assert(travel.every(d => d >= 4 && d <= 6))
+        assert(result.rounds[0].drop.moves.every(({ from, to }) =>
+          id === 2 ? (from >> 3) === (to >> 3) : from % 8 === to % 8))
+      }
+    }
     game.hand[slot] = null
     game.board = result.board
-    tutorial.advance(game.board, game.hand, result.weave)
-    const sizes = result.rounds.map((r) => r.hit.cells.length)
-    collected += sizes.reduce((a, b) => a + b, 0)
-    if (id === 1) assert.deepEqual(sizes, step === 0 ? [8] : [16])
-    if (id === 2) assert.deepEqual(sizes, step === 0 ? [8] : [8, 8])
-    if (id <= 2) assert(game.board.some(c => c >= 0))
-    if (id === 3) assert(playable(game.board, game.hand))
+    collected += result.rounds.reduce((n, r) => n + r.hit.cells.length, 0)
+    if (collected < game.level.goal && !game.hand.some(Boolean)) {
+      weave = weaveFor(id, weave.deal + 1)
+      game.hand = nextHand(game.level, game.rng, weave.deal)
+    }
+    tutorial.advance(game.board, game.hand, weave)
   }
-  assert.equal(guideTarget(id, steps), null)
+  assert.equal(guideTarget(id, directions.length), null)
   assert.equal(tutorial.target, null)
   assert(!tutorial.scripted)
-  if (id < 3) {
-    assert.equal(game.level.moves, 2)
-    assert.equal(collected, game.level.goal)
-  } else assert(collected < game.level.goal)
+  assert.equal(game.level.moves, directions.length)
+  assert.equal(collected, game.level.goal)
+  if (id <= 2) assert(game.board.every(c => c < 0))
 }
 // Row scissors and the yarn ball follow the same conservation rule as a placed piece.
 for (const tool of [4, { center: 27 }]) {
-  const { board } = startLevel(3)
+  const { board } = startLevel(7)
   const result = resolve(board, tool)
   assert(result.rounds.length > 0)
   const removed = result.rounds.reduce((n, r) => n + r.hit.cells.length, 0)
   assert.equal(result.board.filter((c) => c >= 0).length + removed, board.filter((c) => c >= 0).length)
   assert(result.rounds.every((r) => r.drop.moves.every((m) => m.from >= 0 && m.from < 64)))
 }
-const { board: start, hand } = startLevel(3),
-  { x, y, slot } = guideTarget(3, 0)
+const { board: start, hand } = startLevel(7),
+  { x, y, slot } = freeOpenings[7]
 assert.equal(lines(start).count, 0)
 assert(legal(start, hand[slot], x, y))
-const openingPlan = planMove(start, hand[slot], x, y, weaveFor(3))
+const openingPlan = planMove(start, hand[slot], x, y, weaveFor(7))
 const b = openingPlan.board
 assert.deepEqual(lines(b).cols, [5])
 assert.deepEqual(lines(b).rows, [5])
@@ -389,7 +442,7 @@ for (const p of hand) {
   assert(playable(start, [p]))
   for (let i = 0; i < 64; i++) {
     if (!legal(start, p, i % 8, i >> 3)) continue
-    const alt = resolveMove(planMove(start, p, i % 8, i >> 3, weaveFor(3)))
+    const alt = resolveMove(planMove(start, p, i % 8, i >> 3, weaveFor(7)))
     assert.equal(lines(alt.board).count, 0)
   }
 }
@@ -545,9 +598,9 @@ assert(!playable(gate.board, [gate.hand[0]]))
 const opened = resolveMove(planMove(gate.board, gate.hand[2], 3, 0, weaveFor(34)))
 assert(playable(opened.board, [gate.hand[0]]))
 
-// The first independent puzzle must require a setup even with the reflection.
-const setup = startLevel(4)
-const weave = weaveFor(4)
+// The two-piece bridge must require a setup even with the reflection.
+const setup = startLevel(8)
+const weave = weaveFor(8)
 for (const p of setup.hand) {
   for (let cell = 0; cell < 64; cell++) {
     const x = cell % 8, y = cell >> 3
@@ -555,11 +608,11 @@ for (const p of setup.hand) {
   }
 }
 
-// An idle player should see a useful setup, then a clear on the newly opened line.
+// Build the bridge with a pair of reflected vertical bars.
 for (let i = 0; i < 2; i++) {
-  const { slot, cell } = suggestMove(setup.board, setup.hand, weave)
+  const slot = i ? 2 : 0, cell = i ? 1 + 2 * 8 : 2 + 3 * 8
   const move = planMove(setup.board, setup.hand[slot], cell % 8, cell >> 3, weave)
-  assert.equal(move.hit.count, i)
+  assert.equal(move.hit.count, i * 2)
   setup.hand[slot] = null
   setup.board = move.board
 }

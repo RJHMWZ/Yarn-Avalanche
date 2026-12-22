@@ -80,7 +80,7 @@ async function run() {
       for (const phase of ['idle', 'lesson', 'drag', 'clear']) {
         metrics[phase] = await p.evaluate(async (phase) => {
           const frame = () => new Promise(requestAnimationFrame)
-          const id = { idle: 4, lesson: 5, drag: 50, clear: 1 }[phase]
+          const id = { idle: 8, lesson: 3, drag: 50, clear: 1 }[phase]
           openLevel(id)
           if (phase === 'drag' || phase === 'clear') hold(id)
           for (let n = 0; n < 15; n++) step()

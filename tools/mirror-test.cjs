@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { pathToFileURL } = require('node:url')
 const fs = require('node:fs')
 const sharp = require('sharp')
-const { aim, campaign, target } = require('./guide-test.cjs')
+const { campaign, target } = require('./guide-test.cjs')
 const root = __dirname + '/..'
 fs.mkdirSync(root + '/temp', { recursive: true })
 
@@ -63,25 +63,28 @@ async function play(canvas) {
       return { board, hand, weave, moves, yarn: knit.total }
     })
     // Expected copies and hit counts are independent of the in-game transformation code.
-    // Include unguided left/right falls plus two single-piece trays that switch the rules.
-    for (const [level, mirror, echo, hits, total = hits, freeMove] of [
+    // The two single-piece trays switch rules immediately, without locking input.
+    for (const [level, mirror, echo, hits, total = hits] of [
       [1, 'x', [38, 37], 8],
-      [2, 'y', [51, 43], 8],
-      [3, 'diagonal', [5, 13, 21], 15],
-      [5, 'anti', [52, 44], 15],
+      [2, 'y', [21, 13], 0],
+      [3, 'diagonal', [7, 15, 23], 15],
+      [4, 'x', [30, 29], 8],
+      [6, 'y', [51, 43], 8],
+      [7, 'diagonal', [5, 13, 21], 15],
+      [9, 'anti', [52, 44], 15],
       [11, 'point', [47, 46, 45], 16, 24],
       [13, 'cross', [22, 41, 46, 21, 42, 45], 16],
       [15, 'saltire', [2, 61, 47, 10, 53, 46], 28],
       [17, 'pinwheel', [13, 46, 50, 21, 45, 42], 28],
       [21, 'twinX', [27, 26], 8],
       [23, 'twinY', [27, 19], 8],
-      [25, 'twinX', [8, 15], 8, 8, { slot: 1, x: 3, y: 1 }],
-      [27, 'diagonal', [50, 58, 43, 51], 8, 24, { slot: 1, x: 5, y: 2 }],
+      [25, 'twinX', [8, 15], 8],
+      [27, 'diagonal', [50, 58, 43, 51], 8, 24],
       [31, 'x', [22, 21], 8],
       [40, 'point', [38, 37], 28],
     ]) {
       const stage = campaign[level - 1]
-      const { from, toX, toY } = freeMove ? aim(level, freeMove) : target(level)
+      const { from, toX, toY } = target(level)
       const gravity = stage.gravity === 'spin' ? 'up' : stage.gravity || 'down'
       await tap(655, 78)
       await tap(143 + 116 * ((level - 1) % 5), 294 + 68 * Math.floor((level - 1) / 5))
@@ -91,14 +94,14 @@ async function play(canvas) {
       assert.equal(before.weave.mirror, mirror)
       assert.equal(before.weave.nextMirror, stage.cycle?.[0])
       assert.equal(before.weave.direction, gravity)
-      if (!freeMove) {
+      if (level <= 3) {
         const preview = await page.waitForFunction(() => yarnMain.game.tutorial.demonstration?.echoes)
         assert.deepEqual(await preview.jsonValue(), echo)
-        if (before.weave.spinning) {
-          await page.waitForFunction(() => yarnMain.game.tutorial.time >= 2320)
-          await page.screenshot({ path: root + '/temp/' + name + '-fall-' + level + '.png' })
-          await page.waitForFunction(() => yarnMain.game.tutorial.time >= 3200)
-        }
+      } else {
+        assert(await page.evaluate(() => {
+          const g = yarnMain.game
+          return !g.tutorial.scripted && !g.tutorial.target && !g.tutorial.demonstration && g.tools.node.visible
+        }))
       }
       assert.deepEqual(await snapshot(), before)
       await page.screenshot({ path: root + '/temp/' + name + '-guide-' + level + '.png' })
@@ -140,7 +143,13 @@ async function play(canvas) {
       const shot = await page.screenshot({ path: root + '/temp/' + name + '-preview-' + level + '.png' })
       if (level === 31) await checkForecast(shot, 'x')
       await touch('touchEnd')
-      await page.waitForFunction(() => yarnMain.game.phase === 'ready' && yarnMain.game.knit.total > 0)
+      if (level === 40) {
+        await page.waitForFunction(() => yarnMain.game.phase === 'ready' && yarnMain.game.weave.deal === 1 && yarnMain.game.elapsed >= 570)
+        assert.deepEqual(await page.evaluate(() => [yarnMain.game.gravityCue, yarnMain.game.weave.direction]), ['up', 'right'])
+        await page.screenshot({ path: root + '/temp/' + name + '-turn-' + level + '.png' })
+      }
+      await page.waitForFunction(moves => yarnMain.game.phase === 'ready' && yarnMain.game.moves === moves - 1,
+        before.moves)
       const after = await snapshot()
       const measure = await page.evaluate(() => window.measure)
       console.log(name, level, after.yarn, after.weave.direction, measure)
@@ -152,9 +161,9 @@ async function play(canvas) {
         const settled = await page.screenshot({ path: root + '/temp/' + name + '-settled-' + level + '.png' })
         await checkForecast(settled, 'y')
       }
-      assert.equal(await page.evaluate(() => yarnMain.game.tutorial.scripted), level <= 2)
+      assert.equal(await page.evaluate(() => yarnMain.game.tutorial.scripted), !!stage.guide?.[1])
       assert(measure.stable > 0 && measure.landed > 0 && measure.shifted === 0)
-      if (gravity !== 'down') {
+      if (gravity !== 'down' && hits) {
         // The first tray settles using the old direction, even when the next tray rotates it.
         after.board.forEach((color, i, board) => {
           if (color < 0) return
@@ -165,7 +174,7 @@ async function play(canvas) {
         assert.equal(after.weave.direction, level === 40 ? 'right' : gravity)
         await page.screenshot({ path: root + '/temp/' + name + '-settled-' + level + '.png' })
       }
-      if (level <= 2) continue // No tools during the two opening lessons.
+      if (stage.guide?.[1]) continue // No tools until the last guided move.
       await tap(375, 1272)
       await page.waitForFunction(() => yarnMain.game.phase === 'ready' && yarnMain.game.uses[2] === 98)
       assert.deepEqual(await snapshot(), before)

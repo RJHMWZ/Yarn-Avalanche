@@ -1,4 +1,4 @@
-import { nextHand, startLevel, last, rules, routeMoves, starsForWin } from '../src/core/Levels'
+import { nextHand, startLevel, last, lessons, rules, routeMoves, starsForWin } from '../src/core/Levels'
 import { campaign } from '../src/core/Campaign'
 import { legal, lines, playable } from '../src/board/BoardModel'
 import { shapes } from '../src/board/PieceGenerator'
@@ -109,13 +109,15 @@ for (let id = 1; id <= last; id++) {
   const stage = campaign[id - 1]
   assert.equal(stage.rows.length, 8)
   assert(stage.rows.every(row => /^[.0-5]{8}$/.test(row)))
-  assert.equal(!!stage.next, id > 2)
+  assert.equal(!!stage.next, id > lessons)
+  assert.equal(!!stage.guide, id <= lessons)
   assert.equal(new Set(stage.colors).size, 3)
   assert(stage.colors.every(c => Number.isInteger(c) && c >= 0 && c < 6))
   if (stage.next) {
     const refill = nextHand(rules(id), new Random(seed), 1)
-    assert.deepEqual(refill.map(p => p.shape), stage.next)
-    assert.equal(new Set([...stage.colors, ...refill.map(p => p.color)]).size, 6)
+    assert.deepEqual(refill.map(p => p?.shape ?? null), stage.next)
+    const colors = refill.filter(Boolean).map(p => p.color)
+    assert.equal(new Set([...stage.colors, ...colors]).size, 3 + colors.length)
   }
   for (const ids of [stage.hand, stage.next]) {
     if (!ids) continue
@@ -123,16 +125,17 @@ for (let id = 1; id <= last; id++) {
     assert(pieces.every(shape => shapes[shape]))
     assert.equal(pieces.length, new Set(pieces).size)
   }
-  assert(route.length >= (id <= 2 ? 2 : 3), 'Level ends too early ' + id)
+  assert(route.length >= (id === 1 ? 2 : id <= lessons ? 3 : 5), 'Level ends too early ' + id)
   if (!search && !measure) {
     assert.equal(route.length, routeMoves[id - 1], 'Recheck move budget for level ' + id)
+    if (id > lessons) assert(route.length >= routeMoves[id - 2], 'Shorter route at level ' + id)
     const remaining = rules(id).moves - route.length
-    assert(id <= 2 ? remaining === 0 : remaining >= 2 && remaining <= 6)
+    assert(id <= lessons ? remaining === 0 : remaining >= 2 && remaining <= 4)
     assert.equal(starsForWin(id, remaining), 3)
-    if (id > 2) {
+    if (id > lessons) {
       assert.equal(starsForWin(id, Math.floor(remaining / 2)), 2)
-      assert.equal(rules(id).bonusMoves, id === 3 ? 5 : 2)
-      assert(rules(id).boosts.every((n) => n === (id === 3 ? 2 : 1)))
+      assert.equal(rules(id).bonusMoves, 2)
+      assert(rules(id).boosts.every((n) => n === 1))
       assert.equal(starsForWin(id, 0), 1)
     }
   }

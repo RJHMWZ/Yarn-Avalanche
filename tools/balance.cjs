@@ -19,6 +19,9 @@ require('esbuild')
                 const file = require('path').relative(process.cwd(), path).replaceAll('\\', '/')
                 const revision = process.argv[process.argv.indexOf('--baseline') + 1] || 'HEAD'
                 let contents = execFileSync('git', ['show', revision + ':' + file], { encoding: 'utf8' })
+                if (file === 'src/core/Levels.ts' && !contents.includes('export const lessons ')) {
+                  contents += '\nexport const lessons = 2'
+                }
                 if (file === 'src/core/Levels.ts' && !contents.includes('function nextHand(')) {
                   contents += '\nexport function nextHand(level, rng) { return generate(rng, level.weights) }'
                 }

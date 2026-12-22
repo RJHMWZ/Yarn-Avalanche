@@ -9,45 +9,45 @@ export const names =
     '|',
   )
 export const last = names.length
+export const lessons = 3
 // Shortest observed booster-free routes from 1024 trials per fixed opening (tools/campaign.ts).
 // prettier-ignore
 export const routeMoves = [
-  2, 2, 3, 5, 5, 6, 8, 6, 7, 8,
-  5, 7, 7, 6, 7, 9, 6, 8, 8, 9,
-  7, 8, 7, 10, 10, 7, 10, 11, 10, 12,
-  9, 10, 10, 8, 11, 10, 13, 14, 13, 9,
-  12, 13, 13, 11, 13, 13, 14, 13, 12, 19,
+  2, 3, 3, 5, 6, 7, 7, 7, 8, 8,
+  8, 9, 9, 9, 9, 9, 9, 10, 10, 10,
+  11, 11, 11, 12, 12, 12, 12, 13, 13, 13,
+  13, 13, 13, 13, 13, 14, 14, 14, 14, 15,
+  16, 16, 16, 16, 16, 16, 16, 17, 17, 19,
 ]
 // Extra turns above the verified route.
 // Tune by opening: the same allowance can have very different effects after a cascade.
 // prettier-ignore
 const allowances = [
-  0, 0, 5, 4, 5, 4, 4, 3, 4, 4,
-  5, 4, 3, 2, 4, 4, 3, 3, 2, 2,
-  4, 3, 3, 3, 3, 5, 3, 3, 2, 2,
-  4, 4, 2, 2, 4, 4, 2, 3, 2, 6,
-  2, 4, 2, 2, 2, 2, 4, 3, 3, 2,
+  0, 0, 0, 2, 2, 2, 2, 2, 3, 4,
+  4, 4, 2, 2, 3, 2, 2, 3, 3, 2,
+  3, 2, 2, 2, 2, 3, 2, 2, 2, 2,
+  3, 3, 2, 3, 3, 3, 2, 2, 2, 3,
+  2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
 ]
 function spareMoves(id: number) {
   return allowances[id - 1]
 }
 export function starsForWin(id: number, remaining: number) {
-  if (id <= 2) return 3
+  if (id <= lessons) return 3
   const margin = spareMoves(id)
   return 1 + Number(remaining >= Math.floor(margin / 2)) + Number(remaining >= Math.max(2, margin - 1))
 }
 export function rules(id: number) {
-  const easy = id <= 5,
-    t = Math.max(0, id - 6) / 44
+  const t = Math.max(0, id - 6) / (last - 6)
   return {
     id,
     name: names[id - 1],
     goal: campaign[id - 1].goal,
     moves: routeMoves[id - 1] + spareMoves(id),
-    weights: easy ? [46, 46, 8, 0] : [24 - 17 * t, 39 - 13 * t, 25 + 10 * t, 12 + 20 * t],
-    bonusMoves: id <= 3 ? 5 : 2,
-    boosts: id <= 3 ? [2, 2, 2, 2, 2] : [1, 1, 1, 1, 1],
-    tier: id <= 3 ? 'Easy' : id <= 20 ? 'Hard' : id <= 35 ? 'Expert' : 'Master',
+    weights: id <= 5 ? [46, 46, 8, 0] : [24 - 17 * t, 39 - 13 * t, 25 + 10 * t, 12 + 20 * t],
+    bonusMoves: 2,
+    boosts: [1, 1, 1, 1, 1],
+    tier: id <= lessons ? 'Easy' : id <= 20 ? 'Hard' : id <= 35 ? 'Expert' : 'Master',
   }
 }
 export type Level = ReturnType<typeof rules>

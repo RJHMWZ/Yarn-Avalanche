@@ -12,163 +12,156 @@ type Stage = {
   // Subsequent trays, then loop back to mirror. Omit to keep one symmetry throughout.
   cycle?: Mirror[]
   gravity?: Direction | 'spin'
-  guide?: { slot: number; x: number; y: number }[]
+  guide?: { slot: number; x: number; y: number; showGravity?: boolean }[]
 }
 
 // Board coordinates start at the top left. A dot is empty and 0–5 are yarn colours.
 // prettier-ignore
 export const campaign: Stage[] = [
-  // 01 左右两座塔。横条一次补齐两处断口，落下后把竖条搭在左塔顶，两座塔同时消失。
+  // 01 落到底。绿条补齐左右缺口，八格毛线直落五至六格。紫方块补齐底部两角，一次清屏。
   {
-    goal: 24, mirror: 'x',
-    rows: ['.1....1.', '.15..51.', '.55..55.', '.3....3.', '0..44..0', '.3....3.', '.0.22.0.', '........'],
-    hand: [null, 'bar2', 'bar21'], colors: [0, 2, 4],
-    guide: [{ slot: 1, x: 1, y: 4 }, { slot: 2, x: 1, y: 0 }],
+    goal: 24, mirror: 'x', gravity: 'down',
+    rows: ['..3..3..', '..3113..', '...11...', '........', '0..55..0', '........', '........', '........'],
+    hand: [null, 'bar2', 'box'], colors: [0, 2, 4],
+    guide: [{ slot: 1, x: 1, y: 4, showGravity: true }, { slot: 2, x: 6, y: 6 }],
   },
-  // 02 上下两截虚线。竖条从上往下映，消掉中柱，再用一格收底边引发连消。
+  // 02 上下镜。下半区的竖条映到上方，单格补齐中间的断口，六排毛线向右滑。横条封住两端。
   {
-    goal: 24, mirror: 'y',
+    goal: 24, mirror: 'y', gravity: 'right',
+    rows: ['.....0..', '.33.....', '3..5....', '11......', '11......', '3..5....', '.33.....', '.....0..'],
+    hand: ['one', 'bar21', 'bar2'], colors: [4, 2, 1],
+    guide: [{ slot: 1, x: 5, y: 5 }, { slot: 0, x: 5, y: 3, showGravity: true }, { slot: 2, x: 6, y: 7 }],
+  },
+  // 03 斜镜。左下横条映成右上竖条，消掉底行和右列。毛线向上聚拢，左下单格借斜镜补右上角。
+  {
+    goal: 31, mirror: 'diagonal', gravity: 'up',
+    rows: ['........', '........', '........', '.......5', '..111..5', '.3000331', '33...331', '...55111'],
+    hand: ['one', 'bar3', 'bar21'], colors: [4, 2, 1],
+    guide: [{ slot: 1, x: 0, y: 7, showGravity: true }, { slot: 0, x: 0, y: 7 }, { slot: 2, x: 7, y: 0 }],
+  },
+  // 04 换盘转向。横条能开路，折角也能补缺。先朝上收拢，换盘后向右，给四格长条留空间。
+  {
+    goal: 48, mirror: 'x', gravity: 'spin',
+    rows: ['........', '...11...', '..5115..', '0..33..0', '.2.44.2.', '...44...', '..5005..', '...00...'],
+    hand: ['corner', 'bar2', 'box'], colors: [0, 2, 4], next: ['bar2', 'bar21', 'bar4'],
+  },
+  // 05 两座桥。横条能补满整行，竖条和大折角要互相留出位置。
+  {
+    goal: 48, mirror: 'x', gravity: 'spin',
+    rows: ['........', '...22...', '..5225..', '........', '1......1', '...33...', '.4.33.4.', '..0..0..'],
+    hand: ['bar31', 'bar3', 'L4'], colors: [1, 2, 0], next: ['S1', 'largeL1', 'bar3'],
+  },
+  // 06 两截竖条。上下镜像补齐中柱，余块落到左边。再用转角和长条补竖缝。
+  {
+    goal: 64, mirror: 'y', gravity: 'left',
     rows: ['...0....', '.11..22.', '55....44', '5..12..4', '5..12..4', '55....44', '.11..22.', '...0....'],
-    hand: ['bar21', null, 'one'], colors: [3, 0, 4],
-    guide: [{ slot: 0, x: 3, y: 1 }, { slot: 2, x: 7, y: 7 }],
+    hand: ['bar21', 'bar2', 'one'], colors: [3, 0, 4], next: ['bar3', 'box', 'corner'],
   },
-  // 03 拐弯的毛线。横条在斜缝另一侧立起，行列共用一个交点。
+  // 07 拐弯的毛线。横条在斜缝另一侧立起，行列共用一个交点。
   {
-    goal: 31, mirror: 'diagonal',
+    goal: 55, mirror: 'diagonal',
     rows: ['.11.....', '1...3...', '1...3...', '...005..', '.330.5..', '...55422', '.....2..', '.....2..'],
     hand: ['L4', 'bar3', 'T'], colors: [4, 2, 0], next: ['bar21', 'T', 'one'],
-    guide: [{ slot: 1, x: 0, y: 5 }],
   },
-  // 04 两针搭桥。没有能直接消除的首步，用不同长度的竖条拼完一对双格缺口。
+  // 08 两针搭桥。没有能直接消除的首步，用不同长度的竖条拼完一对双格缺口。
   {
-    goal: 40, mirror: 'x',
+    goal: 64, mirror: 'x',
     rows: ['........', '..4..4..', '..0..0..', '1..22..1', '1..55..1', '...33...', '.44..44.', '........'],
     hand: ['bar21', 'one', 'bar31'], colors: [2, 3, 5], next: ['corner1', 'bar3', 'box'],
   },
-  // 05 斜缝反向。沿右上到左下的斜线，左侧横条的副本在右下方竖起。
-  {
-    goal: 47, mirror: 'anti',
-    rows: ['....1...', '....1.00', '....5.0.', '3..55442', '..3.2...', '..3...11', '55....1.', '....4...'],
-    hand: ['bar2', 'L4', 'box'], colors: [1, 5, 0], next: ['bar31', 'corner3', 'bar3'],
-    guide: [{ slot: 0, x: 1, y: 3 }],
-  },
-  // 06 双层窗。两扇窗共用中间的窗框，跨缝放置会少一份副本。
-  {
-    goal: 56, mirror: 'y',
-    rows: ['.11..11.', '33....33', '33....33', '...00...', '...00...', '55....55', '55....55', '.22..22.'],
-    hand: ['box', 'corner2', 'bar3'], colors: [4, 3, 5], next: ['T1', 'bar21', 'S'],
-  },
-  // 07 折尺。长条走斜线会与自己的倒影共用一格，拐角留在另一侧。
-  {
-    goal: 56, mirror: 'diagonal',
-    rows: ['00..55..', '0...5...', '......11', '......1.', '55..44..', '5...4...', '..11..22', '..1...2.'],
-    hand: ['corner', 'bar4', 'corner2'], colors: [5, 0, 1], next: ['S', 'bar31', 'box'],
-  },
-  // 08 错开的城墙。用完整的一侧补另一侧的窄缝，已填的格子会吃掉部分倒影。
-  {
-    goal: 64, mirror: 'x',
-    rows: ['1......1', '11...222', '.3.....2', '.33..444', '0..55..0', '0..55.00', '.2....2.', '.22..22.'],
-    hand: ['box', 'T2', 'bar21'], colors: [1, 0, 4], next: ['L4', 'bar4', 'Z'],
-  },
-  // 09 螺旋阶梯。用折块的短边拆开阶梯，观察斜对面留下的长槽。
+  // 09 斜缝反向。沿右上到左下的斜线，左侧横条的副本在右下方竖起。
   {
     goal: 64, mirror: 'anti',
-    rows: ['..44...0', '...4..00', '.1....0.', '.11..3..', '..2..33.', '.22....4', '55..11..', '.5..1...'],
-    hand: ['Z1', 'corner3', 'L42'], colors: [4, 5, 0], next: ['bar4', 'T1', 'box'],
+    rows: ['....1...', '....1.00', '....5.0.', '3..55442', '..3.2...', '..3...11', '55....1.', '....4...'],
+    hand: ['bar2', 'L4', 'box'], colors: [1, 5, 0], next: ['bar31', 'corner3', 'bar3'],
   },
   // 10 穿针。长条有横竖两个任务，先留出五格通道再补转角。
   {
-    goal: 72, mirror: 'diagonal',
+    goal: 64, mirror: 'diagonal',
     rows: ['...11...', '...1..44', '22....4.', '2.......', '...55..3', '.0.....3', '.00..333', '....2...'],
     hand: ['bar5', 'L4', 'T1'], colors: [2, 0, 3], next: ['bar31', 'largeL2', 'S'],
   },
   // 11 半圈。左上横条在右下方倒转，补的两行并不对齐。
   {
-    goal: 56, mirror: 'point',
+    goal: 80, mirror: 'point',
     rows: ['..00....', '...0.44.', '...11334', '55....4.', '.4....55', '43311...', '.44.0...', '....00..'],
     hand: ['bar3', 'box', 'corner3'], colors: [3, 1, 5], next: ['Z', 'bar41', 'T'],
-    guide: [{ slot: 0, x: 0, y: 2 }],
   },
   // 12 两条鱼。相对的鱼尾朝向相反，先决定哪一边放原块。
   {
-    goal: 72, mirror: 'point',
+    goal: 88, mirror: 'point',
     rows: ['..111...', '33..1...', '33....00', '....5..0', '0..5....', '00....33', '...1..33', '...111..'],
     hand: ['S1', 'L43', 'bar4'], colors: [0, 5, 2], next: ['T3', 'box', 'corner'],
   },
   // 13 四扇门。横条离开两道中线，一次分成四段并补齐两行。
   {
-    goal: 88, mirror: 'cross',
+    goal: 144, mirror: 'cross',
     rows: ['..5..5..', '.55..55.', '0..11..0', '...33...', '...33...', '0..11..0', '.44..44.', '..4..4..'],
-    hand: ['bar2', 'corner1', 'T'], colors: [1, 3, 4], next: ['box', 'bar31', 'Z'],
-    guide: [{ slot: 0, x: 1, y: 2 }],
+    hand: ['bar2', 'corner1', 'T'], colors: [1, 3, 4], next: ['bar51', 'Z1', 'big'],
   },
   // 14 同心环。四个角可同时填满，中心窄井适合让副本重合。
   {
-    goal: 104, mirror: 'cross',
+    goal: 184, mirror: 'cross',
     rows: ['.11..11.', '1......1', '1.2..2.1', '..2552..', '..2552..', '3.4..4.3', '3......3', '.33..33.'],
-    hand: ['L4', 'box', 'bar31'], colors: [0, 3, 2], next: ['S1', 'largeL1', 'bar5'],
+    hand: ['L4', 'box', 'bar31'], colors: [0, 3, 2], next: ['big', 'cross', 'largeL2'],
   },
   // 15 两道斜缝。横条同时补齐外侧两行和内侧两列，四个交点只算一次。
   {
-    goal: 88, mirror: 'saltire',
+    goal: 120, mirror: 'saltire',
     rows: ['.....11.', '.....1..', '..355333', '..4004..', '..4004..', '333553..', '..1.....', '.11.....'],
     hand: ['bar2', 'T3', 'corner2'], colors: [4, 1, 3], next: ['box', 'bar3', 'bar41'],
-    guide: [{ slot: 0, x: 0, y: 2 }],
   },
   // 16 菱形花窗。贴着斜线的方块只分两份，挪开一格试试。
   {
-    goal: 112, mirror: 'saltire',
+    goal: 120, mirror: 'saltire',
     rows: ['...11...', '..1..1..', '.1.00.1.', '1..00..1', '1..00..1', '.1.00.1.', '..1..1..', '...11...'],
-    hand: ['box', 'L41', 'S'], colors: [1, 2, 5], next: ['bar31', 'T', 'largeL2'],
+    hand: ['box', 'L41', 'S'], colors: [1, 2, 5], next: ['S1', 'bar4', 'box'],
   },
   // 17 风车。横条每转九十度变一次朝向，四条边各缺一截。
   {
-    goal: 96, mirror: 'pinwheel',
+    goal: 136, mirror: 'pinwheel',
     rows: ['0.1..3..', '..1....0', '1..22.44', '..2..0..', '..0..2..', '44.22..1', '0....1..', '..3..1.0'],
-    hand: ['bar2', 'T1', 'box'], colors: [5, 0, 2], next: ['L43', 'corner2', 'bar4'],
-    guide: [{ slot: 0, x: 1, y: 2 }],
+    hand: ['bar2', 'T1', 'box'], colors: [5, 0, 2], next: ['bar51', 'L42', 'corner2'],
   },
   // 18 对角的船坞。给大折角在两个远端留泊位，长条贴边收窄开口。
   {
-    goal: 80, mirror: 'point',
+    goal: 96, mirror: 'point',
     rows: ['.33..000', '..3....0', '..3.11..', '..4..1..', '..1..4..', '..11.3..', '0....3..', '000..33.'],
     hand: ['largeL3', 'bar4', 'Z1'], colors: [4, 3, 0], next: ['bar51', 'T2', 'corner1'],
   },
-  // 19 四把曲柄。让折角绕中心扣住四段短边，内圈可留给十字。
+  // 19 四把曲柄。让折角绕中心扣住四段短边，内圈可留给下一盘的竖条。
   {
-    goal: 120, mirror: 'pinwheel',
+    goal: 152, mirror: 'pinwheel',
     rows: ['..111...', '.3..1.33', '.33...3.', '2.....3.', '.3.....2', '.3...33.', '33.1..3.', '...111..'],
-    hand: ['L4', 'T1', 'bar4'], colors: [0, 1, 3], next: ['cross', 'S1', 'box'],
+    hand: ['L4', 'T1', 'bar4'], colors: [0, 1, 3], next: ['bar41', 'T2', 'corner1'],
   },
   // 20 广场和小径。九宫格占地大，先用小块扩出空地，再决定要盖几份。
   {
-    goal: 160, mirror: 'cross',
+    goal: 192, mirror: 'cross',
     rows: ['5..11..5', '55....55', '..4..4..', '.44..44.', '.44..44.', '..4..4..', '22....22', '2..33..2'],
     hand: ['big', 'corner3', 'bar3'], colors: [2, 5, 1], next: ['T1', 'largeL3', 'Z'],
   },
   // 21 两本书。左半边自己翻页，横条填满左边四格，右边保持不动。
   {
-    goal: 64, mirror: 'twinX',
+    goal: 96, mirror: 'twinX',
     rows: ['...11...', '55.11.33', '.5....3.', '....2244', '0044....', '.3....5.', '33.11.55', '...11...'],
     hand: ['bar2', 'box', 'L41'], colors: [2, 3, 4], next: ['bar31', 'T3', 'corner'],
-    guide: [{ slot: 0, x: 0, y: 3 }],
   },
   // 22 跨书脊。长条横跨正中，两端分别翻向外缘，一根可以铺满一行。
   {
-    goal: 80, mirror: 'twinX',
+    goal: 96, mirror: 'twinX',
     rows: ['1..11..1', '1......1', '..3..3..', '..3333..', '........', '.0.55.0.', '.00..00.', '4......4'],
     hand: ['bar4', 'T2', 'corner3'], colors: [5, 0, 1], next: ['Z1', 'box', 'bar51'],
   },
   // 23 双层阁楼。在上层补一根短柱，只映到上层的下半部。
   {
-    goal: 72, mirror: 'twinY',
+    goal: 96, mirror: 'twinY',
     rows: ['..2..2..', '.22..22.', '.5....5.', '.55..55.', '...0...1', '..00.331', '.1.4....', '11.44...'],
     hand: ['bar21', 'corner', 'L43'], colors: [3, 5, 1], next: ['bar4', 'Z', 'box'],
-    guide: [{ slot: 0, x: 3, y: 0 }],
   },
   // 24 竖井。中间的竖条能把副本甩到两端，留意上下层被占住的格子。
   {
-    goal: 88, mirror: 'twinY',
+    goal: 110, mirror: 'twinY',
     rows: ['...44...', '.1....1.', '.1.55.1.', '........', '..3..3..', '.33..33.', '22....22', '..0..0..'],
     hand: ['S1', 'bar41', 'T1'], colors: [0, 4, 2], next: ['bar5', 'corner2', 'largeL'],
   },
@@ -180,74 +173,73 @@ export const campaign: Stage[] = [
   },
   // 26 倒挂双桥。消除后毛线向上靠拢，低处的原块可以替高处收尾。
   {
-    goal: 80, mirror: 'point', gravity: 'up',
+    goal: 111, mirror: 'point', gravity: 'up',
     rows: ['.11..1..', '.1...133', '00....55', '.0.4.44.', '.44.4.0.', '55....00', '331...1.', '..1..11.'],
     hand: ['T2', 'bar4', 'corner1'], colors: [3, 0, 2], next: ['S1', 'L43', 'bar31'],
   },
   // 27 棋盘靠右。贴下边放置的横段可映成右边的竖段，先看长槽再填角。
   {
-    goal: 88, mirror: 'diagonal', gravity: 'right',
+    goal: 104, mirror: 'diagonal', gravity: 'right',
     rows: ['...22.1.', '.33...11', '.3...4..', '2..55...', '2..5..0.', '..4...0.', '11..0.00', '.1....04'],
     hand: ['bar41', 'S', 'box'], colors: [1, 2, 4], next: ['corner2', 'L42', 'T3'],
   },
   // 28 左岸菱格。交点容易吞掉副本，边缘的斜线则能把空缺送往左岸。
   {
-    goal: 136, mirror: 'saltire', gravity: 'left',
+    goal: 152, mirror: 'saltire', gravity: 'left',
     rows: ['...0..33', '.550..3.', '.5..4...', '00......', '..44.011', '..4..01.', '33..1...', '3...11..'],
     hand: ['cross', 'Z', 'bar3'], colors: [5, 4, 3], next: ['largeL1', 'T2', 'bar51'],
   },
-  // 29 反向降落。先消掉上下对称的外框，靠顶之后再用下方空地发力。
+  // 29 逆向降落。横条补齐左下角，斜镜带动一行一列，向上收拢后给长条留出横槽。
   {
-    goal: 160, mirror: 'cross', gravity: 'up',
-    rows: ['11....11', '1..55..1', '.3....3.', '.33..33.', '.44..44.', '.4....4.', '2..00..2', '22....22'],
-    hand: ['box', 'largeL2', 'T'], colors: [1, 2, 5], next: ['bar5', 'S1', 'L41'],
+    goal: 104, mirror: 'anti', gravity: 'up',
+    rows: ['.1...33.', '.1....3.', '.11...22', '.55...2.', '.5...4..', '..2..44.', '...11000', '..2.....'],
+    hand: ['S1', 'bar3', 'largeL2'], colors: [1, 2, 5], next: ['S', 'bar5', 'cross'],
   },
   // 30 右转弯。每个分身的长边朝向不同，先为十字留好中心。
   {
-    goal: 160, mirror: 'pinwheel', gravity: 'right',
+    goal: 208, mirror: 'pinwheel', gravity: 'right',
     rows: ['.00..3..', '..0..333', '5...1...', '55......', '......55', '...1...5', '333..0..', '..3..00.'],
     hand: ['L41', 'cross', 'bar4'], colors: [3, 2, 0], next: ['T3', 'box', 'Z1'],
   },
   // 31 换镜。首盘只有一块，左右补齐后马上改为上下镜像。
   {
-    goal: 72, mirror: 'x', cycle: ['y'],
+    goal: 111, mirror: 'x', cycle: ['y'],
     rows: ['.11..11.', '...22...', '3..00..3', '..4..4..', '.44..44.', '.5....5.', '.55..55.', '........'],
     hand: [null, 'bar2', null], colors: [4, 2, 0], next: ['bar31', 'box', 'corner2'],
-    guide: [{ slot: 1, x: 1, y: 2 }],
   },
   // 32 剪刀。先沿一条斜缝整理棋盘，下一盘由另一条斜缝接手。
   {
-    goal: 88, mirror: 'diagonal', cycle: ['anti'],
+    goal: 104, mirror: 'diagonal', cycle: ['anti'],
     rows: ['5..33...', '55..3..1', '..0...11', '3.00.2..', '33...22.', '..11..4.', '..1...44', '.2..55..'],
     hand: ['T2', 'bar3', 'L41'], colors: [5, 0, 2], next: ['S1', 'box', 'bar5'],
   },
   // 33 横竖双册。先让横条跨中线，给下一盘的长竖条留出纵向空隙。
   {
-    goal: 96, mirror: 'twinX', cycle: ['twinY'],
+    goal: 111, mirror: 'twinX', cycle: ['twinY'],
     rows: ['.33..33.', '.3....3.', '...00...', '..4004..', '..4..4..', '.1....1.', '11.55.11', '........'],
     hand: ['corner2', 'bar4', 'T3'], colors: [3, 5, 1], next: ['bar41', 'largeL2', 'Z1'],
   },
   // 34 开锁。十字块开局无处安放，先用曲块开路。换盘后四份缩成两份。
   {
-    goal: 120, mirror: 'cross', cycle: ['point'], gravity: 'right',
+    goal: 192, mirror: 'cross', cycle: ['point'], gravity: 'right',
     rows: ['.00..00.', '11....11', '..3333..', '..4..4..', '..4..4..', '..2222..', '55....55', '.00..00.'],
     hand: ['cross', 'bar31', 'Z'], colors: [2, 0, 5], next: ['largeL1', 'T3', 'bar4'],
   },
   // 35 逆向开锁。第一盘只对角呼应，第二盘再展开四角，给长条留一条路。
   {
-    goal: 136, mirror: 'point', cycle: ['cross'], gravity: 'up',
+    goal: 152, mirror: 'point', cycle: ['cross'], gravity: 'up',
     rows: ['44....52', '.......2', '...3....', '.003..11', '11..300.', '....3...', '2.......', '25....44'],
     hand: ['largeL', 'bar41', 'corner2'], colors: [3, 5, 4], next: ['cross', 'bar5', 'L42'],
   },
   // 36 转动和翻面。四份的数量没变，弯钩从同向旋转变成相向翻折。
   {
-    goal: 152, mirror: 'pinwheel', cycle: ['saltire'],
+    goal: 190, mirror: 'pinwheel', cycle: ['saltire'],
     rows: ['.44..22.', '..4..2..', '1..55..1', '1......1', '.30..03.', '..0..0..', '55....55', '.5....5.'],
     hand: ['T1', 'L4', 'bar3'], colors: [1, 2, 4], next: ['bar51', 'S', 'largeL1'],
   },
   // 37 分楼层。长条先在斜线两端搭桥，侧移后短条在上下两层分头工作。
   {
-    goal: 104, mirror: 'anti', cycle: ['twinY'], gravity: 'left',
+    goal: 128, mirror: 'anti', cycle: ['twinY'], gravity: 'left',
     rows: ['..1..444', '111....4', '.3..00..', '.33.....', '.....55.', '..2...5.', '3....11.', '333..1..'],
     hand: ['bar4', 'Z1', 'largeL3'], colors: [0, 4, 5], next: ['T2', 'box', 'bar41'],
   },
@@ -259,75 +251,74 @@ export const campaign: Stage[] = [
   },
   // 39 四份的三种排法。正十字、斜十字和风车依次接力，中心与边角轮流腾空。
   {
-    goal: 176, mirror: 'cross', cycle: ['saltire', 'pinwheel'],
+    goal: 200, mirror: 'cross', cycle: ['saltire', 'pinwheel'],
     rows: ['..5..5..', '.55..55.', '44....44', '...00...', '.1.00.1.', '11....11', '..3..3..', '..3333..'],
-    hand: ['bar5', 'T1', 'Z1'], colors: [5, 1, 2], next: ['largeL', 'box', 'cross'],
+    hand: ['bar5', 'T1', 'Z1'], colors: [5, 1, 2], next: ['S1', 'largeL1', 'bar3'],
   },
   // 40 半圈与四分之一圈。两行两列一同消失，毛线向上落，下一盘改向右。
   {
-    goal: 104, mirror: 'point', gravity: 'spin',
+    goal: 128, mirror: 'point', gravity: 'spin',
     rows: ['..5..5..', '005..511', '..4..4..', '3..11442', '24411..3', '..4..4..', '115..500', '..5..5..'],
     hand: [null, 'bar2', null], colors: [4, 2, 3], next: ['bar31', 'T2', 'corner'],
-    guide: [{ slot: 1, x: 1, y: 3 }],
   },
   // 41 水位。上下层镜子不动，毛线从上下聚拢改为左右聚拢。
   {
-    goal: 112, mirror: 'twinY', gravity: 'spin',
+    goal: 144, mirror: 'twinY', gravity: 'spin',
     rows: ['.55..55.', '..5..5..', '33.00.33', '3..00..3', '...1....', '.1.1.44.', '.11..4..', '..22..22'],
     hand: ['T1', 'bar41', 'corner1'], colors: [2, 1, 0], next: ['bar4', 'S', 'box'],
   },
   // 42 斜线罗盘。预留拐角，下一次重力会把横排变成竖墙。
   {
-    goal: 104, mirror: 'diagonal', gravity: 'spin',
+    goal: 135, mirror: 'diagonal', gravity: 'spin',
     rows: ['22..1...', '2...11.4', '..3....4', '..3..0..', '11...00.', '.1..0..5', '....0..5', '.44..55.'],
     hand: ['L43', 'bar3', 'S1'], colors: [3, 5, 4], next: ['largeL2', 'T2', 'bar51'],
   },
-  // 43 四面靠岸。外圈狭长，中心宽阔，下一盘的长条要先选好落脚边。
+  // 43 四面靠岸。第一盘先用十字和曲块整理空角，换盘转向后为五格折角预留落点。
   {
-    goal: 184, mirror: 'cross', gravity: 'spin',
+    goal: 207, mirror: 'saltire', gravity: 'spin',
     rows: ['00....00', '.4....4.', '.44..44.', '3..5...3', '3...5..3', '.55..55.', '.5....5.', '11....11'],
-    hand: ['cross', 'box', 'Z'], colors: [0, 1, 2], next: ['T1', 'bar51', 'L42'],
+    hand: ['cross', 'box', 'Z'], colors: [0, 1, 2], next: ['T3', 'bar31', 'largeL2'],
   },
-  // 44 双重旋转。四个折角方向各异，消除后把下一盘大方块送进空角。
+  // 44 双重旋转。四个折角方向各异，转向前先为下一盘的方块留出空角。
   {
-    goal: 192, mirror: 'pinwheel', gravity: 'spin',
+    goal: 238, mirror: 'pinwheel', gravity: 'spin',
     rows: ['.3..111.', '.33..1..', '...4...0', '55....00', '00....55', '0...4...', '..1..33.', '.111..3.'],
-    hand: ['largeL1', 'bar4', 'corner2'], colors: [3, 5, 4], next: ['S1', 'big', 'bar3'],
+    hand: ['largeL1', 'bar4', 'corner2'], colors: [3, 5, 4], next: ['bar3', 'bar4', 'corner2'],
   },
   // 45 交织。每次换盘，分区缝和重力一起转，先横铺再竖穿。
   {
-    goal: 112, mirror: 'twinX', cycle: ['twinY'], gravity: 'spin',
+    goal: 144, mirror: 'twinX', cycle: ['twinY'], gravity: 'spin',
     rows: ['..4..4..', '224..411', '2......1', '..3003..', '..3..3..', '5......0', '55....00', '...11...'],
     hand: ['bar4', 'L41', 'S'], colors: [4, 1, 2], next: ['bar41', 'box', 'T2'],
   },
   // 46 两轴之间。隔盘回到中心对称，两次中心对称的重力正好相反。
   {
-    goal: 120, mirror: 'x', cycle: ['point', 'y', 'point'], gravity: 'spin',
+    goal: 152, mirror: 'x', cycle: ['point', 'y', 'point'], gravity: 'spin',
     rows: ['.5....5.', '.55..55.', '3..44..3', '33.44.33', '...11...', '4......4', '40....04', '.00..00.'],
     hand: ['bar31', 'T3', 'Z1'], colors: [2, 4, 1], next: ['largeL', 'cross', 'bar5'],
   },
   // 47 左右换手。两条斜缝交替，竖条的倒影落在不同侧，预先把长槽留出来。
   {
-    goal: 128, mirror: 'anti', cycle: ['diagonal'], gravity: 'spin',
+    goal: 136, mirror: 'anti', cycle: ['diagonal'], gravity: 'spin',
     rows: ['44...3..', '.4...33.', '...55...', '.2.5..11', '0..4...1', '444.....', '..5..33.', '..55..00'],
     hand: ['bar51', 'largeL2', 'corner1'], colors: [4, 5, 0], next: ['Z', 'T1', 'L4'],
   },
   // 48 收放。四份变两份，再沿正十字放大，用中间一盘修补缺口。
   {
-    goal: 168, mirror: 'saltire', cycle: ['point', 'cross'], gravity: 'spin',
+    goal: 232, mirror: 'saltire', cycle: ['point', 'cross'], gravity: 'spin',
     rows: ['...33..1', '.5..3.11', '.55..2..', '00..22..', '..22..00', '..2..55.', '11.3..5.', '1..33...'],
     hand: ['Z', 'box', 'L41'], colors: [0, 5, 2], next: ['bar51', 'cross', 'largeL3'],
   },
-  // 49 大风车变小窗。旋转先打开四边，下一盘大方块只能在半边找镜子。
+  // 49 大风车变小窗。旋转先打开四边，下一盘的方块只能在半边找镜子。
   {
-    goal: 176, mirror: 'pinwheel', cycle: ['twinX', 'twinY'], gravity: 'spin',
+    goal: 200, mirror: 'pinwheel', cycle: ['twinX', 'twinY'], gravity: 'spin',
     rows: ['00....55', '.0.33.5.', '.0..3.5.', '...1....', '22.11.44', '.2...44.', '.22..4..', '...00...'],
-    hand: ['T2', 'S1', 'bar41'], colors: [4, 3, 1], next: ['big', 'bar4', 'L43'],
+    hand: ['T2', 'S1', 'bar41'], colors: [4, 3, 1], next: ['box', 'T2', 'L41'],
   },
   // 50 猫脸回旋。先补一对眼睛，重走横、竖、斜三种开场，再把四向旋转变成双斜镜。
   {
-    goal: 200, mirror: 'x', cycle: ['y', 'diagonal', 'pinwheel', 'saltire'], gravity: 'spin',
+    goal: 216, mirror: 'x', cycle: ['y', 'diagonal', 'pinwheel', 'saltire'], gravity: 'spin',
     rows: ['1......1', '11.55.11', '3..44..3', '3..44..3', '.5....5.', '.55..55.', '..2002..', '...22...'],
-    hand: ['box', 'T1', 'bar4'], colors: [2, 0, 5], next: ['bar31', 'L43', 'S'],
+    hand: ['box', 'T1', 'bar4'], colors: [2, 0, 5], next: ['box', 'big', 'Z1'],
   },
 ]

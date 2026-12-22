@@ -1,6 +1,6 @@
 import { label, layer, pic, layout, crop, formatScore, peek, block, pill } from './Art'
 import { back, clamp, wave, Config } from '../core/GameConfig'
-import { last, Level } from '../core/Levels'
+import { last, lessons, Level } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
 import { Revival } from '../feedback/Revival'
 const winCenter = 595
@@ -202,7 +202,7 @@ export class Journey {
       win
         ? final
           ? 'All 50 woven!'
-          : moves === 0 && l.id > 2
+          : moves === 0 && l.id > lessons
             ? 'Just in time!'
             : 'Beautiful work!'
         : moves

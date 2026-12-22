@@ -50,7 +50,7 @@ async function run() {
     await page.mouse.down()
     await page.mouse.move(second.toX * 0.6, second.toY * 0.6, { steps: 7 })
     await pause(260)
-    await snap('column')
+    await snap('corner')
     await page.mouse.up()
     await page.waitForFunction(() => scene.getComponent(Yarn.Main).game.phase === 'knit')
     await pause(850)

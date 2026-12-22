@@ -49,15 +49,15 @@ async function run() {
     for (const [id, step, hits, total] of [
       [1, 0, 8, 8],
       [1, 1, 16, 24],
-      [3, 0, 15, 15],
+      [7, 0, 15, 15],
       [13, 0, 16, 16],
       [17, 0, 28, 28],
       [11, 0, 16, 24],
     ]) {
       const { from, toX, toY } = target(id, step)
-      const column = id === 1 && step === 1
-      const name = column ? '1-column' : String(id)
-      if (!column) {
+      const finish = id === 1 && step === 1
+      const name = finish ? '1-corners' : String(id)
+      if (!finish) {
         await click(655, 78)
         await click(143 + 116 * ((id - 1) % 5), 294 + 68 * Math.floor((id - 1) / 5))
         await click(229, 991)
@@ -74,7 +74,7 @@ async function run() {
       assert.equal(cells, hits)
       if (id === 1) {
         const lines = await p.evaluate(() => [game.drag.hit.rows, game.drag.hit.cols, game.drag.clearsBoard])
-        assert.deepEqual(lines, column ? [[], [1, 6], false] : [[4], [], false])
+        assert.deepEqual(lines, finish ? [[6, 7], [], true] : [[4], [], false])
       }
       const preview = await snap(name + '-preview')
       if (record) frames.push([preview, 350])
@@ -91,7 +91,7 @@ async function run() {
         let last = 0
         const samples =
           id === 1 ? [14, 22, 29, 36, 45, 54, 65, 80, 102] : [19, 25, 31, 40, 53, 70, 82, 95, 108]
-        const end = id === 3 ? 72 : 114
+        const end = id === 7 ? 72 : id === 1 && !finish ? 135 : 114
         for (const frame of record ? Array.from({ length: end / 3 }, (_, j) => 3 * (j + 1)) : samples) {
           await p.evaluate(
             (n) => {
@@ -102,9 +102,12 @@ async function run() {
           last = frame
           const shot = await snap(name + '-' + frame)
           if (record) frames.push([shot, frame === end ? 350 : 50])
-          if (id === 1 && frame === 45) {
-            assert.notEqual(await p.evaluate(() => game.fx.notice.text), 'Perfect!')
-            assert.equal(await p.evaluate(() => game.world.scaleX), 1)
+          if (id === 1 && frame === 45)
+            assert.equal(await p.evaluate(() => game.fx.notice.text === 'Perfect!'), finish)
+          if (id === 1 && !finish && frame === 54) {
+            const [direction, scale] = await p.evaluate(() => [game.drop.focus, game.world.scaleX])
+            assert.equal(direction, 'down')
+            assert(reduced ? scale === 1 : scale > 1)
           }
         }
         await p.evaluate(() => Laya.timer.frameLoop(1, game, game.tick))
@@ -114,14 +117,14 @@ async function run() {
         await snap(name + '-impact')
       }
       await p.waitForFunction(
-        (column) => (column ? game.phase === 'ranking' : game.phase === 'ready' && game.knit.total > 0),
-        column,
+        (finish) => (finish ? game.phase === 'ranking' : game.phase === 'ready' && game.knit.total > 0),
+        finish,
       )
       const state = await p.evaluate(() => [game.moves, game.knit.total, game.world.scaleX])
       console.log(name, state)
       assert.deepEqual(state, [moves - 1, total, 1])
-      if (column) {
-        assert.equal(await p.evaluate(() => game.board.filter((c) => c >= 0).length), 6)
+      if (finish) {
+        assert(await p.evaluate(() => game.board.every(c => c < 0)))
         await snap('ranking')
         await p.reload()
         await connect()
