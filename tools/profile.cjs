@@ -36,6 +36,15 @@ async function run() {
         g.debug = null
         g.save.data.music = false
         g.budget.sample = () => 2
+        // Count submissions during an update, including child layers and excluding
+        // commands kept from a previous frame.
+        const graphics = Object.getPrototypeOf(g.root.graphics)
+        const add = graphics.addCmd
+        window.commands = 0
+        graphics.addCmd = function (cmd, index) {
+          window.commands++
+          return add.call(this, cmd, index)
+        }
         window.step = () => {
           g.acc = 1000 / 60 - Math.min(64, Laya.timer.delta)
           g.tick()
@@ -92,11 +101,11 @@ async function run() {
           let last = await frame()
           const samples = []
           for (let i = 0; i < 60; i++) {
-            window.draws = 0
+            window.commands = window.draws = 0
             const start = performance.now()
             step()
             const cpu = performance.now() - start
-            const commands = game.dynamic.reduce((sum, s) => sum + (s.graphics.cmds?.length || 0), 0)
+            const commands = window.commands
             const stamp = await frame()
             samples.push({ cpu, commands, draws: window.draws, ms: stamp - last })
             last = stamp

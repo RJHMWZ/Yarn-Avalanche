@@ -21,8 +21,7 @@ class Ribbon {
       this.idx.set([j, j + 1, j + 2, j + 2, j + 1, j + 3], i * 6)
     }
   }
-  draw(
-    g: G,
+  update(
     x: number,
     y: number,
     X: number,
@@ -78,10 +77,12 @@ class Ribbon {
       this.u[j + 1] = uv[1] + row * c
       this.u[j + 3] = uv[1] + row * (c + 1)
     }
-    g.drawTriangles(tex, 0, 0, this.v, this.u, this.idx, null, 1)
     this.tipSize = end < 1 ? width * (1.7 + 0.7 * Math.sin(Math.PI * end)) : 0
     this.golden = golden
     this.color = c
+  }
+  draw(g: G) {
+    g.drawTriangles(textures.strands, 0, 0, this.v, this.u, this.idx, null, 1)
   }
   tip(g: G) {
     const size = this.tipSize
@@ -93,20 +94,66 @@ class Ribbon {
     if (this.golden) pic(g, 'shine', px, py, size * 1.8)
   }
 }
+// Concatenate independent strips without joining their endpoints. Keep one growing
+// buffer and reuse its views as the number of strands changes during a cascade.
+class StrandMesh {
+  private positions: Float32Array
+  private uvs: Float32Array
+  private indices: Uint16Array
+  private views: [Float32Array, Float32Array, Uint16Array][] = []
+  private samples = 0
+  draw(g: G, strips: Ribbon[], first: number, count: number) {
+    const { v, idx, n } = strips[first]
+    if (this.samples !== n || this.positions.length < count * v.length) {
+      this.samples = n
+      const capacity = Math.max(8, 2 ** Math.ceil(Math.log2(count)))
+      this.positions = new Float32Array(capacity * v.length)
+      this.uvs = new Float32Array(this.positions.length)
+      this.indices = new Uint16Array(capacity * idx.length)
+      for (let i = 0; i < capacity; i++) {
+        const base = (i * v.length) / 2
+        for (let j = 0; j < idx.length; j++) this.indices[i * idx.length + j] = base + idx[j]
+      }
+      this.views.length = 0
+    }
+    for (let i = 0; i < count; i++) {
+      this.positions.set(strips[first + i].v, i * v.length)
+      this.uvs.set(strips[first + i].u, i * v.length)
+    }
+    const [xy, uv, indices] =
+      this.views[count] ??
+      (this.views[count] = [
+        this.positions.subarray(0, count * v.length),
+        this.uvs.subarray(0, count * v.length),
+        this.indices.subarray(0, count * idx.length),
+      ])
+    g.drawTriangles(textures.strands, 0, 0, xy, uv, indices, null, 1)
+  }
+}
+
 export class YarnRibbon {
   pool: Ribbon[] = []
   cursor = 0
   private first = -1
+  private meshes: StrandMesh[] = []
+  private used = 0
   // Keep the strand meshes consecutive. Emit the tips together from the sprite atlas.
   beginBatch() {
     this.first = this.cursor
   }
   endBatch(g: G) {
+    const count = this.cursor - this.first
+    if (count === 1) this.pool[this.first].draw(g)
+    if (count > 1) {
+      const mesh = this.meshes[this.used] ?? (this.meshes[this.used] = new StrandMesh())
+      this.used++
+      mesh.draw(g, this.pool, this.first, count)
+    }
     for (let i = this.first; i < this.cursor; i++) this.pool[i].tip(g)
     this.first = -1
   }
   begin() {
-    this.cursor = 0
+    this.cursor = this.used = 0
   }
   thread(
     g: G,
@@ -131,7 +178,10 @@ export class YarnRibbon {
     let r = this.pool[this.cursor]
     if (!r || r.n !== n) this.pool[this.cursor] = r = new Ribbon(n)
     this.cursor++
-    r.draw(g, x, y, X, Y, bend, side, c, w, time, start, end, golden)
-    if (this.first < 0) r.tip(g)
+    r.update(x, y, X, Y, bend, side, c, w, time, start, end, golden)
+    if (this.first < 0) {
+      r.draw(g)
+      r.tip(g)
+    }
   }
 }

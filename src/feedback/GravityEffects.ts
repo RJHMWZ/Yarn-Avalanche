@@ -112,6 +112,6 @@ export function showTurn(g: G, from: Direction, progress: number, reduced: boole
 }
 
 // While aiming, leave the cells and tray clear. Only the receiving edge lights up.
-export function inspectGravity(g: G, dir: Direction, age: number, clears: boolean) {
-  edge(g, angle(dir), clamp(age / 95) * (clears ? 1 : 0.52))
+export function inspectGravity(g: G, dir: Direction) {
+  edge(g, angle(dir), 1)
 }

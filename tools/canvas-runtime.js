@@ -23,16 +23,21 @@ async function startCanvas(assets, loadGame) {
     'drawTexture',
     'drawTriangles',
   ]
+  // A skipped update or settled modal can reuse the last frame. Graphic edits,
+  // pointer events and resizes still invalidate it outside the game clock.
+  let dirty = true
   class Graphics {
     constructor() {
       this.cmds = []
     }
     clear() {
+      if (this.cmds.length) dirty = true
       this.cmds.length = 0
     }
   }
   for (const op of commands)
     Graphics.prototype[op] = function (...args) {
+      dirty = true
       this.cmds.push({ op, args })
     }
   class Sprite {
@@ -149,10 +154,10 @@ async function startCanvas(assets, loadGame) {
     const sw = (uv[2] - uv[0]) * tex.image.width,
       sh = (uv[5] - uv[1]) * tex.image.height
     if (sw <= 0 || sh <= 0 || alpha <= 0) return
-    const old = ctx.globalAlpha
-    ctx.globalAlpha = old * Math.min(1, alpha)
+    const old = alpha < 1 ? ctx.globalAlpha : 1
+    if (alpha < 1) ctx.globalAlpha = old * alpha
     ctx.drawImage(img, (uv[0] - left) * tex.image.width, (uv[1] - top) * tex.image.height, sw, sh, x, y, w, h)
-    ctx.globalAlpha = old
+    if (alpha < 1) ctx.globalAlpha = old
   }
   // Board turns, knitted patterns and yarn use paired vertices in texture strips.
   function strips(tex, x, y, v, uv, indices, matrix, alpha, color) {
@@ -160,6 +165,7 @@ async function startCanvas(assets, loadGame) {
     // Clipping once keeps the entire image stationary below the stitch line.
     const last = v.length - 4
     if (
+      indices.length === (last / 4) * 6 &&
       v[0] === v[2] &&
       v[3] === v[last + 3] &&
       v[0] < v[last] &&
@@ -180,15 +186,30 @@ async function startCanvas(assets, loadGame) {
     const img = color ? tex.tinted(color) : tex.image
     const left = color ? tex.uv[0] : 0,
       top = color ? tex.uv[1] : 0
-    for (let j = 0; j + 7 < v.length; j += 4) {
+    // A single mesh can contain many separate strands. The index buffer skips
+    // the gap between them. Restore the parent transform just once per mesh.
+    ctx.save()
+    if (alpha < 1) ctx.globalAlpha *= alpha
+    const { a, b, c, d, e, f } = ctx.getTransform()
+    for (let i = 0; i < indices.length; i += 6) {
+      const j = indices[i] * 2
       const w = (uv[j + 4] - uv[j]) * tex.image.width,
         h = (uv[j + 3] - uv[j + 1]) * tex.image.height
       if (w <= 0 || h <= 0) continue
       const dx = v[j + 4] - v[j],
-        dy = v[j + 5] - v[j + 1]
-      ctx.save()
-      ctx.globalAlpha *= alpha
-      ctx.transform(dx, dy, v[j + 2] - v[j], v[j + 3] - v[j + 1], v[j] + x, v[j + 1] + y)
+        dy = v[j + 5] - v[j + 1],
+        ux = v[j + 2] - v[j],
+        uy = v[j + 3] - v[j + 1],
+        px = v[j] + x,
+        py = v[j + 1] + y
+      ctx.setTransform(
+        a * dx + c * dy,
+        b * dx + d * dy,
+        a * ux + c * uy,
+        b * ux + d * uy,
+        a * px + c * py + e,
+        b * px + d * py + f,
+      )
       ctx.drawImage(
         img,
         (uv[j] - left) * tex.image.width,
@@ -200,8 +221,8 @@ async function startCanvas(assets, loadGame) {
         1 + 0.6 / Math.max(1, Math.hypot(dx, dy)),
         1,
       )
-      ctx.restore()
     }
+    ctx.restore()
   }
   function paint(fill, line, width = 1) {
     if (fill) {
@@ -258,12 +279,13 @@ async function startCanvas(assets, loadGame) {
   }
   function render(n) {
     if (!n.visible || n.alpha <= 0 || !n.scaleX || !n.scaleY) return
+    if (!n.children.length && !n.graphics.cmds.length && !(n instanceof Text)) return
     ctx.save()
-    ctx.translate(n.x, n.y)
+    if (n.x || n.y) ctx.translate(n.x, n.y)
     if (n.rotation) ctx.rotate((n.rotation * Math.PI) / 180)
-    ctx.scale(n.scaleX, n.scaleY)
-    ctx.translate(-n.pivotX, -n.pivotY)
-    ctx.globalAlpha *= Math.min(n.alpha, 1)
+    if (n.scaleX !== 1 || n.scaleY !== 1) ctx.scale(n.scaleX, n.scaleY)
+    if (n.pivotX || n.pivotY) ctx.translate(-n.pivotX, -n.pivotY)
+    if (n.alpha < 1) ctx.globalAlpha *= n.alpha
     if (n.mask) for (const cmd of n.mask.graphics.cmds) draw(cmd, true)
     for (const cmd of n.graphics.cmds) draw(cmd)
     if (n instanceof Text && n.text) {
@@ -287,6 +309,7 @@ async function startCanvas(assets, loadGame) {
     listeners = new Map()
   stage.on = (event, owner, fn) => listeners.set(event, fn.bind(owner))
   const send = (event, arg) => {
+    dirty = true
     if (listeners.has(event)) listeners.get(event)(arg)
   }
   const Event = {
@@ -340,6 +363,10 @@ async function startCanvas(assets, loadGame) {
       const el = new Audio(assets[url])
       el.loop = loop
       const channel = {
+        stop() {
+          el.pause()
+          sounds.delete(el)
+        },
         set volume(gain) {
           el.volume = Math.min(1, gain * (loop ? SoundManager.musicVolume : SoundManager.soundVolume))
         },
@@ -409,9 +436,12 @@ async function startCanvas(assets, loadGame) {
       if (--task.count > 0) continue
       if (task.repeat) task.count = task.repeat
       else tasks.splice(i, 1)
-      task.fn.call(task.owner)
+      if (task.fn.call(task.owner) !== false) dirty = true
     }
-    render(stage)
+    if (dirty && !document.hidden) {
+      dirty = false
+      render(stage)
+    }
     requestAnimationFrame(frame)
   }
   frame(last)

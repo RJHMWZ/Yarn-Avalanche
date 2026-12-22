@@ -1,3 +1,4 @@
+import type { TileBatch } from '../ui/TileBatch'
 import { heads, imp } from '../ui/ImpFaces'
 import { burstAt } from '../feedback/YarnBurst'
 import { cutAt, cutFabric, sweepEnd } from '../feedback/ScissorCut'
@@ -88,8 +89,9 @@ export class YarnUnravelSystem {
       }
     }
   }
-  draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem) {
+  draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem, batch?: TileBatch) {
     if (this.snip) return cutFabric(g, this.round, t, prev, fx)
+    const surface = batch || g
     const { board, hit, reward } = this.round
     const level = reward.level
     for (let i = 0; i < 64; i++) {
@@ -99,7 +101,7 @@ export class YarnUnravelSystem {
         y = Y(i),
         h = hit.rows.indexOf(i >> 3) >= 0
       if (this.delays[i] === undefined) {
-        block(g, c, x, y)
+        block(surface, c, x, y)
         if (heads(board).indexOf(i) >= 0) imp(thread, c, x, y, 72)
         continue
       }
@@ -109,8 +111,8 @@ export class YarnUnravelSystem {
       if (ms < 0) {
         const pull = hit.cells.length === 64 && !fx.reduced ? wave(t / this.hold) * 0.048 : 0
         const d = 82 + 6 * clamp(t / this.hold) - 82 * pull
-        if (ms > -130) pic(g, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
-        block(g, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
+        if (ms > -130) pic(surface, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
+        block(surface, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
         if (heads(board).indexOf(i) >= 0)
           imp(thread, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d, ms < -60 ? 4 : 3)
         continue
@@ -125,8 +127,8 @@ export class YarnUnravelSystem {
           const lo = j / ribs,
             hi = (j + 1) / ribs,
             f = clamp(p + wave(p) * 0.074 * Math.sin(j * 3.5 + ms * 0.062))
-          if (h) crop(g, key, x - 41, y - 41, 82, 82, f, lo, 1, hi)
-          else crop(g, key, x - 41, y - 41, 82, 82, lo, 0, hi, 1 - f)
+          if (h) crop(surface, key, x - 41, y - 41, 82, 82, f, lo, 1, hi)
+          else crop(surface, key, x - 41, y - 41, 82, 82, lo, 0, hi, 1 - f)
           const offset = 82 * ((lo + hi) / 2 - 0.5)
           const ox = h ? x - 41 + 82 * f : x + offset,
             oy = h ? y + offset : y + 41 - 82 * f
@@ -145,6 +147,7 @@ export class YarnUnravelSystem {
         }
       }
     }
+    batch?.flush(g)
     if (this.round.center == null && t < this.hold) tension(thread, hit, t)
     if (this.round.center == null) {
       lightSeams(thread, this.round, this.delays, t, this.speed, fx.quality, fx.reduced)

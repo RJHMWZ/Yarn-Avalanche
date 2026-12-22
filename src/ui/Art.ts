@@ -1,4 +1,6 @@
+import type { TileBatch } from './TileBatch'
 import { frames } from './Atlas'
+import { skinNames } from '../core/GameConfig'
 export type G = Laya.Graphics
 export const formatScore = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 export const layout = {
@@ -46,6 +48,37 @@ export function label(
   return t
 }
 export const textures: Record<string, Laya.Texture> = {}
+// The classic faces are part of the initial menu. Decode the other atlas only
+// for saved outfits or on the first visit to the picker, and slice poses on demand.
+let outfits: Laya.Texture
+export async function loadOutfits() {
+  if (!outfits) {
+    const [atlas] = await loadImages(['faceSkins.png'])
+    outfits = atlas
+  }
+}
+export function skinFrame(skin: number, frame: number) {
+  const key = 'skin' + skin + '_' + frame
+  if (skin && !textures[key]) {
+    const strip = (skin - 1) * 6 + (frame % 6)
+    const pose = Math.floor(frame / 6)
+    textures[key] = Laya.Texture.createFromTexture(
+      outfits,
+      ((strip % 4) * 6 + pose) * 64,
+      Math.floor(strip / 4) * 64,
+      64,
+      64,
+    )
+  }
+  return key
+}
+
+// Bind all poses together so the board, its flip, the tray and the effects share one skin.
+export function useSkin(value: number) {
+  const id = Number.isInteger(value) && value >= 0 && value < skinNames.length ? value : 0
+  for (let frame = 0; frame < 36; frame++) textures['imp' + frame] = textures[skinFrame(id, frame)]
+  return id
+}
 async function loadImages(names: string[]) {
   return Promise.all(
     names.map(async (name) => {
@@ -114,13 +147,17 @@ export async function loadArt() {
     'impFaces.png',
     'monster.png',
   ])
-  for (let i = 0; i < 36; i++)
-    textures['imp' + i] = Laya.Texture.createFromTexture(faces, (i % 6) * 96, Math.floor(i / 6) * 96, 96, 96)
+  for (let frame = 0; frame < 36; frame++) {
+    const color = frame % 6,
+      pose = Math.floor(frame / 6)
+    textures[skinFrame(0, frame)] = Laya.Texture.createFromTexture(faces, color * 96, pose * 96, 96, 96)
+  }
   textures.pockets = Laya.Texture.createFromTexture(monster, 0, 0, 736, 196)
   textures.eye = Laya.Texture.createFromTexture(monster, 0, 199, 160, 160)
   textures.iris = Laya.Texture.createFromTexture(monster, 172, 225, 108, 108)
   textures.frenzy = Laya.Texture.createFromTexture(monster, 282, 225, 108, 108)
   textures.horn = Laya.Texture.createFromTexture(monster, 400, 205, 140, 150)
+  textures.sprites = atlas
   textures.title = title
   for (let i = 0; i < 4; i++)
     textures['patch' + i] = Laya.Texture.createFromTexture(patches, (i % 2) * 512, (i >> 1) * 140, 512, 140)
@@ -148,12 +185,31 @@ export function warmRevival() {
     })
     .catch(() => {})
 }
-export function pic(g: G, key: string, x: number, y: number, w: number, h = w, a = 1, color?: string) {
+export type Paint = (
+  g: G,
+  key: string,
+  x: number,
+  y: number,
+  w: number,
+  h?: number,
+  a?: number,
+  color?: string,
+) => void
+export function pic(
+  g: G | TileBatch,
+  key: string,
+  x: number,
+  y: number,
+  w: number,
+  h = w,
+  a = 1,
+  color?: string,
+) {
   if (w > 0 && h > 0) g.drawTexture(textures[key], x - w / 2, y - h / 2, w, h, null, a, color)
 }
 // Cropping keeps each stitch at its original scale as the loose edge moves.
 export function crop(
-  g: G,
+  g: G | TileBatch,
   key: string,
   x: number,
   y: number,
@@ -187,7 +243,7 @@ export function crop(
 export function peek(g: G, bottom: number, size: number) {
   crop(g, 'title', 375 - size / 2, bottom - size * 0.48, size, size, 0, 0, 1, 0.48)
 }
-export function block(g: G, c: number, x: number, y: number, w = 82, h = w, a = 1, shadow = 1) {
+export function block(g: G | TileBatch, c: number, x: number, y: number, w = 82, h = w, a = 1, shadow = 1) {
   if (shadow) pic(g, 'shadow', x + 1, y + 3 * shadow, w * 1.1, h * 1.1, a * 0.64)
   pic(g, 'b' + c, x, y, w * 1.025, h * 1.025, a)
 }

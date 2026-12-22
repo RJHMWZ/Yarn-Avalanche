@@ -75,6 +75,10 @@ export class YarnSpool {
   get full() {
     return this.wraps >= this.capacity
   }
+  private settledWraps = -1
+  invalidate() {
+    this.settledWraps = -1
+  }
   get x() {
     return spoolX(this.color) + this.speed * 3 * Math.sin(this.angle)
   }
@@ -101,6 +105,9 @@ export class YarnSpool {
     else this.wound = 0
   }
   draw(g: G, dt: number, reduced: boolean, finale = -1) {
+    if (this.settledWraps === this.wraps && !this.power && !this.wound && !this.flash && finale < 0) return
+    g.clear()
+    this.invalidate()
     this.speed += (this.power - this.speed) * Math.min(1, dt / (this.power ? 55 : 175))
     this.power = 0
     this.angle += dt * 0.023 * this.speed
@@ -108,6 +115,16 @@ export class YarnSpool {
     if (!this.wound) {
       const target = this.full ? 1 : 0.78 * (this.wraps / this.capacity)
       this.thickness += (target - this.thickness) * (1 - Math.exp(-dt / 85))
+      // Exponential easing has an infinite tail. Once positions are stable
+      // below float precision, keep the finished coil and bow until the next wind.
+      if (
+        finale < 0 &&
+        !this.flash &&
+        this.speed < 1e-10 &&
+        Math.abs(target - this.thickness) < 1e-10 &&
+        (!this.full || reduced || this.fullAge >= 800)
+      )
+        this.settledWraps = this.wraps
     }
     const x = this.x,
       y = this.y,

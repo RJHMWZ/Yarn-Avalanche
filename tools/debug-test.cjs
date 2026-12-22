@@ -74,7 +74,7 @@ async function run() {
     await p.waitForFunction(() => game.tools.values[3].text === '98')
     assert.deepEqual(await p.evaluate(() => game.uses), [99, 99, 99, 98, 99])
     await click(80, 78)
-    await click(270, 870)
+    await click(270, 990)
     await wait('ready')
     await checkStock()
     await choose(8)

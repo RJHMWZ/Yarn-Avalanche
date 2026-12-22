@@ -11,7 +11,7 @@ function random() {
 }
 
 // Render each gesture independently. Only the score wraps its releases across the loop.
-function make(name, seconds, render) {
+function make(name, seconds, render, { kbps = 64, target } = {}) {
   if (name === 'Music' && process.argv.includes('--effects')) return
   if (['Winding', 'Victory', 'Defeat'].includes(name)) throw Error('Reserved recording')
   loop = name === 'Music'
@@ -48,13 +48,13 @@ function make(name, seconds, render) {
   if (!(max > 0)) throw Error(name)
   // Leave space for repeated ticks and simultaneous layers. Keep the music mix intact.
   const bed = /^(Snap|Bounce|Knit|Pull|Snip|Tension|Fall|Unravel|Bow|Spool|Deal|Rank)/.test(name)
-  const target = bed ? -22 : -20
+  target ??= bed ? -22 : -20
   const gain = music ? 0.49 / max : Math.min(0.69 / max, 10 ** ((target - loudness(track, rate).level) / 20))
   const pcm = Int16Array.from(
     track,
     (x, i) => 32767 * gain * x * Math.min(1, i / (music ? 550 : 20), (track.length - i) / 550),
   )
-  const enc = new lame.Mp3Encoder(1, rate, 64)
+  const enc = new lame.Mp3Encoder(1, rate, kbps)
   const bytes = []
   for (let i = 0; i < pcm.length; i += 1152)
     bytes.push(Buffer.from(enc.encodeBuffer(pcm.subarray(i, i + 1152))))
@@ -137,6 +137,17 @@ function note(at, midi, v, kind = 'nylon', length = 1) {
 function chord(at, notes, gap, v, len = 1) {
   notes.forEach((n, i) => note(at + i * gap, n, v * (1 - 0.055 * i), 'nylon', len))
 }
+
+// Skin cues share the same room, gain staging and encoder as the classic effects.
+require('./skin-sounds.cjs')({
+  make, mode, rub, needle, cushion, squeak,
+  wave(at, len, sample) {
+    const start = Math.round(at * rate)
+    for (let i = 0; i < len * rate && start + i < track.length; i++)
+      track[start + i] += sample(i / rate, i / (rate * len), tau / rate)
+  },
+})
+if (process.argv.includes('--skins')) return
 
 make('Revive', 1.76, () => {
   needle(0, 815, 0.31)

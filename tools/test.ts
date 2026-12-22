@@ -584,7 +584,28 @@ assert.deepEqual(
   ).top,
   152,
 )
+// Simulate fixed refresh intervals and the alternating 11/22ms delivery of a
+// browser that already targets 60 FPS on a 90 Hz screen.
+for (const hz of [60, 90, 120, 144]) {
+  for (const fps of [30, 60]) {
+    const clock = new FrameBudget()
+    let pending = 0, frames = 0
+    for (let i = 0; i < hz * 10; i++) {
+      pending += 1000 / hz
+      if (clock.due(pending, fps)) {
+        pending = 0
+        frames++
+      }
+    }
+    assert(Math.abs(frames - fps * 10) <= 1, `${hz} Hz at ${fps} FPS gave ${frames} updates`)
+  }
+}
 const budget = new FrameBudget()
+assert(budget.due(22.22, 60))
+assert(budget.due(11.11, 60))
+assert(budget.due(64, 60))
+budget.resetClock()
+assert(!budget.due(8.33, 60))
 let tier = 2
 for (let n = 0; n < 60; n++) tier = budget.sample(40, tier)
 assert.equal(tier, 1)

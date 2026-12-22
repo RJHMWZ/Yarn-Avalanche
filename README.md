@@ -4,6 +4,8 @@
 
 主界面点 Level 按钮继续最新解锁的关卡。第 50 关通关后点击 Home 返回首页，可再次挑战第 50 关。开局先展示待织的淡色底稿，再翻到棋盘。消除的毛线优先缠上同色轴，收满后线轴会系起同色蝴蝶结，多余毛线补到空位最多的轴。六个线轴集满后，棋盘翻回图案面，六股毛线汇到交叉的织针上，沿弧线往返织出作品。最后一步会完整结算连锁，达标优先判胜。前三关完成即得三星。从第 4 关起，通关时的剩余步数决定星级。重玩保留最高星级。
 
+主菜单的 **Skins** 在 **Level** 按钮正下方。关卡内点左上角暂停，也可以从 **Resume** 下方的 **Skins** 换肤。点选任一套表情可预览六种颜色，并依次试听镜像放置声和消除声。金框标出预览项，绿勾标出已使用的套装。点 **Use skin** 保存，点右上角关闭则保留当前套装。两种操作都会返回打开选肤面板的位置。局内换肤保持暂停，点 **Resume** 从原处继续。原版 **Classic** 和 10 套新表情都可直接使用。
+
 前三关分别展示左右、上下和主对角线镜像。每关的重力方向固定，依次向下、向右、向上。教学时金框标出放置位置，青框标出镜像副本。消除后，箭头和亮边指向毛线将要聚拢的一侧。教学落点在 [Campaign.ts](src/core/Campaign.ts)，其中 `showGravity` 标记需要强调重力的步骤。
 
 | 关卡 | 玩家操作 | 观察结果 |
@@ -111,6 +113,8 @@
 | `npm.cmd --prefix tools run test:knit` | 在离线 HTML 里点 Win level，检查编织过程不会回退、落针与拉线音效交替播放、线轴清空和积分结算。可加 `-- --level=17 --canvas` 检查指定关卡的兼容模式 |
 | `node tools/knitting-test.cjs demo --record` | 逐帧录制原版翻板、双针编织和玩偶亮相，生成 `release/Yarn-Avalanche-knit.webp` 无声动图 |
 | `npm.cmd --prefix tools run test:levels` | 在 Chrome 里按解法逐关回放，模拟输入并加速时钟，检查全部胜利及解锁流程 |
+| `npm.cmd --prefix tools run test:refresh` | 用标准关卡版 HTML 回放 60、90、120 Hz 时间戳，检查两种渲染模式的更新频率和动画计时 |
+| `npm.cmd --prefix tools run profile:mobile` | 先构建标准关卡版 HTML。用 390 × 844 触摸视口、3 倍设备像素比和 6 倍 CPU 限速，测首页、待机、引导、拖动、28 格消除和编织，保存截图及 `temp/mobile.json` |
 | `npm.cmd --prefix tools run profile` | 在 Chrome 中各跑三轮待机、第 3 关引导、第 50 关拖动预览和首关消除，保存截图及 `temp/profile.json` |
 | `npm.cmd --prefix tools run build:tt` | 复用本机 LayaAir 导出的字节小游戏引擎和适配器，重新打包当前代码与资源，并列出各部分字节数 |
 | `npm.cmd --prefix tools run test:portrait` | 构建 HTML 和 TT 包后，在浏览器中检查两种离线渲染方式和 TT 包预览的横竖屏切换、黑边、触摸拖放、行列消除与排行榜 |
@@ -119,13 +123,24 @@
 
 开发预览优先读取环境变量 `LAYA_LIBS`，其次读取 `release/bytedancegame/libs`，最后尝试 F 盘的 LayaAirIDE 安装目录。换机器时可将 `LAYA_LIBS` 指向相同版本 IDE 的 `resources/engine/libs`。独立预览用 esbuild 注册 Main 的原始 UUID 并加载同一份 Scene.ls。游戏无需 DOM 界面或运行时 npm 依赖。测试使用独立的临时浏览器配置，不清理玩家存档。
 
+### 手机网页性能复测
+
+运行 `node tools/html-build.cjs --campaign`，再依次运行以下两条命令。比较两个版本时请使用同一台电脑，测试期间避免同时运行其他用例。
+
+```powershell
+node tools/mobile-profile.cjs mobile-gl release/Yarn-Avalanche-campaign.html webgl
+node tools/mobile-profile.cjs mobile-2d release/Yarn-Avalanche-campaign.html canvas
+```
+
+每种模式默认测三轮。脚本固定随机数、动画时间和高画质，并在 `temp/` 保存六个场景的截图及消除中途的额外截图。`cmds` 是每帧新生成的绘图指令数，`draws` 分别统计 WebGL 绘制次数和 Canvas 的 drawImage 次数。`work` 统计主线程更新和提交渲染所花的毫秒数，`frame` 统计浏览器的回调间隔。两者都不代表手机实测帧率。
+
 ### TT 包体与性能复测
 
 1. 首次构建、升级引擎或修改场景和平台配置后，先在 LayaAir IDE 导出字节小游戏到 `release/bytedancegame`。其他位置可用 `LAYA_TT_TEMPLATE` 指定。当前脚本适用于单个本地包和入口场景 `Scene.ls`。
 2. 执行 `npm.cmd --prefix tools run build:tt`。产物为 `release/bytedancegame-optimized`，沿用 IDE 导出的 AppID。该目录会在重新构建时更新，请在原项目中修改平台配置。打包跳过默认 UI、旧版领奖台图片和闲置音效。新增资源时检查 `tools/tt-build.cjs` 的资源目录和排除清单。
 3. 在项目根目录设置 `$env:YARN_TT_PACKAGE = (Resolve-Path release/bytedancegame-optimized).Path` 后运行 `node tools/playthrough.cjs optimized` 和 `node tools/browser-test.cjs`。浏览器测试会直接读取包中的引擎、入口脚本、场景和资源，跳过 TT 原生适配器。用 `Remove-Item Env:YARN_TT_PACKAGE` 切回源码预览。
 
-首页加载完成后预取怪兽图集、毛线、局内背景和排行榜。全关回放测试会暂缓返回怪兽图集，检查玩家首次点击开始后能正常进关。性能测试固定 450 × 800 视口和高画质，每个场景采样 60 帧。`images` 为首页等待的图片字节数，`draws` 为每帧平均 WebGL 绘制次数，`p50` 和 `p95` 为浏览器帧间隔的毫秒数。设备端的启动、帧率和音频还需要真机复测。
+使用默认皮肤时，第一次打开皮肤面板才解码扩展表情图集。有已保存的其他皮肤时，首页直接显示该皮肤。首页加载完成后预取怪兽图集、毛线、局内背景和排行榜。全关回放测试会暂缓返回怪兽图集，检查玩家首次点击开始后能正常进关。性能测试固定 450 × 800 视口和高画质，每个场景采样 60 帧。`images` 为首页等待的图片字节数，`draws` 为每帧平均 WebGL 绘制次数，`p50` 和 `p95` 为浏览器帧间隔的毫秒数。设备端的启动、帧率和音频还需要真机复测。
 
 排行榜前三名分数完整显示。斜光每 3.45 秒从左到右扫过三块分数牌。减少动态效果时直接显示最终名次和积分。
 
@@ -151,7 +166,9 @@
 ## 替换素材
 
 - 运行时图像在 `assets/resources/yarn/`。首页背景为 cloth.jpg，局内背景为 fur.jpg。棋盘 board.png 为 736 × 736，首格左上角 (40,40)，格距 82。
-- `node tools/monster.cjs` 生成首页和局内背景、面板 panel.png、棋盘及 monster.png 图集（眼睛、角和手牌托盘）。`node tools/yarn-faces.cjs` 生成方块表情图集 impFaces.png。两者都由 `node tools/art.cjs` 调用。
+- `node tools/monster.cjs` 生成首页和局内背景、面板 panel.png、棋盘及 monster.png 图集（眼睛、角和手牌托盘）。`node tools/yarn-faces.cjs` 生成原版表情 impFaces.png，`node tools/face-skins.cjs` 生成新表情 faceSkins.png。三个脚本都由 `node tools/art.cjs` 调用。
+- 新表情按套装、颜色、动作排列，每格 64 × 64 像素，共 360 帧。存档字段 `skin` 使用 [GameConfig.ts](src/core/GameConfig.ts) 的 `skinNames` 索引，旧存档默认使用原版 0。运行 `npm.cmd --prefix tools run art:skins` 重建新图集和对比图 `release/Yarn-Avalanche-skins.png`。分别运行 `node tools/html-build.cjs` 和 `node tools/html-build.cjs --campaign` 后，可用 `npm.cmd --prefix tools run test:skins` 检查两种渲染模式下的预览、试听、切换、存档和入口限制。
+- `npm.cmd --prefix tools run sounds:skins` 单独重建 [skin-sounds.cjs](tools/skin-sounds.cjs) 中的 50 个音效。每套新皮肤的普通放置（Place）和镜像放置（Twins）各有两种变化，消除声（Clear）在毛线开始拆开时播放。五档连击旋律在新皮肤下以 56% 音量伴奏。原版保留原有音效，洗牌道具继续使用 Unravel。
 - sprites.png 是 1024 × 317 透明图集，含线轴、预览缝线、引导虚线、镜像中线和剪刀轨迹。区域由 `src/ui/Atlas.ts` 描述，四项为 x、y、宽、高。六个颜色索引顺序为红、黄、绿、蓝、紫、橙。修改颜色时同步调整块、线轴、毛线球和 Config.colors。
 - title.png 是首页标题，面板上的毛线怪复用这张图的上半部分。toys.png 按每行 10 件、共 5 行排列作品，每件 200 × 200 像素。patches.png 是按钮和道具图集。修改源图后用 `node tools/collection.cjs` 单独重建这三张图。
 - `tools/art/boosters.png` 的五只道具怪兽和闪电共用 patches.png 原有空间，每格 116 × 116。绿怪嘴里的数字取自关卡的 `bonusMoves`。托盘内槽的原始尺寸为 212 × 132，修改托盘时同步检查 `src/ui/Art.ts` 的中心坐标和 `src/input/DragController.ts` 的手牌缩放上限。

@@ -28,7 +28,7 @@ async function build() {
     ...scripts,
     '}',
     'function loadGame(Laya){',
-    bundle(!campaign),
+    bundle(!campaign, true),
     'return Yarn}',
   ]
     .join('\n;\n')

@@ -1,4 +1,5 @@
 import { label, layer, pic, layout, crop, formatScore, peek, block, pill } from './Art'
+import { hitsSkinButton, skinButton } from './SkinPicker'
 import { back, clamp, wave, Config } from '../core/GameConfig'
 import { last, lessons, Level } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
@@ -119,13 +120,18 @@ export class Journey {
   age = 0
   mode: Screen
   private hero: Laya.Sprite
+  private skins: Laya.Sprite
   get playY() {
-    return 1040 + layout.mid * 0.35
+    return 1002 + layout.mid * 0.35
+  }
+  get skinsY() {
+    return this.playY + 129
   }
   homeControl(x: number, y: number) {
     if (Math.hypot(x - sideInset, y - sideY) < 62) return 'settings'
     if (Math.hypot(x - (750 - sideInset), y - sideY) < 62) return 'ranking'
     if (Math.abs(x - 375) < 252 && Math.abs(y - this.playY) < 67) return 'play'
+    if (hitsSkinButton(x, y, this.skinsY)) return 'skins'
     return null
   }
   private action: Laya.Sprite
@@ -173,6 +179,7 @@ export class Journey {
     for (const side of [-1, 1]) {
       pic(this.action.graphics, 'star', side * 176, -5, 50)
     }
+    this.skins = skinButton(n, this.skinsY)
     this.crowd = layer(n)
     for (let i = 0; i < 7; i++) {
       const tile = layer(this.crowd)
@@ -319,6 +326,7 @@ export class Journey {
     const zoom = reduced ? 1 : 0.68 + 0.32 * back(t / 370)
     if (home) {
       this.action.y = this.playY
+      this.skins.y = this.skinsY
       this.hero.y = 568 + layout.mid * 0.14 + 9 * Math.sin((2 * Math.PI * t) / 3600) * k
       this.crowd.y = 1334 + layout.mid
       for (let i = 0; i < this.crowd.numChildren; i++) {

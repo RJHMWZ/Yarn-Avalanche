@@ -75,6 +75,7 @@ async function run() {
   const img = await loadImage('art/yarn.png')
   await require('./monster.cjs')()
   await require('./yarn-faces.cjs')()
+  await require('./face-skins.cjs')()
   save(
     'pause',
     make(90, 93, (g, r, grad, seam, grain) => {

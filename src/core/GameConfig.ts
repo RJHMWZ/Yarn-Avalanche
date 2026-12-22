@@ -1,3 +1,8 @@
+// Stable save IDs. Keep the order of the face atlas and the names of the matching audio sets.
+export const skinNames = [
+  'Classic', 'Mochi', 'Arcade', 'Buttons', 'Starlit', 'Retro', 'Kitty', 'Neon', 'Ink', 'Cyclops', 'Pop',
+]
+
 export const Config = {
   // Force the test panel on a device build. Local previews already show it.
   debug: false,

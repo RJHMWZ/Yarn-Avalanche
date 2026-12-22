@@ -3,7 +3,7 @@ import { Board, legal, lines } from '../board/BoardModel'
 import { Plan, planMove, Weave } from '../board/Weave'
 import { Piece, shapes } from '../board/PieceGenerator'
 import { Config, clamp, ease } from '../core/GameConfig'
-import { block, layout, slotX, slotY, G } from '../ui/Art'
+import { block, layout, layer, pic, slotX, slotY, G } from '../ui/Art'
 const a = Config.anim
 // Leave room for the rounded corners, block overdraw and shadow, even at peak bounce.
 const pocketHeight = () => (120 * layout.trayHeight) / 196
@@ -31,7 +31,62 @@ export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, 
   const j = head(p)
   imp(g, p.color, cx + ((j % 8) - (s.w - 1) / 2) * size, cy + ((j >> 3) - (s.h - 1) / 2) * size, size, mood)
 }
+// Leave each settled piece in its own display list. A blink or tutorial bounce
+// only invalidates the slot that changed.
+export class TraySlot {
+  private g: G
+  private piece: Piece
+  private size: number
+  private hint: number
+  private mood: number
+  private dim: boolean
+  private y: number
+  private skin: number
+  constructor(
+    parent: Laya.Sprite,
+    private slot: number,
+  ) {
+    this.g = layer(parent).graphics
+  }
+  hide() {
+    if (this.piece) this.g.clear()
+    this.piece = null
+  }
+  draw(p: Piece, size: number, hint: number, mood: number, dim: boolean, skin: number) {
+    if (
+      p === this.piece &&
+      size === this.size &&
+      hint === this.hint &&
+      mood === this.mood &&
+      dim === this.dim &&
+      skin === this.skin &&
+      layout.tray === this.y
+    )
+      return
+    this.piece = p
+    this.size = size
+    this.hint = hint
+    this.mood = mood
+    this.dim = dim
+    this.y = layout.tray
+    this.skin = skin
+    const x = slotX(this.slot),
+      g = this.g
+    g.clear()
+    if (hint) pic(g, 'halo', x, layout.tray, 222, 220, hint)
+    if (dim) {
+      g.save()
+      g.alpha(0.23)
+    }
+    drawPiece(g, p, x, slotY() - trayLift(p, size, hint * 14), size, 1 + hint, mood)
+    if (dim) g.restore()
+    if (hint) pic(g, 'shine', x + 51, layout.tray - 61, 33 * hint)
+  }
+}
+
 export class DragController {
+  private drawnLift = -1
+  private drawnMood = -1
   x = 0
   y = 0
   cx = 0
@@ -92,14 +147,11 @@ export class DragController {
           ? 0.032 * Math.sin(Math.PI * clamp((this.age - this.changed) / 155))
           : 0)
     n.scale(1 - stretch, 1 + stretch)
-    drawPiece(
-      n.graphics,
-      this.piece,
-      0,
-      0,
-      u + (82 - u) * k,
-      1 + 3 * k,
-      this.hit?.count ? 5 : this.valid ? 0 : 4,
-    )
+    const mood = this.hit?.count ? 5 : this.valid ? 0 : 4
+    if (k === this.drawnLift && mood === this.drawnMood && n.graphics.cmds.length) return
+    this.drawnLift = k
+    this.drawnMood = mood
+    n.graphics.clear()
+    drawPiece(n.graphics, this.piece, 0, 0, u + (82 - u) * k, 1 + 3 * k, mood)
   }
 }

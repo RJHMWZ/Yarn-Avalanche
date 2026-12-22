@@ -8,7 +8,7 @@ const engine =
   (fs.existsSync(exported + '/laya.core.js') ? exported : 'F:/softwares/LayaAirIDE/resources/engine/libs')
 const libs = ['core', 'webgl_2D']
 
-function bundle(standalone = false) {
+function bundle(standalone = false, minify = false) {
   const uuid = JSON.parse(fs.readFileSync(root + '/src/Main.ts.meta')).uuid
   const src = fs.readFileSync(root + '/src/Main.ts', 'utf8')
   if (
@@ -25,7 +25,7 @@ function bundle(standalone = false) {
     bundle: true,
     format: 'iife',
     globalName: 'Yarn',
-    minify: standalone,
+    minify,
     define: { YARN_STANDALONE: String(standalone) },
     write: false,
   }).outputFiles[0].text

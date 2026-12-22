@@ -30,6 +30,7 @@
   /*CODE*/
   async function start() {
     const assets = /*ASSETS*/
+    let scene
     async function webGL() {
       const probe = document.createElement('canvas')
       const gl = probe.getContext('webgl2') || probe.getContext('webgl')
@@ -39,11 +40,13 @@
       loadEngine()
       window.Yarn = loadGame(window.Laya)
       await Laya.init(750, 1334)
+      if (fallback) return
       const urls = new Map()
       for (const file in assets) urls.set(Laya.URL.formatURL(file), assets[file])
       const original = Laya.URL.postFormatURL
       Laya.URL.postFormatURL = url => urls.get(url) || original.call(Laya.URL, url)
-      const scene = await Laya.Scene.open('Scene.ls')
+      scene = await Laya.Scene.open('Scene.ls')
+      if (fallback) return scene.destroy()
       const main = scene.getComponent(Yarn.Main)
       while (!main.game && !fallback) await new Promise(requestAnimationFrame)
       if (!fallback) window.yarnMain = main
@@ -63,7 +66,11 @@
         })])
       } catch (error) {
         console.warn('Using Canvas 2D', error)
+        // A slow WebView may finish WebGL startup after the timeout. Stop that
+        // loop even when a later visibility change would re-enable its stage.
+        if (window.Laya && Laya.Render) Laya.Render.paused = true
         if (window.Laya && Laya.stage) Laya.stage.renderingEnabled = false
+        if (scene) scene.destroy()
         await software()
       } finally { clearTimeout(timeout) }
     }

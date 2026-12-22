@@ -1,4 +1,4 @@
-import { G, layout, pic, textures } from '../ui/Art'
+import { G, layout, Paint, pic, textures } from '../ui/Art'
 import { back, clamp, ease, wave } from '../core/GameConfig'
 import { YarnSpool } from '../yarn/YarnSpool'
 import { YarnRibbon } from '../yarn/YarnRibbon'
@@ -39,7 +39,7 @@ export function patternFace(
   progress: number,
   lift: number,
   reduced: boolean,
-  paint: typeof pic = pic,
+  paint: Paint = pic,
   seam = (x: number, y: number, u: number, v: number) => g.drawLine(x, y, u, v, '#a4dad7', 3),
 ) {
   const y = layout.top + 328
@@ -106,6 +106,8 @@ export function patternFace(
 // The leading edge follows the needle. Adjacent strips share vertices and UVs
 // so the new fabric is continuous, including where the needle turns around.
 const segments = 96
+const curve = (u: number) => 0.33 * Math.sin(Math.PI * u) + 0.045 * Math.cos(2 * Math.PI * u * 32)
+const stitches = Float64Array.from({ length: segments + 1 }, (_, i) => curve(i / segments))
 const vertices = new Float32Array((segments + 1) * 4)
 const uv = new Float32Array(vertices.length)
 const indices = new Uint16Array(segments * 6)
@@ -122,7 +124,6 @@ export function sewPattern(
   ribbon: YarnRibbon,
   quality: number,
 ) {
-  patternFace(g, id, 0, 0, false)
   const top = layout.top + 68
   const tex = textures['toy' + id],
     bounds = tex.uv
@@ -139,16 +140,14 @@ export function sewPattern(
   const slope = Math.sign(span)
   const bottom = path[row * 2 + 1] / 200
   const next = path[row * 2 + 3] / 200
-  const edge = (u: number) => {
-    const arc = 0.33 * Math.sin(Math.PI * u)
-    const stitch = 0.045 * Math.cos(2 * Math.PI * u * 32)
+  const edge = (u: number, stitch = curve(u)) => {
     // Mix two forward-only motions. The arc is tied to fabric height, so
     // completed stitches cannot recede as the needles reverse direction.
     const distance = (u - 0.5) * 520 - (x - 375)
     const advance = clamp(0.5 - (slope * distance) / 150)
     const leading = clamp(advance, Math.max(0, 2 * across - 1), Math.min(1, 2 * across))
     const height = 1 - bottom + (bottom - next) * (0.28 * (turn - row) + 0.72 * leading)
-    const v = clamp(1 - height - (wave(height) * (arc + stitch)) / passes)
+    const v = clamp(1 - height - (wave(height) * stitch) / passes)
     // Feather in the transparent margins before the first and after the last turn.
     if (progress === 0) return 1 - (1 - v) * clamp((t - 210) / 90)
     if (progress === 1) return v * clamp((sewingTime - t) / 230)
@@ -156,7 +155,7 @@ export function sewPattern(
   }
   for (let i = 0; i <= segments; i++) {
     const u = i / segments,
-      v = edge(u),
+      v = edge(u, stitches[i]),
       j = i * 4
     vertices[j] = vertices[j + 2] = 115 + 520 * u
     vertices[j + 1] = top + 520 * v
@@ -170,6 +169,9 @@ export function sewPattern(
   const beat = Math.sin(turn * Math.PI * 10)
   const finish = clamp((t - (sewingTime - 500)) / 350)
   const tension = (1 - finish) * (1 - 0.16 * Math.cos(turn * Math.PI * 2))
+  // During the lead-in each tip must stay between its neighbours in the draw order.
+  const batch = t >= 240 + (spools.length - 1) * 26
+  if (batch) ribbon.beginBatch()
   for (const s of spools) {
     const c = s.color,
       local = t - c * 26
@@ -194,6 +196,7 @@ export function sewPattern(
       ease(local / 240),
     )
   }
+  if (batch) ribbon.endBatch(g)
   const alpha = clamp(t / 240) * clamp((sewingTime - t) / 210)
   if (alpha <= 0) return
   g.save()

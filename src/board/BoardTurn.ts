@@ -1,4 +1,4 @@
-import { G, layout, pic, textures, X, Y } from '../ui/Art'
+import { G, layout, Paint, pic, textures, X, Y } from '../ui/Art'
 import { heads } from '../ui/ImpFaces'
 import { Board } from './BoardModel'
 import { clamp } from '../core/GameConfig'
@@ -38,7 +38,7 @@ export class BoardTurn {
   private projectX(x: number, scale: number) {
     return 375 + (x * this.cos + 12 * this.sin) * scale
   }
-  private paint: typeof pic = (g, key, x, y, w, h = w, alpha = 1, color) => {
+  private paint: Paint = (g, key, x, y, w, h = w, alpha = 1, color) => {
     const count = w > 300 ? 24 : 2
     const index = this.cursor++
     if (this.strips[index]?.count !== count) this.strips[index] = new Strip(count)

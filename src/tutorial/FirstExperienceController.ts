@@ -60,7 +60,8 @@ export class FirstExperienceController {
       // Either side of a gap is a valid answer if it produces exactly the
       // taught board. Cache equivalent placements once, outside the drag loop.
       for (let cell = 0; cell < 64; cell++) {
-        const x = cell % 8, y = cell >> 3
+        const x = cell % 8,
+          y = cell >> 3
         if (!legal(board, p, x, y)) continue
         const plan = planMove(board, p, x, y, weave)
         if (plan.board.every((v, i) => v === this.lesson.board[i])) this.landings.push({ x, y })
@@ -102,7 +103,8 @@ export class FirstExperienceController {
       if (!u) continue
       const dx = x - X(from),
         dy = y - Y(from)
-      const px = X(from) + dx * u, py = Y(from) + dy * u
+      const px = X(from) + dx * u,
+        py = Y(from) + dy * u
       if (u < 1) {
         const tail = Math.min(u, 64 / Math.hypot(dx, dy), (1 - u) * 4)
         g.drawLine(px - dx * tail, py - dy * tail, px, py, '#91ffff', 5)
@@ -114,7 +116,18 @@ export class FirstExperienceController {
       }
     }
   }
+  private background: Plan
+  private backgroundTop: number
+  private backgroundCopies: boolean
+  private backgroundSlot: boolean
+  private outline(g: G, x: number, y: number) {
+    const w = 211,
+      h = (132 * layout.trayHeight) / 196
+    g.drawRoundRect(x - w / 2, y - h / 2, w, h, 34, 34, 34, 34, null, '#ff9e22', 8)
+    g.drawRoundRect(x - w / 2, y - h / 2, w, h, 34, 34, 34, 34, null, '#fff6a2', 4)
+  }
   private showLesson(
+    base: G,
     g: G,
     overlay: G,
     piece: Piece,
@@ -134,13 +147,31 @@ export class FirstExperienceController {
     const placed = this.copies.length ? copy === 1 : t >= landedAt
     const arrived = !dragging && (reduced || (placed && t < mirrorEnd))
     this.demonstration = arrived ? this.lesson : null
-    // Show the lines made by both the original and the copy.
-    const highlight = (x: number, y: number, w: number, h: number) =>
-      g.drawRoundRect(x, y, w, h, 12, 12, 12, 12, '#ffdb661a', '#ffdf7b', 3)
-    for (const row of this.lesson.hit.rows) highlight(47, layout.top + row * 82, 656, 82)
-    for (const col of this.lesson.hit.cols) highlight(47 + col * 82, layout.top, 82, 656)
+    // Keep the outlines until the target changes. Once a copy starts moving
+    // the tray border must be drawn after the copy, as it was during the gesture.
+    const copies = this.copies.length > 0 && t < mirrorEnd
+    const fixedCopies = copies && (dragging || !copy)
+    const fixedSlot = !dragging && !arrived && (!copies || fixedCopies)
+    if (
+      this.background !== this.lesson ||
+      this.backgroundTop !== layout.top ||
+      this.backgroundCopies !== fixedCopies ||
+      this.backgroundSlot !== fixedSlot
+    ) {
+      this.background = this.lesson
+      this.backgroundTop = layout.top
+      this.backgroundCopies = fixedCopies
+      this.backgroundSlot = fixedSlot
+      base.clear()
+      const highlight = (x: number, y: number, w: number, h: number) =>
+        base.drawRoundRect(x, y, w, h, 12, 12, 12, 12, '#ffdb661a', '#ffdf7b', 3)
+      for (const row of this.lesson.hit.rows) highlight(47, layout.top + row * 82, 656, 82)
+      for (const col of this.lesson.hit.cols) highlight(47 + col * 82, layout.top, 82, 656)
+      if (fixedCopies) this.showCopies(base, 0, pulse)
+      if (fixedSlot) this.outline(base, sx, sy)
+    }
     if (arrived) tension(overlay, this.lesson.hit, reduced ? 180 : t - landedAt)
-    if (this.copies.length && t < mirrorEnd) this.showCopies(g, dragging ? 0 : copy, pulse)
+    if (copies && !fixedCopies) this.showCopies(g, copy, pulse)
     if (arrived) {
       for (const i of this.lesson.hit.cells) {
         pic(g, 'halo', X(i), Y(i), 99, 99, 0.46, '#ffdb66')
@@ -148,10 +179,7 @@ export class FirstExperienceController {
       }
     }
     if (dragging) return
-    const w = 211,
-      h = (132 * layout.trayHeight) / 196
-    g.drawRoundRect(sx - w / 2, sy - h / 2, w, h, 34, 34, 34, 34, null, '#ff9e22', 8)
-    g.drawRoundRect(sx - w / 2, sy - h / 2, w, h, 34, 34, 34, 34, null, '#fff6a2', 4)
+    if (!fixedSlot) this.outline(g, sx, sy)
     const dx = cx - sx,
       dy = cy - sy,
       distance = Math.hypot(dx, dy)
@@ -188,7 +216,7 @@ export class FirstExperienceController {
     const alpha = reduced ? 1 : clamp(t / 105) * clamp((1770 - t) / 240)
     pic(overlay, 'hand', px + 20, py + 44 + Config.anim.lift * f, 118 * scale, 138 * scale, alpha)
   }
-  draw(g: G, overlay: G, piece: Piece, dt: number, reduced: boolean, dragging: boolean) {
+  draw(base: G, g: G, overlay: G, piece: Piece, dt: number, reduced: boolean, dragging: boolean) {
     if (!this.target || !this.lesson || !piece) return 0
     if (!dragging) this.time += dt
     const { x, y } = this.target
@@ -200,7 +228,7 @@ export class FirstExperienceController {
     const cx = left + width / 2,
       cy = top + height / 2
     const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.cos(this.time / 205)
-    this.showLesson(g, overlay, piece, cx, cy, pulse, reduced, dragging)
+    this.showLesson(base, g, overlay, piece, cx, cy, pulse, reduced, dragging)
     {
       // Trace the four corners of the first hole, keeping the lesson hand above the light.
       const t = reduced ? 0 : this.time * 0.004

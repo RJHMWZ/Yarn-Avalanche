@@ -42,4 +42,17 @@ export class FrameBudget {
     }
     return quality
   }
+  private credit = 0
+  resetClock() {
+    this.credit = 0
+  }
+  // On a 90 Hz display two refreshes take 22 ms. Keep the surplus for the next
+  // refresh, otherwise every game update takes two refreshes and runs at 45 Hz.
+  // Only the scheduling decision uses credit. Animations consume actual elapsed time.
+  due(elapsed: number, fps: number) {
+    const target = 1000 / fps
+    if (elapsed + this.credit < target - 1.5) return false
+    this.credit = clamp(this.credit + elapsed - target, -1.5, target * 0.5)
+    return true
+  }
 }
