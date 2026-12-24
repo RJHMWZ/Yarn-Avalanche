@@ -47,7 +47,7 @@ async function run() {
       await wait('home')
     }
     const choose = async (level) => {
-      await click(655, 78)
+      await click(await p.evaluate(() => game.debug.button.x), 78)
       await p.waitForFunction(() => game.debug.opened)
       const i = level - 1
       await click(143 + (i % 5) * 116, 294 + Math.floor(i / 5) * 68)
@@ -95,7 +95,7 @@ async function run() {
     await choose(3)
     await click(521, 991)
     await wait('drag')
-    await click(655, 78)
+    await click(await p.evaluate(() => game.debug.button.x), 78)
     const age = await p.evaluate(() => game.elapsed)
     await p.waitForTimeout(310)
     assert.equal(await p.evaluate(() => game.elapsed), age)

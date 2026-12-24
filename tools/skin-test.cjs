@@ -141,7 +141,7 @@ async function check(canvas) {
     const open = async () => {
       const [play, skins] = await p.evaluate(() => [game.journey.playY, game.journey.skinsY])
       assert(skins > play + 117)
-      await tap(375, skins)
+      await tap(await p.evaluate(() => game.journey.skinsX), skins)
       await p.waitForFunction(() => !!game.hud.picker)
       assert(await p.evaluate(() => game.phase === 'home' && game.hud.picker && !game.paused))
     }
@@ -174,14 +174,14 @@ async function check(canvas) {
     await p.waitForTimeout(430)
     assert.deepEqual(await readCues(), ['RetroTwins'])
     await p.evaluate(() => {
-      game.save.data.music = false
+      game.save.data.effects = false
     })
     await choose(4)
     await p.waitForTimeout(430)
     assert.deepEqual(await readCues(), [])
     await tap(651, 172)
     await p.evaluate(() => {
-      game.save.data.music = true
+      game.save.data.effects = true
     })
     for (let id = 1; id <= 10; id++) {
       await open()

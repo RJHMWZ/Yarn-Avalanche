@@ -52,7 +52,7 @@ async function test() {
     assert.equal(await p.evaluate(() => !!game.debug), false)
     await p.waitForTimeout(380)
     await shot('01-home')
-    await tap(375, await p.evaluate(() => game.journey.skinsY))
+    await tap(...(await p.evaluate(() => [game.journey.skinsX, game.journey.skinsY])))
     await p.waitForFunction(() => !!game.hud.picker)
     await p.waitForTimeout(640)
     await shot('02-skins')

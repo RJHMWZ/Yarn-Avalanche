@@ -1,10 +1,12 @@
-import { label, layout, layer, pic, formatScore, peek, G } from './Art'
+import { label, layout, layer, pic, formatScore, G } from './Art'
 import { hitsSkinButton, skinButton, SkinPicker } from './SkinPicker'
+import { closeButton, menuTitle, shade, showSheet } from './Menu'
 import { SaveManager } from '../services/AudioManager'
 import { wave, back, clamp } from '../core/GameConfig'
 export const menuRows = [
   { key: 'music', title: 'Music', y: 559 },
-  { key: 'shake', title: 'Shake', y: 663 },
+  { key: 'shake', title: 'Vibration', y: 663 },
+  { key: 'effects', title: 'Sound FX', y: 455 },
 ] as const
 export const resumeY = 780
 const pauseSkinsY = resumeY + 118
@@ -12,12 +14,16 @@ export const navigationY = pauseSkinsY + 92
 type Option = (typeof menuRows)[number]['key']
 
 function optionIcon(g: G, key: Option) {
-  pic(g, key === 'music' ? 'badge2' : 'badge1', 0, 0, 81, 83)
+  pic(g, key === 'music' ? 'badge2' : key === 'effects' ? 'badge0' : 'badge1', 0, 0, 81, 83)
   const white = '#fffbe8'
   if (key === 'music') {
     g.drawPoly(0, -2, [-12, -13, 17, -20, 17, 8, 12, 8, 12, -10, -7, -6, -7, 13, -12, 13], white)
     g.drawCircle(-15, 11, 7, white)
     g.drawCircle(9, 6, 7, white)
+  } else if (key === 'effects') {
+    g.drawPoly(-6, -3, [-16, -8, -5, -8, 7, -19, 7, 19, -5, 8, -16, 8], white)
+    g.drawCurves(0, -3, [9, -10, 18, 0, 9, 10], white, 4)
+    g.drawCurves(0, -3, [16, -17, 31, 0, 16, 17], white, 4)
   } else {
     g.drawRoundRect(-11, -21, 22, 38, 4, 4, 4, 4, null, white, 4)
     g.drawLine(-4, 11, 4, 11, white, 3)
@@ -95,8 +101,8 @@ export class GameHUD {
   panel: Laya.Sprite
   picker: SkinPicker
   private shownMoves = NaN
+  panelOffset = 0
   private sheet: Laya.Sprite
-  private panelLogo: Laya.Sprite
   private switches: ClothSwitch[] = []
   private panelAge = 0
   constructor(
@@ -116,6 +122,9 @@ export class GameHUD {
   }
   hitsPause(x: number, y: number) {
     return Math.hypot(x - this.pauseX, y - this.pauseY) < 54
+  }
+  hitsClose(x: number, y: number) {
+    return Math.hypot(x - 624, y - 353) < 52
   }
   hitsSkins(x: number, y: number) {
     return hitsSkinButton(x, y, pauseSkinsY)
@@ -149,6 +158,7 @@ export class GameHUD {
   }
   toggle(key: Option) {
     this.switches.find((s) => s.key === key)?.toggle(this.save.data[key])
+    if (this.save.data.reduced) this.animatePanel(570)
   }
   animatePanel(dt: number) {
     if (this.picker) return this.picker.draw(dt)
@@ -156,9 +166,7 @@ export class GameHUD {
     let changed = this.panelAge < 570
     if (changed) {
       this.panelAge = Math.min(570, this.panelAge + dt)
-      const s = 0.88 + 0.12 * back(this.panelAge / 340)
-      this.sheet.scale(s, s)
-      this.panelLogo.y = 67 * (1 - back((this.panelAge - 140) / 430))
+      showSheet(this.sheet, this.panelAge, this.save.data.reduced)
     }
     for (const control of this.switches) if (control.draw(dt)) changed = true
     return changed
@@ -168,38 +176,33 @@ export class GameHUD {
     this.picker = null
     this.panel.destroyChildren()
     this.panel.graphics.clear()
-    this.sheet = this.panelLogo = null
+    this.sheet = null
     this.switches = []
+    this.panelOffset = mode === 'settings' ? 80 : 0
     if (!mode) return
-    this.panel.graphics.drawRect(-1500, -1000, 3750, 3600, 'rgba(10,42,91,0.70)')
+    this.panel.graphics.drawRect(-1500, -1000, 3750, 3600, shade)
     const pause = mode === 'pause'
-    const n = (this.sheet = layer(this.panel))
-    const height = pause ? 674 : 484
-    const cy = 405 + height / 2
+    const content = layer(this.panel)
+    content.y = this.panelOffset
+    const n = (this.sheet = layer(content))
+    const height = pause ? 777 : 584
+    const cy = 304 + height / 2
     n.pivot(375, cy)
     n.pos(375, cy)
     const g = n.graphics
     pic(g, 'panel', 375, cy, 618, height)
-    const title = (v: string, y: number, size: number) => {
-      const t = label(n, 375, y, size, y < 500 ? '#fffbe7' : '#123f63')
-      t.text = v
-      t.stroke = y < 500 ? 3 : 0
-      t.strokeColor = '#17467e'
-    }
-    this.panelLogo = layer(n)
-    peek(this.panelLogo.graphics, 421, 425)
-    pic(layer(n).graphics, 'patch2', 375, 440, 439, 120)
-    title(pause ? 'Paused' : 'Settings', 434, 53)
+    menuTitle(n, pause ? 'Paused' : 'Settings', 334, 380)
+    closeButton(g, 624, 353)
     for (const { key, title, y } of menuRows) {
-      const t = label(n, 237, y - 2, 39, '#123f63', 174)
+      const t = label(n, 231, y - 2, 36, '#123f63', 194)
       t.align = 'left'
       t.pivotX = 0
       t.text = title
       this.switches.push(new ClothSwitch(n, key, y, this.save.data[key]))
     }
-    for (let x = 144; x < 604; x += 16) g.drawLine(x, 610, x + 8, 610, '#dba35d', 2)
+    for (const y of [507, 611]) for (let x = 144; x < 604; x += 16) g.drawLine(x, y, x + 8, y, '#e4b778', 2)
     pic(g, 'patch0', 375, resumeY, 435, 113)
-    title(pause ? 'Resume' : 'Done', resumeY - 5, 44)
+    label(n, 375, resumeY - 5, 44, '#123f63').text = pause ? 'Resume' : 'Done'
     if (pause) {
       skinButton(n, pauseSkinsY)
       label(n, 270, navigationY, 31, '#bf404e', 180).text = 'Restart'
@@ -207,6 +210,6 @@ export class GameHUD {
       g.drawLine(375, navigationY - 16, 375, navigationY + 16, '#dba35d', 3)
     }
     this.panelAge = 0
-    this.animatePanel(returning ? 570 : 0)
+    this.animatePanel(returning || this.save.data.reduced ? 570 : 0)
   }
 }

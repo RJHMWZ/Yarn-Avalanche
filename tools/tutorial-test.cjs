@@ -85,7 +85,7 @@ async function play(canvas) {
     const wait = phase => page.waitForFunction(s => game.phase === s, phase, { timeout: 10000 })
     const shot = id => page.screenshot({ path: __dirname + '/../temp/guide-' + name + '-' + id + '.png' })
     for (const level of [1, 2, 3, 4, 5, 6, 25, 27]) {
-      await tap(655, 78)
+      await tap(await page.evaluate(() => game.debug.button.x), 78)
       await tap(143 + ((level - 1) % 5) * 116, 294 + Math.floor((level - 1) / 5) * 68)
       await tap(229, 991)
       await page.waitForFunction(id => game.level.id === id && game.phase === 'ready', level)

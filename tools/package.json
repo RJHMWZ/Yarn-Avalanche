@@ -8,6 +8,7 @@
     "test:tutorial": "node tutorial-test.cjs",
     "test:clear": "node clear-test.cjs",
     "test:portrait": "node portrait-test.cjs",
+    "test:menu": "node menu-test.cjs && node menu-test.cjs --canvas",
     "test:garden": "node garden-test.cjs",
     "test:skins": "node skin-test.cjs",
     "test:knit": "node knitting-test.cjs knitting",

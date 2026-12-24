@@ -9,6 +9,7 @@ export const skinSounds = [
 export const Config = {
   // Force the test panel on a device build. Local previews already show it.
   debug: false,
+  menu: { transitions: true },
   colors: ['#ff5971', '#ffca39', '#39dc9e', '#41c8ff', '#bc88ff', '#ff8837'],
   weights: [30, 40, 20, 10],
   seed: 0,

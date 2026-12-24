@@ -1,14 +1,17 @@
 import { Config, skinSounds } from '../core/GameConfig'
+import { readProfile } from '../core/PlayerProfile'
 import { runtimeAPI } from './Runtime'
 const key = 'YarnAvalanche.v1'
 function freshData() {
   return {
+    profile: readProfile(),
     cleared: 0,
     stars: Array(50).fill(0) as number[],
     best: 0,
     rankScore: 0,
     lastWin: null as { level: number; before: number } | null,
     music: true,
+    effects: true,
     skin: 0,
     guide: false,
     shake: true,
@@ -23,10 +26,12 @@ export class SaveManager {
       const saved = JSON.parse(Laya.LocalStorage.getItem(key) || '{}')
       // Older personal bests could come from unfinished runs.
       if (saved.rankScore == null) saved.rankScore = 0
+      // Old saves used Music as a master mute. Preserve silence on upgrade.
+      if (typeof saved.effects !== 'boolean') saved.effects = saved.music !== false
       delete saved.sound
       delete saved.reduced
       delete saved.quality
-      Object.assign(this.data, saved)
+      Object.assign(this.data, saved, { profile: readProfile(saved.profile) })
     } catch {}
   }
   reset() {
@@ -107,11 +112,11 @@ export class AudioManager {
   // Audition the two gestures without committing a skin or consuming gameplay variations.
   previewSkin(skin: number) {
     this.stopPreview()
-    if (!this.save.data.music) return
+    if (!this.save.data.effects) return
     this.preview = playClip(tileClip(skin, 'Twins'))
     this.previewTimer = setTimeout(() => {
       this.stopPreview()
-      if (this.save.data.music) this.preview = playClip(tileClip(skin, 'Clear'))
+      if (this.save.data.effects) this.preview = playClip(tileClip(skin, 'Clear'))
     }, 360)
   }
   stopPreview() {
@@ -124,7 +129,7 @@ export class AudioManager {
     const now = Laya.timer.currTimer
     const group = id.startsWith('Cheer') ? 'voice' : id.startsWith('Rank') ? 'rank' : id
     const gap = cooldown[group] ?? Config.audio.interval
-    if (!this.save.data.music || now - this.last[group] < gap) return
+    if (!this.save.data.effects || now - this.last[group] < gap) return
     this.last[group] = now
     const skin = this.save.data.skin
     const placement = id === 'Place' || id === 'Twins'

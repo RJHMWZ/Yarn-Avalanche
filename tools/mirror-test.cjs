@@ -86,7 +86,7 @@ async function play(canvas) {
       const stage = campaign[level - 1]
       const { from, toX, toY } = target(level)
       const gravity = stage.gravity === 'spin' ? 'up' : stage.gravity || 'down'
-      await tap(655, 78)
+      await tap(await page.evaluate(() => yarnMain.game.debug.button.x), 78)
       await tap(143 + 116 * ((level - 1) % 5), 294 + 68 * Math.floor((level - 1) / 5))
       await tap(229, 991)
       await page.waitForFunction((id) => yarnMain.game.level.id === id && yarnMain.game.phase === 'ready', level)

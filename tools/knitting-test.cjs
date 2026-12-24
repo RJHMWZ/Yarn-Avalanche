@@ -35,7 +35,7 @@ async function test() {
       window.game = yarnMain.game
     })
     const tap = (x, y) => page.mouse.click(x * 0.6, y * 0.6)
-    await tap(655, 83)
+    await tap(await page.evaluate(() => game.debug.button.x), 83)
     await page.waitForFunction(() => game.debug.opened)
     assert.equal(await page.evaluate(() => game.debug.hits.length), 55)
     await tap(143 + 116 * ((level - 1) % 5), 294 + 68 * Math.floor((level - 1) / 5))

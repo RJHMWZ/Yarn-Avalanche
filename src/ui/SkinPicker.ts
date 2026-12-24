@@ -1,4 +1,5 @@
 import { block, G, label, layer, pic, skinFrame } from './Art'
+import { sheet, dismiss, showSheet } from './Menu'
 import { skinNames } from '../core/GameConfig'
 
 const gold = '#ffe894',
@@ -9,22 +10,20 @@ const cards = skinNames.map((name, id) => {
   const count = Math.min(4, skinNames.length - row * 4)
   return { id, name, x: 375 + ((id % 4) - (count - 1) / 2) * 151, y: 508 + row * 192 }
 })
-const closeX = 651,
-  closeY = 172,
-  useY = 1100
+const useY = 1100
 
 // The home and pause menus share the button and its touch area.
-export function skinButton(parent: Laya.Sprite, y: number) {
+export function skinButton(parent: Laya.Sprite, y: number, x = 375) {
   const button = layer(parent)
-  button.pos(375, y)
-  pic(button.graphics, 'patch3', 0, 0, 255, 84)
+  button.pos(x, y)
+  pic(button.graphics, 'patch3', 0, 0, 255, 91)
   label(button, 22, -4, 34, '#123f63', 144).text = 'Skins'
   block(button.graphics, 3, -67, -4, 43)
   return button
 }
 
-export function hitsSkinButton(x: number, y: number, centerY: number) {
-  return Math.abs(x - 375) < 135 && Math.abs(y - centerY) < 52
+export function hitsSkinButton(x: number, y: number, centerY: number, centerX = 375) {
+  return Math.abs(x - centerX) < 130 && Math.abs(y - centerY) < 52
 }
 
 function caption(parent: Laya.Sprite, title: string, x: number, y: number, size: number, color = white) {
@@ -42,6 +41,8 @@ function sample(g: G, skin: number, color: number, x: number, y: number, size: n
 }
 
 export class SkinPicker {
+  private readonly panel: Laya.Sprite
+  private opened = 0
   private readonly preview: G
   private readonly focus: G
   private readonly title: Laya.Text
@@ -54,16 +55,9 @@ export class SkinPicker {
     private readonly reduced: boolean,
     private readonly audition: (id: number) => void,
   ) {
-    const panel = layer(parent)
+    const panel = (this.panel = sheet(parent, 'Skins'))
     const g = panel.graphics
-    g.drawRect(-1300, -1400, 3400, 4100, 'rgba(10,42,91,0.70)')
-    pic(g, 'panel', 375, 674, 696, 1110)
-    pic(g, 'patch2', 375, 143, 382, 115)
     for (const x of [250, 500]) pic(g, 'star', x, 139, 43)
-    caption(panel, 'Skins', 375, 138, 48)
-    pic(g, 'badge1', closeX, closeY, 88, 90)
-    for (const s of [-1, 1])
-      g.drawLine(closeX - 14, closeY - 3 + s * 14, closeX + 14, closeY - 3 - s * 14, white, 9)
     this.title = label(panel, 375, 245, 42, '#225697', 400)
     this.preview = layer(panel).graphics
     for (let x = 95; x < 650; x += 25) g.drawLine(x, 419, x + 13, 419, '#e0b56e', 3)
@@ -98,7 +92,7 @@ export class SkinPicker {
   }
   // Zero is the classic skin. A negative result closes without saving.
   tap(x: number, y: number): number | null {
-    if (Math.hypot(x - closeX, y - closeY) < 54 || y < 65 || y > 1240) return -1
+    if (dismiss(x, y)) return -1
     if (Math.abs(x - 375) < 210 && Math.abs(y - useY) < 63) return this.selection
     const card = cards.find((c) => Math.abs(c.x - x) < 72 && y > c.y - 70 && y < c.y + 100)
     if (card) {
@@ -109,6 +103,8 @@ export class SkinPicker {
   }
   draw(dt: number) {
     if (dt && (this.reduced || this.age >= 520)) return false
+    this.opened += dt
+    showSheet(this.panel, this.opened, this.reduced)
     this.age = Math.min(520, this.age + dt)
     const g = this.preview
     g.clear()

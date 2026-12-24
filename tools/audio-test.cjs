@@ -44,11 +44,11 @@ async function run() {
     const wait = (phase) => p.waitForFunction((s) => game.phase === s, phase, { timeout: 20000 })
     await click(78, 78)
     await p.waitForFunction(() => window.tap && game.hud.panelAge === 570)
-    await click(488, 559)
-    await click(488, 559)
+    await click(488, 535)
+    await click(488, 535)
     await p.waitForTimeout(260)
     assert.deepEqual(await p.evaluate(() => events), ['Button', 'Button'])
-    await click(375, 780)
+    await click(375, 860)
     await p.waitForTimeout(250)
     await p.evaluate(() => {
       window.chunks = []
@@ -122,7 +122,7 @@ async function run() {
       [11, 'Fall'],
       [40, 'Deal'],
     ]) {
-      await click(655, 78)
+      await click(await p.evaluate(() => game.debug.button.x), 78)
       await click(143 + 116 * ((level - 1) % 5), 294 + Math.floor((level - 1) / 5) * 68)
       const start = await p.evaluate(() => events.length)
       await click(521, 991)

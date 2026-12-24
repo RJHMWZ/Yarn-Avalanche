@@ -58,7 +58,7 @@ async function run() {
       const finish = id === 1 && step === 1
       const name = finish ? '1-corners' : String(id)
       if (!finish) {
-        await click(655, 78)
+        await click(await p.evaluate(() => game.debug.button.x), 78)
         await click(143 + 116 * ((id - 1) % 5), 294 + 68 * Math.floor((id - 1) / 5))
         await click(229, 991)
         await p.waitForFunction((id) => game.phase === 'ready' && game.level.id === id, id)

@@ -85,7 +85,7 @@ async function run() {
       })
       const before = await progress()
       const [mid, playY] = await page.evaluate(() => [game.journey.node.y, game.journey.playY])
-      await click(375, mid + await page.evaluate(() => game.journey.barY))
+      await click(...(await page.evaluate(() => [game.journey.rankX, game.journey.node.y + game.journey.skinsY])))
       await wait('ranking')
       await page.waitForFunction(() => game.elapsed >= 700)
       assert.deepEqual(await page.evaluate(() => [
@@ -98,12 +98,12 @@ async function run() {
       assert.equal((await state())[0], 'ranking')
       await click(375, 1184 + mid)
       await wait('home')
-      assert(await page.evaluate(() => !game.pendingLevel && !game.pendingRanking && !game.paused && !game.debug.opened))
+      assert(await page.evaluate(() => !game.pendingLevel && !game.pendingPanel && !game.paused && !game.debug.opened))
       assert.deepEqual(await progress(), before)
     }
     await wait('home')
     const mid = await page.evaluate(() => game.journey.node.y)
-    await click(663, 83 + mid)
+    await click(375, 83 + mid)
     assert.equal(await page.evaluate(() => game.paused), false)
     assert(await page.evaluate(() => game.debug.opened))
     await click(620, 226 + mid)
@@ -113,17 +113,17 @@ async function run() {
     assert(await page.evaluate(() => game.paused && game.phase === 'home' && !game.pendingLevel))
     await page.waitForFunction(() => game.hud.panelAge === 570)
     await snap('settings')
-    await click(488, 580 + mid)
+    await click(488, 639 + mid)
     assert.equal(await page.evaluate(() => game.save.data.music), false)
     await page.waitForFunction(() => game.hud.switches[0].age === 250)
     assert(await page.evaluate(() => game.hud.switches[0].knob.x < 0 && game.hud.switches[0].state.text === 'Off'))
-    await click(488, 580 + mid)
-    await click(375, 780 + mid)
+    await click(488, 639 + mid)
+    await click(375, 860 + mid)
     assert(await page.evaluate(() => !game.paused && game.phase === 'home' && !game.pendingLevel))
     await snap('home-layout')
-    await click(120, 1180 + mid)
+    await click(56, 1180 + mid)
     assert.equal((await state())[0], 'home')
-    await click(375, mid + await page.evaluate(() => game.journey.skinsY))
+    await click(...(await page.evaluate((mid) => [game.journey.skinsX, mid + game.journey.skinsY], mid)))
     await page.waitForFunction(() => !!game.hud.picker)
     assert.equal((await state())[0], 'home')
     assert(await page.evaluate(() => !!game.hud.picker))
@@ -363,9 +363,10 @@ async function run() {
     assert.equal(await page.evaluate(() => game.elapsed), pausedAt)
     await snap('paused')
     await click(488, 580)
+    await click(488, 455)
     await click(488, 670)
     await click(375, 780)
-    assert.deepEqual(await page.evaluate(() => [game.save.data.shake, game.save.data.music]), [false, false])
+    assert.deepEqual(await page.evaluate(() => [game.save.data.shake, game.save.data.music, game.save.data.effects]), [false, false, false])
     await restart()
     const toolbar = await page.evaluate(() => game.tools.badges[0].y)
     const initialMoves = await page.evaluate(() => game.moves)
@@ -479,6 +480,7 @@ async function run() {
     console.log('game over, settings, repeated restart including during clear OK')
     await click(80, hy)
     await click(488, 580)
+    await click(488, 455)
     await click(375, 780)
     // Eight stitches remain. The last move must trigger weaving before checking for loss.
     await page.evaluate(() => {
@@ -503,6 +505,7 @@ async function run() {
     assert(await page.evaluate(() => game.spools.every((s) => !s.wraps && !s.thickness)))
     await click(80, hy)
     await click(488, 580)
+    await click(488, 455)
     await click(375, 780)
     await page.waitForTimeout(310)
     await snap('complete')
@@ -528,6 +531,7 @@ async function run() {
     assert.deepEqual(await page.evaluate(() => [game.moves, game.uses[3]]), [level8Moves + 2, 98])
     await click(80, hy)
     await click(488, 580)
+    await click(488, 455)
     await click(375, 780)
     await page.evaluate(() => {
       game.moves = 1
@@ -557,9 +561,10 @@ async function run() {
     assert.deepEqual(await state(), ['ready', 0, 0, 3])
     await click(80, hy)
     await click(488, 580)
+    await click(488, 455)
     await click(487, 990)
     await wait('home')
-    await click(170, 1150)
+    await click(55, 1150)
     assert.equal((await state())[0], 'home')
     await snap('continue-home')
     await checkHomeRanking('continue-ranking')
@@ -598,7 +603,7 @@ async function run() {
     // Half turns are playable immediately, including an alternative move and Undo.
     await page.evaluate(() => {
       window.game = scene.getComponent(Yarn.Main).game
-      game.save.data.music = true
+      game.save.data.music = game.save.data.effects = true
       game.restart(11)
     })
     await wait('ready')
@@ -697,7 +702,7 @@ async function run() {
         const jumping = r.jumper.visible
         r.draw(3700)
         const winners = r.podium.map((entry) => entry.name.text)
-        return [jumping, r.end, winners.indexOf('You') + 1, r.player.node.visible,
+        return [jumping, r.end, winners.indexOf(game.save.data.profile.name) + 1, r.player.node.visible,
           r.jumper.visible, game.save.data.rankScore, r.banner.count === r.start - r.end]
       }, before)
       assert.deepEqual(result, [jumps, expected, expected, false, false, before + 3000, true])

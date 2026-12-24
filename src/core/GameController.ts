@@ -13,6 +13,8 @@ import { Level, startLevel, nextHand, last, lessons, starsForWin } from './Level
 import { AutoPlay, autoTouch } from './AutoPlay'
 import { DebugAction, DebugPanel } from '../ui/DebugPanel'
 import { Journey } from '../ui/Journey'
+import { Profile } from '../ui/Profile'
+import { liftHem, hemTime } from '../ui/Menu'
 import { Leaderboard } from '../ui/Leaderboard'
 import { ToolBar, toolX } from '../ui/ToolBar'
 import { hem } from '../feedback/GardenMotion'
@@ -161,7 +163,9 @@ export class GameController {
   private playReady = false
   private loadingPlay = false
   private pendingLevel = 0
-  private pendingRanking = false
+  private pendingPanel: 'ranking' | 'profile' = null
+  private profile: Profile
+  private curtain: Laya.Sprite
   private pendingDebug: DebugAction
   private async warmPlay() {
     if (this.loadingPlay || this.playReady) return
@@ -169,9 +173,10 @@ export class GameController {
     try {
       await loadPlayArt()
       this.playReady = true
+      if (this.phase === 'home' && !this.root.destroyed) this.journey.refreshProfile()
     } catch (err) {
       this.pendingLevel = 0
-      this.pendingRanking = false
+      this.pendingPanel = null
       this.pendingDebug = null
       console.error(err)
     } finally {
@@ -225,6 +230,7 @@ export class GameController {
     st.on(E.MOUSE_DOWN, this, this.down)
     st.on(E.MOUSE_MOVE, this, this.move)
     st.on(E.MOUSE_UP, this, this.up)
+    globalThis.addEventListener?.('keydown', this.onKey)
     this.home()
     Laya.timer.frameOnce(2, this, this.warmPlay)
     this.platform?.onHide?.(this.hide)
@@ -232,11 +238,13 @@ export class GameController {
     Laya.timer.frameLoop(1, this, this.tick)
   }
   destroy() {
+    this.profile?.input.dispose()
     this.rewards.cancel()
     this.session.log('exit', this.phase)
     this.session.flush()
     this.platform?.offHide?.(this.hide)
     this.platform?.offShow?.(this.show)
+    globalThis.removeEventListener?.('keydown', this.onKey)
     Laya.stage.offAllCaller(this)
     Laya.timer.clearAll(this)
     this.audio.reset()
@@ -254,6 +262,13 @@ export class GameController {
       return
     }
     this.pendingLevel = 0
+    this.pendingPanel = null
+    const animate = !home && Config.menu.transitions && !this.save.data.reduced
+    // Carry the live home controls with the cloth. The Canvas fallback only clears the old child list.
+    const leaving = animate && this.phase === 'home' && !this.profile ? this.journey.node : null
+    leaving?.removeSelf?.()
+    this.profile?.input.dispose()
+    this.profile = null
     this.rewards.cancel()
     this.session.start(id, home, this.phase)
     this.ranking = null
@@ -303,7 +318,9 @@ export class GameController {
     this.tools = new ToolBar(play, this.level.bonusMoves)
     this.toolFx = new ToolEffects(this.level.bonusMoves)
     this.revival = null
-    this.journey = new Journey(this.root, this.save, this.debug ? 375 : 599)
+    this.curtain = animate ? layer(this.root) : null
+    if (leaving) this.curtain.addChild(leaving)
+    this.journey = new Journey(this.root, this.save)
     this.hud.buildPanel(this.root)
     this.debug?.attach(this.root)
     // Above every overlay, including the leaderboard, full-board flashes and debug dimmer.
@@ -359,6 +376,7 @@ export class GameController {
     layout.mid = extra / 2
     this.journey.node.y = this.hud.panel.y = layout.mid
     this.ranking?.resize()
+    this.profile?.resize()
     this.tools.layout()
     const g = this.bg.graphics
     g.clear()
@@ -406,7 +424,7 @@ export class GameController {
   }
   private updateDebug() {
     const y = this.phase === 'home' ? 83 + layout.mid : this.hud.pauseY
-    this.debug?.layout(y, this.auto?.progress, this.paused || this.phase === 'ranking' || !!this.hud.picker)
+    this.debug?.layout(y, this.auto?.progress, this.paused || this.phase === 'ranking' || !!this.hud.picker || !!this.profile, this.phase === 'home')
   }
   private debugAction(action: DebugAction, id: number) {
     if (action === 'stop') {
@@ -460,13 +478,13 @@ export class GameController {
     }
   }
   private down(e: Laya.Event) {
-    if (this.hidden || this.pendingLevel || this.pendingRanking) return
+    if (this.hidden || this.pendingLevel || this.pendingPanel) return
     if (e.stageX < this.margin || e.stageX > Laya.stage.width - this.margin) return
     if (this.rewards.pending) {
       // Allow a restart to abandon an unanswered local provider.
       if (
         this.phase === 'over' &&
-        Math.abs((e.stageY - this.root.y) / this.root.scaleY - layout.mid - 1064) < 48 &&
+        Math.abs((e.stageY - this.root.y) / this.root.scaleY - layout.mid - 1047) < 48 &&
         Math.abs((e.stageX - this.root.x) / this.root.scaleX - 375) < 150
       )
         this.restart()
@@ -476,6 +494,12 @@ export class GameController {
     const x = (e.stageX - this.root.x) / this.root.scaleX,
       y = (e.stageY - this.root.y) / this.root.scaleY
     const py = y - layout.mid
+    if (this.profile) {
+      const action = this.profile.tap(x, py)
+      if (action === 'save' || action === 'cancel') this.closeProfile(action === 'save')
+      else if (action === 'change') this.audio.play('Button')
+      return
+    }
     if (this.hud.picker) return this.skinTap(x, py)
     if (this.phase === 'ranking') {
       if ((this.ranking.fromHome || this.elapsed >= 360) && this.ranking.closeAt(x, py)) this.closeRanking()
@@ -493,26 +517,21 @@ export class GameController {
       }
     }
     if (this.paused) {
+      const localY = py - this.hud.panelOffset
+      if (this.hud.hitsClose(x, localY)) return this.resume()
       if (x < 130 || x > 620) return
-      if (this.phase !== 'home' && this.hud.hitsSkins(x, py)) return this.openSkins()
-      if (Math.abs(py - resumeY) < 50) {
-        this.paused = false
-        this.updateDebug()
-        this.hud.show('')
-        this.audio.music()
-        this.audio.play('Button')
-        return
-      }
-      if (Math.abs(py - navigationY) < 38 && this.phase !== 'home') {
+      if (this.phase !== 'home' && this.hud.hitsSkins(x, localY)) return this.openSkins()
+      if (Math.abs(localY - resumeY) < 50) return this.resume()
+      if (Math.abs(localY - navigationY) < 38 && this.phase !== 'home') {
         if (x < 375) this.restart()
         else this.home()
         return
       }
-      const row = menuRows.find(({ y }) => Math.abs(py - y) < 40)
+      const row = menuRows.find(({ y }) => Math.abs(localY - y) < 40)
       if (!row) return
       const d = this.save.data
       d[row.key] = !d[row.key]
-      if (row.key === 'music' && !d.music) this.audio.reset()
+      if (row.key === 'effects' && !d.effects) this.audio.reset()
       this.save.save()
       this.audio.play('Button')
       this.hud.toggle(row.key)
@@ -525,6 +544,7 @@ export class GameController {
       else if (control === 'ranking') this.openHomeRanking()
       else if (control === 'play') this.restart()
       else if (control === 'skins') this.openSkins()
+      else if (control === 'profile') this.openProfile()
       return
     }
     if (this.phase === 'win' || this.phase === 'over') {
@@ -543,7 +563,7 @@ export class GameController {
           this.restart(this.level.id + 1)
         } else this.home()
       } else if (
-        Math.abs(py - 1064) < 48 &&
+        Math.abs(py - 1047) < 48 &&
         (this.phase === 'win' ? this.level.id < last : Math.abs(x - 375) < 150)
       ) {
         if (this.phase === 'over') this.restart()
@@ -611,10 +631,11 @@ export class GameController {
         hud !== this.hud ||
         this.root.destroyed ||
         this.phase !== phase ||
+        this.profile ||
         this.paused !== paused ||
         this.debug?.opened ||
         this.pendingLevel ||
-        this.pendingRanking
+        this.pendingPanel
       )
         return
       hud.openSkins((id) => this.audio.previewSkin(id))
@@ -628,6 +649,9 @@ export class GameController {
   private skinTap(x: number, y: number) {
     const choice = this.hud.picker.tap(x, y)
     if (choice == null) return
+    this.closeSkins(choice)
+  }
+  private closeSkins(choice: number) {
     this.audio.stopPreview()
     if (choice >= 0 && choice !== this.save.data.skin) {
       this.save.data.skin = useSkin(choice)
@@ -641,6 +665,54 @@ export class GameController {
     this.hud.show(this.paused ? 'pause' : '')
     this.audio.play('Button')
     this.updateDebug()
+  }
+  private openProfile() {
+    if (!this.playReady) {
+      this.pendingPanel = 'profile'
+      this.warmPlay()
+      return
+    }
+    this.pendingPanel = null
+    this.profile = new Profile(this.hud.panel, this.save.data.profile, this.root, this.save.data.reduced)
+    this.updateDebug()
+    this.audio.play('Button')
+  }
+  private closeProfile(apply: boolean) {
+    this.profile.input.dispose()
+    if (apply) {
+      this.save.data.profile = this.profile.draft
+      this.save.save()
+      this.journey.refreshProfile()
+    }
+    this.profile = null
+    this.hud.show('')
+    this.updateDebug()
+    this.audio.play('Button')
+  }
+  private resume() {
+    this.paused = false
+    this.updateDebug()
+    this.hud.show('')
+    if (this.phase !== 'home') this.audio.music()
+    this.audio.play('Button')
+  }
+  private onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !e.repeat && this.back()) e.preventDefault()
+  }
+  // Return false at the root so a native host can handle Back itself.
+  back() {
+    if (this.hidden || this.debug?.opened || this.rewards.pending || this.pendingLevel || this.pendingPanel)
+      return false
+    if (this.profile) {
+      if (this.profile.input.open) this.profile.input.finish()
+      else this.closeProfile(false)
+    } else if (this.hud.picker) this.closeSkins(-1)
+    else if (this.paused) this.resume()
+    else if (this.phase === 'ranking') this.closeRanking()
+    else if (this.phase === 'win' || this.phase === 'over') this.home()
+    else if (this.phase === 'ready') this.pause()
+    else return this.phase !== 'home'
+    return true
   }
   private pause() {
     this.cancel()
@@ -923,21 +995,20 @@ export class GameController {
   private openHomeRanking() {
     // The podium and knitted designs load in the background after home appears.
     if (!this.playReady) {
-      this.pendingRanking = true
+      this.pendingPanel = 'ranking'
       this.warmPlay()
       return
     }
-    this.pendingRanking = false
-    const { lastWin, rankScore, cleared, reduced, quality } = this.save.data
+    this.pendingPanel = null
+    const { lastWin, rankScore, profile, reduced, quality } = this.save.data
     const before = lastWin?.before ?? rankScore
-    const avatar = lastWin?.level ?? Math.max(1, cleared)
     this.enter('ranking')
     this.journey.reset('ranking')
     this.ranking = new Leaderboard(
       this.journey.node,
       before,
       rankScore - before,
-      avatar,
+      profile,
       this.audio,
       reduced,
       quality,
@@ -985,7 +1056,7 @@ export class GameController {
         this.journey.node,
         before,
         this.score,
-        id,
+        d.profile,
         this.audio,
         this.save.data.reduced,
         this.save.data.quality,
@@ -1000,13 +1071,17 @@ export class GameController {
   }
   private tick() {
     if (this.hidden || this.debug?.opened) return false
-    if (this.pendingRanking && this.playReady) this.openHomeRanking()
+    if (this.pendingPanel && this.playReady) {
+      if (this.pendingPanel === 'profile') this.openProfile()
+      else this.openHomeRanking()
+    }
     if (this.pendingLevel && this.playReady) {
       const action = this.pendingDebug
       this.pendingDebug = null
       if (action) this.debugAction(action, this.pendingLevel)
       else this.restart(this.pendingLevel)
     }
+    if (this.profile) return this.profile.draw(Math.min(64, Laya.timer.delta))
     if (this.paused || this.hud.picker) return this.hud.animatePanel(Math.min(64, Laya.timer.delta))
     this.session.tick(Math.min(250, Laya.timer.delta))
     this.save.data.quality = this.budget.sample(Laya.timer.delta, this.save.data.quality)
@@ -1138,6 +1213,14 @@ export class GameController {
     const dragging = phase === 'drag' || (this.settling && !!d),
       intro = phase === 'intro',
       placing = phase === 'place'
+    if (this.curtain) {
+      if (!intro || t >= hemTime || reduced) {
+        this.curtain.destroy()
+        this.curtain = null
+      } else {
+        liftHem(this.curtain, t, Laya.stage.height / this.root.scaleY, -this.root.y / this.root.scaleY)
+      }
+    }
     const hit = dragging ? d.hit : placing ? this.rounds[0]?.hit : null
     // The preview moves independently until a completed line changes the tile lighting.
     const cacheTiles = phase === 'ready' || phase === 'over' || (phase === 'drag' && !hit?.count)

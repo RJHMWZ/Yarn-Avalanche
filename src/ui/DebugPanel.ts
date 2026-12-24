@@ -23,9 +23,9 @@ export class DebugPanel {
     this.panel = layer(parent)
     this.panel.visible = false
   }
-  layout(y: number, progress: string, paused: boolean) {
+  layout(y: number, progress: string, paused: boolean, home = false) {
     this.button.visible = !paused
-    this.button.pos(655, y)
+    this.button.pos(home ? 375 : 655, y)
     this.panel.y = layout.mid
     this.caption.text = progress ? 'II  ' + progress : 'DEBUG'
   }

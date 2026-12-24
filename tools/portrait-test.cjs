@@ -30,7 +30,7 @@ async function test(mode) {
       tt ? 'http://127.0.0.1:' + server.address().port : pathToFileURL('release/Yarn-Avalanche.html').href,
     )
     await p.waitForFunction(() => (window.yarnMain || window.scene?.getComponent(Yarn.Main))?.game?.playReady)
-    await p.evaluate(() => (window.game = (window.yarnMain || window.scene.getComponent(Yarn.Main)).game))
+    await p.evaluate(() => { window.game = (window.yarnMain || window.scene.getComponent(Yarn.Main)).game })
     assert.equal(await p.locator('#yarnCanvas').count(), Number(mode === 'canvas'))
     const coord = (x, y) =>
       p.evaluate(
@@ -75,7 +75,7 @@ async function test(mode) {
       await p.waitForTimeout(420)
     }
     await snap('home')
-    await tap(655, 83)
+    await tap(await p.evaluate(() => game.debug.button.x), 83)
     await p.waitForFunction(() => game.debug.opened)
     await p.touchscreen.tap(35, 300)
     assert(await p.evaluate(() => game.debug.opened))

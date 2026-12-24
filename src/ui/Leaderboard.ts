@@ -1,5 +1,7 @@
 import { back, clamp, wave } from '../core/GameConfig'
 import { rivals, rankOf } from '../core/Ranking'
+import { PlayerProfile, fitName } from '../core/PlayerProfile'
+import { drawAvatar } from './Avatar'
 import { AudioManager } from '../services/AudioManager'
 import { G, layer, label, pic, formatScore, layout } from './Art'
 
@@ -43,7 +45,7 @@ class Entry {
   private rank: Laya.Text
   private name: Laya.Text
   private score: Laya.Text
-  private avatar = 0
+  private avatar: number | PlayerProfile = 0
   private lastPlace = 0
   private lastScore = -1
   private chevrons: Laya.Sprite
@@ -100,7 +102,7 @@ class Entry {
     this.face.rotation = -12 * lift
     this.face.scale(1 + lift * 0.39, 1 + lift * 0.39)
   }
-  set(rank: number, name: string, score: number, avatar: number) {
+  set(rank: number, name: string, score: number, avatar: number | PlayerProfile) {
     if (
       this.lastPlace === rank &&
       this.lastScore === score &&
@@ -112,6 +114,12 @@ class Entry {
     this.lastScore = score
     if (this.rank) this.rank.text = String(rank)
     this.name.text = name
+    const font = this.place === 1 ? 31 : this.place ? 27 : 30
+    this.name.fontSize = fitName(
+      name,
+      this.place ? 170 : 151,
+      typeof avatar === 'number' ? font : this.place ? font : 36,
+    )
     this.score.text = formatScore(score)
     const available = this.place === 1 ? 191 : this.place ? 167 : 145
     this.score.fontSize = Math.min(
@@ -121,7 +129,9 @@ class Entry {
     if (avatar !== this.avatar) {
       this.avatar = avatar
       this.face.graphics.clear()
-      pic(this.face.graphics, 'toy' + avatar, 0, 0, this.place === 1 ? 211 : this.place ? 169 : 71)
+      if (typeof avatar === 'number')
+        pic(this.face.graphics, 'toy' + avatar, 0, 0, this.place === 1 ? 211 : this.place ? 169 : 71)
+      else drawAvatar(this.face.graphics, avatar, 0, 0, this.place === 1 ? 186 : this.place ? 148 : 64)
     }
   }
   pose(t: number, reduced: boolean, celebrate: number) {
@@ -253,7 +263,7 @@ export class Leaderboard {
     parent: Laya.Sprite,
     private before: number,
     private points: number,
-    private avatar: number,
+    private profile: PlayerProfile,
     private audio: AudioManager,
     private reduced = false,
     private quality = 2,
@@ -284,7 +294,7 @@ export class Leaderboard {
     caption(n, 375, continueY - 6, 46, fromHome ? 'Close' : 'Continue', '#123f63')
     this.jumper = layer(n)
     pic(this.jumper.graphics, 'halo', 0, 0, 250, 250, 1, '#ffcf39')
-    pic(this.jumper.graphics, 'toy' + avatar, 0, 0, 166)
+    drawAvatar(this.jumper.graphics, profile, 0, 0, 155)
     this.sparks = layer(n)
     this.draw(0)
   }
@@ -346,7 +356,7 @@ export class Leaderboard {
     this.podium.forEach((pod, i) => {
       const place = i + 1
       const r = rivals[i - Number(place > rank)]
-      if (place === rank) pod.set(place, 'You', score, this.avatar)
+      if (place === rank) pod.set(place, this.profile.name, score, this.profile)
       else pod.set(place, r.name, r.score, r.avatar)
       pod.pose(t, this.reduced, place === rank ? bounce : 0)
       pod.face.visible = !(jump > 0 && jump < 1 && place === rank)
@@ -382,7 +392,7 @@ export class Leaderboard {
     hero.scale(1 + 0.055 * lift + 0.05 * bounce, 1 + 0.14 * lift + 0.09 * bounce - 0.2 * crouch)
     hero.alpha = jump < 1 ? clamp(1 - 5 * jump) : 1
     if (hero.visible) {
-      this.player.set(rank, 'You', score, this.avatar)
+      this.player.set(rank, this.profile.name, score, this.profile)
       this.player.climb(moving ? t : 0, lift, !!rise)
     }
     this.jumper.visible = jump > 0 && jump < 1

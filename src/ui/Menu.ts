@@ -1,0 +1,97 @@
+import { back, clamp, Config, ease } from '../core/GameConfig'
+import { G, label, layer, pic, crop } from './Art'
+
+export const ink = '#123f63'
+export const cream = '#fffbe7'
+export const shade = 'rgba(10,42,91,0.70)'
+export const closeX = 651
+export const closeY = 172
+
+export function menuTitle(n: Laya.Sprite, title: string, y: number, width = 400) {
+  pic(n.graphics, 'patch2', 375, y, width, 113)
+  const t = label(n, 375, y - 5, 48, cream, width)
+  t.text = title
+  t.stroke = 3
+  t.strokeColor = '#17467e'
+}
+export function closeButton(g: G, x = closeX, y = closeY) {
+  pic(g, 'badge1', x, y, 88, 90)
+  for (const s of [-1, 1]) g.drawLine(x - 14, y - 3 + s * 14, x + 14, y - 3 - s * 14, cream, 9)
+}
+export function dismiss(x: number, y: number) {
+  return Math.hypot(x - closeX, y - closeY) < 54 || y < 65 || y > 1240
+}
+export function sheet(parent: Laya.Sprite, title: string) {
+  const dim = layer(parent)
+  dim.graphics.drawRect(-1300, -1400, 3400, 4100, shade)
+  const n = layer(dim)
+  n.pivot(375, 674)
+  n.pos(375, 674)
+  pic(n.graphics, 'panel', 375, 674, 696, 1110)
+  menuTitle(n, title, 143)
+  closeButton(n.graphics)
+  return n
+}
+export function showSheet(n: Laya.Sprite, age: number, reduced: boolean) {
+  const t = reduced || !Config.menu.transitions ? 1 : clamp(age / 245)
+  const s = 0.94 + 0.06 * back(t)
+  n.scale(s, s)
+  n.y = n.pivotY + 42 * (1 - ease(t))
+  n.alpha = 0.65 + 0.35 * ease(t)
+}
+export function starRow(g: G, x: number, y: number, stars: number, size: number) {
+  for (let i = 0; i < 3; i++) {
+    const filled = i < stars
+    pic(
+      g,
+      'star',
+      x + (i - 1) * size * 1.12,
+      y,
+      size,
+      size,
+      filled ? 1 : 0.28,
+      filled ? undefined : '#946241',
+    )
+  }
+}
+
+// Lift a hem over the existing level preview. The opening clock never waits for the curtain.
+export const hemTime = 320
+export function liftHem(node: Laya.Sprite, elapsed: number, screenH: number, offsetY: number) {
+  const g = node.graphics
+  g.clear()
+  const t = clamp(elapsed / hemTime)
+  const y = screenH + offsetY
+  node.y = -(screenH + 90) * (1 - (1 - t) * (1 - t))
+  if (node.numChildren) {
+    // Match the centred, overscanned home background. Only its visible portion travels with the buttons.
+    const width = Math.max(750, screenH / 2)
+    crop(
+      g,
+      'cloth',
+      375 - width / 2,
+      y - screenH / 2 - width,
+      width,
+      2 * width,
+      0,
+      0,
+      1,
+      0.5 + screenH / (4 * width),
+    )
+  } else {
+    pic(g, 'fur', 375, y - screenH / 2, (screenH * 750) / 1334, screenH)
+  }
+  g.drawRect(-90, y + 5, 930, 12, 'rgba(11,56,91,.21)')
+  g.drawRect(-90, y - 36, 930, 48, ink)
+  g.drawRect(-90, y - 32, 930, 39, '#ffcd61')
+  g.drawRect(-90, y - 30, 930, 31, cream)
+  for (let x = -60; x < 830; x += 26) g.drawLine(x, y - 14, x + 14, y - 14, '#e39136', 4)
+  const x = -52 + 854 * t
+  g.drawLine(-95, y - 14, x, y - 14, '#bf4339', 8)
+  g.drawLine(-95, y - 16, x, y - 16, '#ff8c77', 3)
+  g.save()
+  g.translate(x, y - 14)
+  g.rotate(t * Math.PI * 3)
+  pic(g, 'ball0', 0, 0, 80)
+  g.restore()
+}

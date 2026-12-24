@@ -1,20 +1,19 @@
-import { label, layer, pic, layout, crop, formatScore, peek } from './Art'
+import { label, layer, pic, layout, crop, peek } from './Art'
 import { hitsSkinButton, skinButton } from './SkinPicker'
-import { back, clamp, wave, Config } from '../core/GameConfig'
-import { last, lessons, Level } from '../core/Levels'
+import { drawAvatar, pencil } from './Avatar'
+import { starRow } from './Menu'
+import { back, clamp, ease, wave, Config } from '../core/GameConfig'
+import { last, lessons, Level, starsForWin } from '../core/Levels'
 import { SaveManager } from '../services/AudioManager'
 import { Revival } from '../feedback/Revival'
-const winCenter = 595
+const winCenter = 563
 // Local coordinates in the centred 750 × 1334 menu, shared by drawing and input.
 const settingsX = 78
-function homeBar(parent: Laya.Sprite, rankX: number, score: string) {
+function rankButton(parent: Laya.Sprite, rankX: number) {
   const g = parent.graphics
-  pic(g, 'badge0', settingsX, 0, 88, 89)
-  pic(g, 'gear', settingsX, -2, 58, 56)
-  pic(g, 'patch3', rankX, 0, 248, 80)
-  // The points badge opens the ranking, leaving the main illustration clear.
+  pic(g, 'patch3', rankX, 0, 255, 91)
   g.save()
-  g.translate(rankX - 81, -4)
+  g.translate(rankX - 68, -4)
   const ochre = '#a95b0b',
     gold = '#ffb91e'
   for (const side of [-1, 1])
@@ -24,7 +23,7 @@ function homeBar(parent: Laya.Sprite, rankX: number, score: string) {
   g.drawPoly(0, 0, [-17, -19, 17, -19, 15, -5, 11, 4, 5, 8, -5, 8, -11, 4, -15, -5], gold, ochre, 2)
   g.drawLine(-12, -14, 11, -14, '#fff6b3', 3)
   g.restore()
-  text(parent, score, rankX + 22, -4, Math.min(34, Math.floor(276 / score.length)))
+  text(parent, 'Ranks', rankX + 28, -4, 34)
 }
 const navy = '#123f63',
   ivory = '#fffbe7'
@@ -72,18 +71,30 @@ export class Journey {
     return 78 - layout.mid * 0.56
   }
   private hero: Laya.Sprite
-  private skins: Laya.Sprite
+  private shortcuts: Laya.Sprite
+  readonly skinsX = 235
+  readonly rankX = 515
+  readonly profileX = 669
+  refreshProfile() {
+    const g = this.topBar.graphics
+    g.clear()
+    pic(g, 'badge0', settingsX, 0, 88, 89)
+    pic(g, 'gear', settingsX, -2, 58, 56)
+    drawAvatar(g, this.save.data.profile, this.profileX, 0, 101)
+    pencil(g, this.profileX + 35, 32, 41)
+  }
   get playY() {
-    return 1002 + layout.mid * 0.35
+    return 992 + layout.mid * 0.39
   }
   get skinsY() {
-    return this.playY + 129
+    return this.playY + 146
   }
   homeControl(x: number, y: number) {
     if (Math.hypot(x - settingsX, y - this.barY) < 55) return 'settings'
-    if (Math.abs(x - this.rankX) < 124 && Math.abs(y - this.barY) < 49) return 'ranking'
-    if (Math.abs(x - 375) < 252 && Math.abs(y - this.playY) < 67) return 'play'
-    if (hitsSkinButton(x, y, this.skinsY)) return 'skins'
+    if (Math.hypot(x - this.profileX, y - this.barY) < 65) return 'profile'
+    if (Math.abs(x - 375) < 267 && Math.abs(y - this.playY) < 70) return 'play'
+    if (hitsSkinButton(x, y, this.skinsY, this.skinsX)) return 'skins'
+    if (Math.abs(x - this.rankX) < 130 && Math.abs(y - this.skinsY) < 52) return 'ranking'
     return null
   }
   private action: Laya.Sprite
@@ -96,7 +107,6 @@ export class Journey {
   constructor(
     parent: Laya.Sprite,
     private save: SaveManager,
-    readonly rankX: number,
   ) {
     this.node = layer(parent)
   }
@@ -118,12 +128,23 @@ export class Journey {
     const id = Math.min(last, d.cleared + 1)
     this.topBar = layer(n)
     this.topBar.y = this.barY
-    homeBar(this.topBar, this.rankX, formatScore(d.rankScore))
+    this.refreshProfile()
     this.hero = layer(n)
     pic(this.hero.graphics, 'title', 0, 0, 516, 258)
     this.hero.pos(375, 281 - layout.mid * 0.34)
-    this.action = button(n, 'Level ' + id, 375, this.playY, 448, 125, 0, 50)
-    this.skins = skinButton(n, this.skinsY)
+    this.action = layer(n)
+    this.action.pos(375, this.playY)
+    const g = this.action.graphics
+    pic(g, 'patch0', 0, 0, 525, 140)
+    const cx = id < 10 ? -111 : -125
+    g.drawPoly(cx, -2, [-15, -26, 25, 0, -15, 26], '#fff6b9')
+    g.drawPoly(cx, -6, [-15, -26, 25, 0, -15, 26], navy)
+    text(this.action, 'Level ' + id, 31, -6, 54)
+    this.shortcuts = layer(n)
+    this.shortcuts.y = this.skinsY
+    skinButton(this.shortcuts, 0, this.skinsX)
+    rankButton(this.shortcuts, this.rankX)
+    this.draw(0)
   }
   result(win: boolean, l: Level, yarn: number, moves: number, refill = false) {
     this.reset(win ? 'win' : 'over')
@@ -159,7 +180,8 @@ export class Journey {
     const h = this.hero.graphics
     if (win) {
       pic(h, 'halo', 0, 0, 550, 520, 0.6, '#ffd553')
-      pic(h, 'toy' + l.id, 0, 0, 490)
+      pic(h, 'toy' + l.id, 0, 0, 444)
+      starRow(g, 375, 835, starsForWin(l.id, moves), 65)
     } else {
       pic(h, 'halo', 0, 0, 410, 352, 0.44, '#edacff')
       pic(h, 'toy' + l.id, 0, 0, 372, 372, 0.38)
@@ -184,7 +206,7 @@ export class Journey {
         this.charms.push(puppet)
       }
     }
-    if (!final) text(n, win ? 'Home' : 'Try again', 375, 1064, 35, '#1c5da8')
+    if (!final) text(n, win ? 'Home' : 'Try again', 375, 1047, 35, '#1c5da8')
     this.sparks = layer(this.node)
   }
   startRevival(extra: boolean, refill: boolean) {
@@ -245,12 +267,19 @@ export class Journey {
       k = reduced ? 0 : 1
     const home = this.mode === 'home',
       win = this.mode === 'win'
-    const zoom = reduced ? 1 : 0.68 + 0.32 * back(t / 370)
+    const zoom = reduced || !Config.menu.transitions ? 1 : 0.68 + 0.32 * back(t / 370)
     if (home) {
-      this.action.y = this.playY
-      this.skins.y = this.skinsY
+      const quick = reduced || !Config.menu.transitions
+      const enter = quick ? 1 : back(t / 360)
+      const rise = quick ? 0 : 1 - ease(t / 280)
+      const slide = quick ? 0 : 1 - ease((t - 45) / 280)
+      this.action.y = this.playY + 40 * rise
+      this.action.alpha = 1 - 0.44 * rise
+      this.shortcuts.y = this.skinsY + 49 * slide
+      this.shortcuts.alpha = 1 - 0.6 * slide
       this.topBar.y = this.barY
-      this.hero.y = 281 - layout.mid * 0.34
+      this.hero.y = 281 - layout.mid * 0.34 - 32 * (1 - enter)
+      this.hero.scale(0.89 + 0.11 * enter, 0.89 + 0.11 * enter)
       return
     }
     this.sheet.scale(zoom, zoom)

@@ -1,0 +1,206 @@
+// Run the production HTML in disposable offline profiles. The second profile simulates an old muted save.
+const { chromium } = require('playwright-core')
+const assert = require('node:assert/strict')
+const { pathToFileURL } = require('node:url')
+const fs = require('node:fs')
+process.chdir(__dirname + '/..')
+const canvas = process.argv.includes('--canvas')
+const url = pathToFileURL('release/Yarn-Avalanche-campaign.html').href
+const output = canvas ? 'temp/compact-' : 'release/Garden/'
+fs.mkdirSync('release/Garden', { recursive: true })
+async function run() {
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    args: [canvas ? '--disable-webgl' : '--enable-unsafe-swiftshader'],
+  })
+  const errors = []
+  try {
+    const p = await browser.newPage({
+      hasTouch: true,
+      offline: true,
+      reducedMotion: canvas ? 'reduce' : 'no-preference',
+      viewport: canvas ? { width: 360, height: 640 } : { width: 540, height: 1170 },
+    })
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('requestfailed', (r) => errors.push(r.url().slice(0, 80)))
+    p.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text().slice(0, 160))
+    })
+    p.setDefaultTimeout(15000)
+    const ready = async () => {
+      await p.waitForFunction(() => window.yarnMain?.game?.playReady)
+      await p.evaluate(() => {
+        window.game = yarnMain.game
+      })
+      assert.equal(await p.evaluate(() => !!game.debug), false)
+      assert.equal(await p.locator('#yarnCanvas').count(), Number(canvas))
+    }
+    const xy = (x, y, menu = true) =>
+      p.evaluate(
+        ([x, y, menu]) => {
+          const { root, journey } = game,
+            stage = window.Laya?.stage || game.host
+          return [
+            ((root.x + root.scaleX * x) * innerWidth) / stage.width,
+            ((root.y + root.scaleY * (y + (menu ? journey.node.y : 0))) * innerHeight) / stage.height,
+          ]
+        },
+        [x, y, menu],
+      )
+    const tap = async (x, y, menu) => p.touchscreen.tap(...(await xy(x, y, menu)).map(Math.round))
+
+    const open = async () => {
+      await tap(...(await p.evaluate(() => [game.journey.profileX, game.journey.barY])))
+      await p.waitForFunction(() => !!game.profile)
+    }
+    const snap = async (name) => {
+      await p.waitForTimeout(420)
+      await p.screenshot({ path: output + name + '.png' })
+    }
+    const field = p.getByRole('textbox', { name: 'Username' })
+    const edit = async (name) => {
+      await tap(346, 483)
+      await field.waitFor({ state: 'visible' })
+      assert(await field.evaluate((el) => document.activeElement === el))
+      await field.fill(name)
+    }
+    const draft = () => p.evaluate(() => game.profile.draft)
+    const data = () => p.evaluate(() => game.save.data.profile)
+    const settings = () =>
+      p.evaluate(() => [game.save.data.music, game.save.data.effects, game.save.data.shake])
+    const progress = () =>
+      p.evaluate(() => {
+        const { cleared, stars, rankScore, best, lastWin, skin } = game.save.data
+        return { cleared, stars, rankScore, best, lastWin, skin }
+      })
+    const esc = () => p.keyboard.press('Escape')
+    const original = { name: 'Player', avatar: 2, frame: 0 }
+    const selected = { name: '小织 Yuki', avatar: 26, frame: 1 }
+    await p.goto(url)
+    await ready()
+    const before = await progress()
+    assert.deepEqual(await data(), original)
+    await open()
+    await snap('09-profile')
+    await tap(302, 753)
+    await tap(516, 610)
+    await tap(302, 753)
+    await edit('  小织 Yuki  ')
+    await field.press('Enter')
+    await snap('10-frames')
+    assert.deepEqual(await draft(), selected)
+    await tap(651, 172)
+    assert.deepEqual(await data(), original)
+    assert.deepEqual(await progress(), before)
+    await open()
+    await edit('    ')
+    await tap(375, 1081)
+    assert.equal((await draft()).name, '')
+    await edit('1234567890123456')
+    assert.equal(await field.inputValue(), '123456789012')
+    await field.press('Escape')
+    assert.equal((await draft()).name, '')
+    await edit('小织 Yuki')
+    await tap(302, 753)
+    await tap(516, 610)
+    for (let i = 0; i < 8; i++) {
+      await tap(375 + ((i % 4) - 1.5) * 146, 753 + Math.floor(i / 4) * 157)
+      assert.equal((await draft()).frame, i)
+    }
+    await tap(302, 753)
+    await tap(375, 1081)
+    assert.deepEqual(await data(), selected)
+    assert.equal(await field.count(), 0)
+    await snap('11-avatar-home')
+    await p.reload()
+    await ready()
+    assert.deepEqual(await data(), selected)
+    assert.deepEqual(await progress(), before)
+    await tap(515, await p.evaluate(() => game.journey.skinsY))
+    await p.waitForFunction(() => game.phase === 'ranking' && game.elapsed > 1650)
+    await snap('12-profile-rank')
+    assert.equal(await p.evaluate(() => game.ranking.player.name.text), selected.name)
+    assert.deepEqual(await p.evaluate(() => game.ranking.player.avatar), selected)
+    await esc()
+    await open()
+    await edit('Do not save')
+    await field.press('Enter')
+    await esc()
+    assert.deepEqual(await data(), selected)
+    await tap(78, await p.evaluate(() => game.journey.barY))
+    await snap('13-settings')
+    await tap(510, 535)
+    assert.deepEqual(await settings(), [true, false, true])
+    await tap(510, 639)
+    await tap(510, 535)
+    assert.deepEqual(await settings(), [false, true, true])
+    await tap(624, 433)
+    await p.reload()
+    await ready()
+    assert.deepEqual(await settings(), [false, true, true])
+    await p.evaluate(() =>
+      localStorage.setItem(
+        'YarnAvalanche.v1',
+        JSON.stringify({
+          guide: true,
+          cleared: 26,
+          rankScore: 93000,
+          best: 6000,
+          music: false,
+          lastWin: { level: 26, before: 90000 },
+        }),
+      ),
+    )
+    await p.reload()
+    await ready()
+    assert.deepEqual(await data(), original)
+    assert.deepEqual(await settings(), [false, false, true])
+    const loaded = await progress()
+    await open()
+    await edit('玩家十二字测试测试甲乙丙丁')
+    await field.press('Enter')
+    await tap(516, 610)
+    await tap(448, 910)
+    await tap(375, 1081)
+    await p.reload()
+    await ready()
+    assert.deepEqual(await progress(), loaded)
+    assert.equal((await data()).frame, 6)
+    await p.setViewportSize({ width: 1024, height: 600 })
+    await p.waitForTimeout(420)
+    await open()
+    await p.waitForTimeout(360)
+    await p.screenshot({ path: 'temp/profile-wide-' + canvas + '.png' })
+    await edit('Luna')
+    await tap(375, 1081)
+    assert.equal((await data()).name, 'Luna')
+    await tap(375, await p.evaluate(() => game.journey.playY))
+    await p.waitForFunction(() => game.phase === 'ready')
+    assert.equal(await p.evaluate(() => game.level.id), 27)
+    await esc()
+    await tap(375, 898)
+    await p.waitForFunction(() => !!game.hud.picker)
+    await esc()
+    assert(await p.evaluate(() => !game.hud.picker && game.paused))
+    await esc()
+    assert(await p.evaluate(() => !game.paused && game.phase === 'ready'))
+    assert.deepEqual(errors, [])
+    console.log(
+      canvas ? 'Canvas reduced motion' : 'WebGL',
+      'profile, IME, save, cancel, frame selection, leaderboard, migration and landscape passed',
+    )
+  } catch (err) {
+    console.error(errors)
+    await browser
+      .contexts()[0]
+      .pages()[0]
+      .screenshot({ path: 'temp/profile-error-' + canvas + '.png' })
+    throw err
+  } finally {
+    await browser.close()
+  }
+}
+run().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})
