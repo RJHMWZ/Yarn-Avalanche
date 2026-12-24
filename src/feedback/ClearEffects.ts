@@ -1,28 +1,9 @@
 import { G, X, Y, layout, pic } from '../ui/Art'
-import { Config, back, clamp, ease, wave } from '../core/GameConfig'
+import { Config, clamp, ease, wave } from '../core/GameConfig'
 import type { Round } from '../board/CascadeSystem'
+import { needle, petals, turn } from './GardenMotion'
 
-const tau = 2 * Math.PI
-
-function spin(
-  g: G,
-  key: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  turn: number,
-  alpha: number,
-  color?: string,
-) {
-  g.save()
-  g.translate(x, y)
-  g.rotate(turn)
-  pic(g, key, 0, 0, w, h, alpha, color)
-  g.restore()
-}
-
-// Follow the same tear delays as the cloth. Intersecting seams split at the crossing.
+// A needle follows each straight seam. Crosses unpick outwards from a shared knot.
 export function lightSeams(
   g: G,
   round: Round,
@@ -36,97 +17,105 @@ export function lightSeams(
   const full = hit.cells.length === 64
   for (const i of hit.cells) {
     const ms = (t - delays[i]) / speed
-    if (ms < -92 || ms > 260) continue
+    if (ms < -50 || ms > 300) continue
     const x = X(i),
-      y = Y(i),
-      h = hit.rows.indexOf(i >> 3) >= 0,
-      v = hit.cols.indexOf(i % 8) >= 0
+      y = Y(i)
+    const row = hit.rows.indexOf(i >> 3) >= 0,
+      col = hit.cols.indexOf(i % 8) >= 0
+    const hot = wave((ms + 50) / 215)
     if (reduced) {
-      pic(g, 'beam', x, y, 90, 75, 0.38 * wave((ms + 90) / 290))
+      pic(g, 'halo', x, y, 98, 98, 0.32 * hot, '#ffefb0')
       continue
     }
-    const hot = wave((ms + 92) / 245)
-    const lit = wave((ms + 60) / 320)
-    const big = h && v && !full
-    if (!full) {
-      if (h) pic(g, 'beam', x, y, 205, 84, lit * 0.99)
-      if (v) spin(g, 'beam', x, y, 205, 84, Math.PI / 2, lit * 0.99)
-      if (big) pic(g, 'shock', x, y, 282 * ease(ms / 270), 282 * ease(ms / 270), 0.8 * lit)
+    if (!full && hot > 0.01) {
+      const drawRow = row && !col
+      const crossing = row && col
+      const u = clamp(ms / Config.anim.tear)
+      const offset = 82 * (u - 0.5)
+      // During a cross clear the two seams share a single fastening point.
+      if (crossing) {
+        pic(g, 'hoop', x, y, 110 * hot, 110 * hot, hot * 0.9)
+        pic(g, 'daisy', x, y, 62 * hot)
+      } else {
+        const sx = drawRow ? x + offset : x,
+          sy = drawRow ? y : y - offset
+        pic(g, 'halo', sx, sy, drawRow ? 58 : 113, drawRow ? 113 : 58, 0.47 * hot, '#ffedbe')
+        pic(g, 'flare', sx, sy, 26 * hot)
+      }
     }
-    if (!full || ((i + (i >> 3)) & 1) === 0) pic(g, 'flare', x, y, (big ? 185 : full ? 74 : 101) * hot)
     if (ms <= 0 || (quality === 0 && i & 1)) continue
-    // Loose stitches recoil away from the cut. Sample only a few fibres on large boards.
     const seed = (i * 31 + (i >> 3) * 7) % 23
-    if (hit.cells.length > 25 && seed % 3 !== 0) continue
-    const p = ms / 260,
+    if (hit.cells.length > 20 && seed % 3 !== 0) continue
+    const p = ms / 300,
       k = wave(p),
       side = seed % 2 ? 1 : -1
-    const dx = (h ? 0.34 : side) * ease(p) * (54 + seed)
-    const dy = (h ? side : -0.42) * ease(p) * (56 + seed) + 30 * p * p
+    const dx = (row ? 0.33 : side) * ease(p) * (40 + seed)
+    const dy = (row ? side : -0.35) * ease(p) * (38 + seed) + 24 * p * p
     if (quality > 0)
-      spin(
+      turn(
         g,
         'curl',
         x + dx,
         y + dy,
-        54 * k,
-        24 * k,
-        side * (p * 3 + seed),
+        50 * k,
+        21 * k,
+        side * (p * 2 + seed),
         1 - p * p,
         Config.colors[board[i]],
       )
-    pic(g, 'tuft', x - dx * 0.65, y - dy * 0.65, 39 * k, 33 * k, 1 - p * p)
-    pic(g, 'flare', x - dx, y - dy, 32 * k)
+    turn(
+      g,
+      i % 3 ? 'petal' : 'peachPetal',
+      x - dx * 0.77,
+      y - dy * 0.76,
+      25 * k,
+      29 * k,
+      side * p * 2 + seed,
+      1 - p * p,
+    )
   }
+  if (full || reduced) return
+  const span = 7 * Config.anim.step
+  const sweep = (start: number, horizontal: boolean) => {
+    const p = ((t - delays[start]) / speed - Config.anim.tear * 0.32) / span
+    if (p < 0 || p > 1) return
+    const x = X(start) + (horizontal ? 574 * p : 0)
+    const y = Y(start) - (horizontal ? 0 : 574 * p)
+    const size = 122 * Math.sqrt(wave(p))
+    needle(g, x, y, size, horizontal ? -0.1 : -Math.PI / 2 + 0.1)
+  }
+  if (!hit.cols.length) for (const row of hit.rows) sweep(row * 8, true)
+  if (!hit.rows.length) for (const col of hit.cols) sweep(56 + col, false)
 }
 
-// The first level tears in concentric bands, one cell every 3.8 steps.
-// Keep the stitched edge over the breaking tiles, even when the device misses a frame.
+// The radial unravelling of a full board is followed by a growing embroidery hoop.
 export function clearWave(g: G, age: number, speed: number, quality: number) {
-  if (age < -165 || age > 720) return
+  if (age < 0 || age > 720) return
   const x = 375,
     y = layout.top + 328
-  const charge = clamp((age + 165) / 165)
-  if (age < 220) {
-    const size = charge * charge * (98 + 158 * wave(age / 220)) * (1 - clamp(age / 220))
-    pic(g, 'beam', x, y, 5 * size, 1.1 * size, 0.88)
-    spin(g, 'flare', x, y, size * 1.45, size * 1.45, age * 0.003, 1)
-  }
-  if (age <= 0) return
-  const t = age / (Config.anim.step * 3.8 * speed)
-  const r = t * 82
-  const fade = clamp((520 - r) / 210)
+  const radius = (82 * age) / (Config.anim.step * 3.8 * speed)
+  const fade = clamp((440 - radius) / 165)
   if (fade > 0) {
-    const w = (r * 2 + 36) * 1.16
-    pic(g, 'shock', x, y, w, w, fade)
-    if (quality > 0) spin(g, 'rays', x, y, w * 0.96, w * 0.96, age * 0.0007, 0.67 * fade)
-    for (let i = 0; i < 12; i += quality === 0 ? 2 : 1) {
-      const a = (i * tau) / 12 + age * 0.00065
-      const size = (i % 3 ? 32 : 68) * fade
-      pic(g, 'flare', x + r * Math.cos(a), y + r * Math.sin(a), size)
+    const d = radius * 2.1 + 28
+    pic(g, 'hoop', x, y, d, d, fade * 0.88)
+    for (let j = 0; j < 8; j++) {
+      const a = (j * Math.PI) / 4 + age * 0.00055
+      const s = (j % 2 === 0 ? 57 : 37) * Math.min(1, radius / 145) * fade
+      turn(
+        g,
+        j % 2 === 0 ? 'daisy' : 'leaves',
+        x + radius * Math.cos(a),
+        y + radius * Math.sin(a),
+        s,
+        s,
+        a + 1.55,
+      )
     }
   }
-  const count = quality === 0 ? 10 : quality === 1 ? 16 : 24
-  for (let j = 0; j < count; j++) {
-    const a = (j * tau) / count + 0.14
-    const p = clamp((age - (j % 3) * 26) / (550 + (j % 5) * 27))
-    if (!p || p === 1) continue
-    const dist = (306 + ((j * 47) % 126)) * (1 - (1 - p) ** 2)
-    const px = x + Math.cos(a) * dist,
-      py = y + Math.sin(a) * dist + 86 * p * p
-    const size = wave(p) ** 0.65
-    if (j % 3 === 0) {
-      spin(g, 'popStar', px, py, 60 * size, 60 * size, a + p * 4, 1)
-    } else if (j % 3 === 1) {
-      spin(g, 'dash', px, py, 122 * size, 14 * size, a, 1 - p * p, '#fff9b8')
-      pic(g, 'flare', px, py, 44 * size)
-    } else {
-      spin(g, 'curl', px, py, 67 * size, 29 * size, a + p * 5, 1, Config.colors[(j + (j >> 1)) % 6])
-    }
-  }
+  petals(g, x, y, age / 720, 354, 8 + quality * 5)
 }
 
-// Let the impact read first. Float the praise away from the seam and the next move.
+// The banner is above or below the completed seam. It retracts as soon as a new drag starts.
 export function praise(
   g: G,
   text: string,
@@ -137,48 +126,31 @@ export function praise(
   quality: number,
 ) {
   const perfect = text === 'Perfect!',
-    small = text === 'Yum!'
-  const duration = perfect ? 930 : small ? 515 : 695
+    small = text === 'Nice!'
+  const duration = perfect ? 965 : small ? 530 : 750
   if (age <= 0 || age >= duration) return
   const p = age / duration,
-    motion = !reduced
-  const grow = motion ? back(age / (perfect ? 206 : 145)) : 1
-  const alpha = clamp((1 - p) * 4.5) * clamp(age / 68)
-  const width = perfect ? 604 : small ? 226 : text === 'Good!' ? 442 : 513
+    enter = clamp(age / 158)
+  const k = reduced ? 1 : 0.82 + 0.18 * ease(enter) + 0.045 * wave(enter)
+  const alpha = clamp((1 - p) * 4.7) * clamp(age / 85)
+  const w = (perfect ? 478 : small ? 248 : text === 'Good!' ? 305 : 389) * k
   const x = 375,
-    y = layout.top + offset - (motion ? ease(p) * 54 : 0)
-  const stretch = motion ? wave(age / 175) * 0.12 : 0
-  const w = width * grow
-  g.save()
-  g.translate(x, y)
-  if (motion) g.rotate(-0.055 + 0.055 * p)
-  if (perfect && motion && quality > 0) spin(g, 'rays', 0, 0, w * 1.32, w * 0.78, p * 0.52, alpha * 0.52)
-  if (!small) {
-    pic(g, 'beam', 0, 0, w * 1.35, w * 0.46, alpha * 0.83)
-    const wing = perfect ? 0.49 : text === 'Good!' ? 0.39 : 0.47
-    for (const side of [-1, 1]) {
-      const pos = w * wing * side
-      const s = (perfect ? 86 : 57) * grow
-      if (motion) {
-        spin(g, 'popStar', pos, -12, s, s, 0.28 * side + 0.28 * wave(p), alpha)
-        pic(g, 'flare', pos - side * 26, -56 - 19 * wave(p), 48 * grow, 48 * grow, alpha)
-        pic(g, 'flare', pos + side * 14, 35 + 16 * wave(p), 32 * grow, 32 * grow, alpha)
-      } else pic(g, 'popStar', pos, -12, s, s, alpha)
-    }
+    y = layout.top + offset - (reduced ? 0 : 28 * ease(p))
+  if (!reduced && (perfect || text === 'Excellent!')) {
+    petals(g, x, y, p, perfect ? 252 : 208, 6 + quality * 3)
+    const a = wave(p)
+    const bx = x + w * (0.38 - 0.12 * p),
+      by = y - w * 0.11 - 27 * a
+    turn(g, 'butterfly', bx, by, 68 * a, 68 * a, -0.36 + Math.sin(p * 9) * 0.2, alpha)
   }
-  pic(g, text, 0, 0, w * (1 - stretch * 0.45), ((w * 166) / (small ? 432 : 672)) * (1 + stretch), alpha)
-  if (motion && !small) {
-    const shine = wave((age - 132) / 390)
-    pic(g, 'flare', w * (0.6 * clamp((age - 132) / 390) - 0.3), -w * 0.064, 61 * shine, 61 * shine, alpha)
+  pic(g, text, x, y, w, (w * 124) / 512, alpha)
+  if (chain > 1 && age > 55) {
+    const digits = String(chain),
+      s = reduced ? 1 : 0.85 + 0.15 * ease((age - 55) / 150)
+    const cy = y + w * 0.106 + 22
+    pic(g, 'chain', x, cy, 172 * s, 56 * s, alpha)
+    const step = Math.min(30, 45 / digits.length) * s
+    for (let i = 0; i < digits.length; i++)
+      pic(g, 'count' + digits[i], x + 46 * s + (i - (digits.length - 1) / 2) * step, cy, step, 37 * s, alpha)
   }
-  if (chain > 1 && age > 60) {
-    const k = motion ? back((age - 60) / 155) : 1
-    const y = perfect ? 78 : 64
-    pic(g, 'chain', 0, y, 186 * k, 74 * k, alpha)
-    const digits = String(chain)
-    const step = (39 * k) / digits.length
-    for (let j = 0; j < digits.length; j++)
-      pic(g, 'digit' + digits[j], 52 * k + (j - (digits.length - 1) / 2) * step, y, step, 54 * k, alpha)
-  }
-  g.restore()
 }

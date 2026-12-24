@@ -1,10 +1,14 @@
 import type { TileBatch } from './TileBatch'
 import { frames } from './Atlas'
+import { effectFrames } from './EffectAtlas'
 import { skinNames } from '../core/GameConfig'
 export type G = Laya.Graphics
 export const formatScore = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 export const layout = {
   movesX: 610,
+  get counterY() {
+    return this.head + 165
+  },
   top: 274,
   spool: 1024,
   tray: 1117,
@@ -48,35 +52,40 @@ export function label(
   return t
 }
 export const textures: Record<string, Laya.Texture> = {}
-// The classic faces are part of the initial menu. Decode the other atlas only
-// for saved outfits or on the first visit to the picker, and slice poses on demand.
-let outfits: Laya.Texture
-export async function loadOutfits() {
-  if (!outfits) {
-    const [atlas] = await loadImages(['faceSkins.png'])
-    outfits = atlas
-  }
+// Each optional sheet has five complete fabrics in six colours, followed by a
+// shadow and a highlight. TileBatch can then draw the entire move in one call.
+const sheets: Laya.Texture[] = []
+const fx = ['shadow', 'halo']
+export function skinFrame(skin: number, color: number) {
+  return 'fabric' + skin + '_' + color
 }
-export function skinFrame(skin: number, frame: number) {
-  const key = 'skin' + skin + '_' + frame
-  if (skin && !textures[key]) {
-    const strip = (skin - 1) * 6 + (frame % 6)
-    const pose = Math.floor(frame / 6)
-    textures[key] = Laya.Texture.createFromTexture(
-      outfits,
-      ((strip % 4) * 6 + pose) * 64,
-      Math.floor(strip / 4) * 64,
-      64,
-      64,
-    )
+export async function loadOutfits() {
+  if (sheets[1]) return
+  // Keep the existing asset paths so old Laya resource IDs continue to resolve.
+  const atlases = await loadImages(['impFaces.png', 'faceSkins.png'])
+  for (const [page, atlas] of atlases.entries()) {
+    const sheet = page + 1
+    sheets[sheet] = atlas
+    for (let i = 0; i < 32; i++) {
+      const key = i < 30 ? skinFrame(page * 5 + 1 + Math.floor(i / 6), i % 6) : fx[i - 30] + sheet
+      textures[key] = Laya.Texture.createFromTexture(
+        atlas,
+        (i % 8) * 100 + 2,
+        Math.floor(i / 8) * 100 + 2,
+        96,
+        96,
+      )
+    }
   }
-  return key
 }
 
-// Bind all poses together so the board, its flip, the tray and the effects share one skin.
+// Bind the same six textures to every draw path, including cropped stitches, previews and flips.
 export function useSkin(value: number) {
   const id = Number.isInteger(value) && value >= 0 && value < skinNames.length ? value : 0
-  for (let frame = 0; frame < 36; frame++) textures['imp' + frame] = textures[skinFrame(id, frame)]
+  const sheet = Math.ceil(id / 5)
+  textures.tileAtlas = sheets[sheet]
+  for (const key of fx) textures[key] = textures[key + sheet]
+  for (let color = 0; color < 6; color++) textures['b' + color] = textures[skinFrame(id, color)]
   return id
 }
 async function loadImages(names: string[]) {
@@ -96,20 +105,10 @@ export async function loadPlayArt() {
     'stage.png',
     'clear.png',
   ])
-  textures.chain = Laya.Texture.createFromTexture(clear, 0, 56, 120, 48)
-  textures['Yum!'] = Laya.Texture.createFromTexture(clear, 120, 0, 432, 166)
-  const words = ['Good!', 'Great!', 'Amazing!', 'Excellent!', 'Perfect!']
-  words.forEach(
-    (word, i) => (textures[word] = Laya.Texture.createFromTexture(clear, 0, (i + 1) * 166, 672, 166)),
-  )
-  textures.shock = Laya.Texture.createFromTexture(clear, 684, 2, 336, 336)
-  textures.beam = Laya.Texture.createFromTexture(clear, 686, 343, 332, 86)
-  textures.flare = Laya.Texture.createFromTexture(clear, 682, 436, 186, 186)
-  textures.popStar = Laya.Texture.createFromTexture(clear, 901, 436, 88, 88)
-  textures.tuft = Laya.Texture.createFromTexture(clear, 892, 531, 96, 86)
-  textures.curl = Laya.Texture.createFromTexture(clear, 688, 630, 148, 62)
-  textures.dash = Laya.Texture.createFromTexture(clear, 850, 644, 154, 42)
-  textures.rays = Laya.Texture.createFromTexture(clear, 688, 694, 328, 328)
+  for (const key in effectFrames) {
+    const [x, y, w, h] = effectFrames[key]
+    textures[key] = Laya.Texture.createFromTexture(clear, x, y, w, h)
+  }
   textures.fur = fur
   textures.strands = strands
   textures.stage = Laya.Texture.createFromTexture(stage, 0, 0, 512, 380)
@@ -137,36 +136,26 @@ export async function loadPlayArt() {
     )
 }
 export async function loadArt() {
-  const [atlas, board, cloth, panel, title, patches, faces, monster] = await loadImages([
+  const [atlas, board, cloth, panel, title, patches, tray] = await loadImages([
     'sprites.png',
     'board.png',
     'cloth.jpg',
     'panel.png',
     'title.png',
     'patches.png',
-    'impFaces.png',
     'monster.png',
   ])
-  for (let frame = 0; frame < 36; frame++) {
-    const color = frame % 6,
-      pose = Math.floor(frame / 6)
-    textures[skinFrame(0, frame)] = Laya.Texture.createFromTexture(faces, color * 96, pose * 96, 96, 96)
-  }
-  textures.pockets = Laya.Texture.createFromTexture(monster, 0, 0, 736, 196)
-  textures.eye = Laya.Texture.createFromTexture(monster, 0, 199, 160, 160)
-  textures.iris = Laya.Texture.createFromTexture(monster, 172, 225, 108, 108)
-  textures.frenzy = Laya.Texture.createFromTexture(monster, 282, 225, 108, 108)
-  textures.horn = Laya.Texture.createFromTexture(monster, 400, 205, 140, 150)
-  textures.sprites = atlas
+  textures.pockets = Laya.Texture.createFromTexture(tray, 0, 0, 736, 196)
+  textures.toolBase = Laya.Texture.createFromTexture(patches, 104, 425, 94, 86)
+  sheets[0] = atlas
   textures.title = title
   for (let i = 0; i < 4; i++)
     textures['patch' + i] = Laya.Texture.createFromTexture(patches, (i % 2) * 512, (i >> 1) * 140, 512, 140)
   for (let i = 0; i < 3; i++)
-    textures['badge' + i] = Laya.Texture.createFromTexture(patches, i * 144, 280, 144, 148)
+    textures['badge' + i] = Laya.Texture.createFromTexture(patches, i * 144, 280, 144, 144)
   textures.gear = Laya.Texture.createFromTexture(patches, 0, 424, 96, 88)
   for (let i = 0; i < 5; i++)
     textures['tool' + i] = Laya.Texture.createFromTexture(patches, 440 + i * 116, 280, 116, 116)
-  textures.bolt = Laya.Texture.createFromTexture(patches, 440, 396, 116, 116)
   textures.panel = panel
   textures.board = board
   textures.cloth = cloth
@@ -174,6 +163,8 @@ export async function loadArt() {
     const a = frames[key]
     textures[key] = Laya.Texture.createFromTexture(atlas, a[0], a[1], a[2], a[3])
   }
+  for (let color = 0; color < 6; color++) textures[skinFrame(0, color)] = textures['b' + color]
+  for (const key of fx) textures[key + '0'] = textures[key]
 }
 // The heart is only used after a loss. The atlas heart covers slow or failed loads.
 export function warmRevival() {
@@ -239,9 +230,9 @@ export function crop(
     e,
   ])
 }
-// The upper half of the home logo doubles as the mascot behind panel headers.
+// Leave the lower margin of the two-line logo behind the header ribbon.
 export function peek(g: G, bottom: number, size: number) {
-  crop(g, 'title', 375 - size / 2, bottom - size * 0.48, size, size, 0, 0, 1, 0.48)
+  pic(g, 'title', 375, bottom - size * 0.28, size * 0.83, size * 0.415)
 }
 export function block(g: G | TileBatch, c: number, x: number, y: number, w = 82, h = w, a = 1, shadow = 1) {
   if (shadow) pic(g, 'shadow', x + 1, y + 3 * shadow, w * 1.1, h * 1.1, a * 0.64)

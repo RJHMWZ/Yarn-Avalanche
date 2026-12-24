@@ -1,3 +1,4 @@
+import { hem, turn } from '../feedback/GardenMotion'
 import { campaign } from '../core/Campaign'
 import { lessons } from '../core/Levels'
 import { Config, clamp, wave } from '../core/GameConfig'
@@ -92,7 +93,7 @@ export class FirstExperienceController {
   get scripted() {
     return !!this.lesson
   }
-  private showCopies(g: G, progress: number, pulse: number) {
+  private showCopies(g: G, progress: number) {
     const u = progress * progress * (3 - 2 * progress)
     for (const { from, to } of this.copies) {
       const x = X(to),
@@ -109,10 +110,9 @@ export class FirstExperienceController {
         const tail = Math.min(u, 64 / Math.hypot(dx, dy), (1 - u) * 4)
         g.drawLine(px - dx * tail, py - dy * tail, px, py, '#91ffff', 5)
       }
-      pic(g, 'halo', px, py, 114, 114, 0.65 + pulse * 0.3, '#57ffff')
       if (u < 1) {
         pic(g, 'b' + this.lesson.board[to], px, py, 77, 77, 0.86)
-        pic(g, 'shine', px, py, 44)
+        g.drawRoundRect(px - 36, py - 36, 72, 72, 12, 12, 12, 12, null, '#8ffdec', 4)
       }
     }
   }
@@ -123,8 +123,7 @@ export class FirstExperienceController {
   private outline(g: G, x: number, y: number) {
     const w = 211,
       h = (132 * layout.trayHeight) / 196
-    g.drawRoundRect(x - w / 2, y - h / 2, w, h, 34, 34, 34, 34, null, '#ff9e22', 8)
-    g.drawRoundRect(x - w / 2, y - h / 2, w, h, 34, 34, 34, 34, null, '#fff6a2', 4)
+    hem(g, x - w / 2, y - h / 2, w, h, 33)
   }
   private showLesson(
     base: G,
@@ -167,40 +166,31 @@ export class FirstExperienceController {
         base.drawRoundRect(x, y, w, h, 12, 12, 12, 12, '#ffdb661a', '#ffdf7b', 3)
       for (const row of this.lesson.hit.rows) highlight(47, layout.top + row * 82, 656, 82)
       for (const col of this.lesson.hit.cols) highlight(47 + col * 82, layout.top, 82, 656)
-      if (fixedCopies) this.showCopies(base, 0, pulse)
+      if (fixedCopies) this.showCopies(base, 0)
       if (fixedSlot) this.outline(base, sx, sy)
     }
-    if (arrived) tension(overlay, this.lesson.hit, reduced ? 180 : t - landedAt)
-    if (copies && !fixedCopies) this.showCopies(g, copy, pulse)
-    if (arrived) {
-      for (const i of this.lesson.hit.cells) {
-        pic(g, 'halo', X(i), Y(i), 99, 99, 0.46, '#ffdb66')
-        pic(g, 'shine', X(i) - 23, Y(i) - 23, 15 + pulse * 12)
-      }
-    }
+    if (arrived) tension(overlay, this.lesson.hit, t - landedAt, reduced)
+    if (copies && !fixedCopies) this.showCopies(g, copy)
     if (dragging) return
     if (!fixedSlot) this.outline(g, sx, sy)
     const dx = cx - sx,
       dy = cy - sy,
       distance = Math.hypot(dx, dy)
     const angle = Math.atan2(dx, -dy)
-    // The path leads to the piece centre. The finger finishes below it just like an actual drag.
-    g.save()
-    g.translate(sx, sy)
-    g.rotate(angle)
-    for (let d = 88; d < distance - 50; d += 24) {
-      const r = 4 + 2 * Math.sin(d / 43 - t / 115)
-      g.drawCircle(0, -d, r + 2, '#512152')
-      g.drawCircle(0, -d, r, '#fff4ac')
+    // Follow the actual drag path. Fade the route once the copy has landed.
+    if (!arrived || reduced) {
+      g.save()
+      g.translate(sx, sy)
+      g.rotate(angle)
+      const tip = distance * (reduced ? 0.53 : 0.42 + 0.14 * pulse)
+      for (let d = 85; d < distance - 45; d += 25) {
+        turn(g, 'stitch', 0, -d, 18, 8, -Math.PI / 2)
+      }
+      const path = [-16, 8, 0, -7, 16, 8]
+      g.drawLines(0, -tip, path, '#a36324', 14)
+      g.drawLines(0, -tip, path, '#ffea8e', 8)
+      g.restore()
     }
-    const tip = distance * (0.43 + 0.11 * pulse)
-    // Gold follows the finger. Teal marks the landing edge during a fall.
-    for (const y of [-tip, -tip + 22]) {
-      const points = [-16, 7, 0, -7, 16, 7]
-      g.drawLines(0, y, points, '#512152', 13)
-      g.drawLines(0, y, points, '#ffef9c', 7)
-    }
-    g.restore()
     const px = sx + dx * f,
       py = sy + dy * f
     if (f > 0 && t < mirrorEnd) {
@@ -211,10 +201,18 @@ export class FirstExperienceController {
       overlay.restore()
     }
     const tap = reduced ? 0 : wave(t / 395)
-    if (tap > 0.01) overlay.drawCircle(sx, sy, 22 + tap * 35, null, '#fff5b0', 6)
+    if (tap > 0.01) pic(overlay, 'hoop', sx, sy, 66 + 68 * tap, 66 + 68 * tap, tap)
     const scale = 1 - tap * 0.18
     const alpha = reduced ? 1 : clamp(t / 105) * clamp((1770 - t) / 240)
-    pic(overlay, 'hand', px + 20, py + 44 + Config.anim.lift * f, 118 * scale, 138 * scale, alpha)
+    pic(
+      overlay,
+      'glove',
+      px + 11 * scale,
+      py + 53 * scale + Config.anim.lift * f,
+      126 * scale,
+      126 * scale,
+      alpha,
+    )
   }
   draw(base: G, g: G, overlay: G, piece: Piece, dt: number, reduced: boolean, dragging: boolean) {
     if (!this.target || !this.lesson || !piece) return 0
@@ -229,18 +227,7 @@ export class FirstExperienceController {
       cy = top + height / 2
     const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.cos(this.time / 205)
     this.showLesson(base, g, overlay, piece, cx, cy, pulse, reduced, dragging)
-    {
-      // Trace the four corners of the first hole, keeping the lesson hand above the light.
-      const t = reduced ? 0 : this.time * 0.004
-      for (let j = 0; j < 4; j++) {
-        const x = left + (j === 1 || j === 2 ? width : 0),
-          y = top + (j >= 2 ? height : 0)
-        const s = reduced ? 36 : 36 + 19 * Math.cos(t - (j * Math.PI) / 2)
-        pic(g, 'flare', x, y, s)
-      }
-      g.drawRoundRect(left, top, width, height, 9, 9, 9, 9, null, '#ffbc25', 5)
-    }
-    pic(g, 'halo', cx, cy, width + 76, height + 76, 0.28 + 0.27 * pulse, Config.colors[piece.color])
+    hem(g, left, top, width, height, 13)
     for (const i of shape.offsets)
       pic(
         g,
@@ -252,15 +239,14 @@ export class FirstExperienceController {
         0.18 + 0.15 * pulse,
       )
     // Crop the stitch strip without stretching the spacing for different shapes.
-    crop(g, 'guide', left, top - 4, 656, 8, 0, 0, width / 656, 1)
-    crop(g, 'guide', left, top + height - 4, 656, 8, 0, 0, width / 656, 1)
+    crop(g, 'sewnLine', left, top - 4, 656, 8, 0, 0, width / 656, 1)
+    crop(g, 'sewnLine', left, top + height - 4, 656, 8, 0, 0, width / 656, 1)
     g.save()
     g.translate(left, top)
     g.rotate(Math.PI / 2)
-    crop(g, 'guide', 0, -4, 656, 8, 0, 0, height / 656, 1)
-    crop(g, 'guide', 0, -width - 4, 656, 8, 0, 0, height / 656, 1)
+    crop(g, 'sewnLine', 0, -4, 656, 8, 0, 0, height / 656, 1)
+    crop(g, 'sewnLine', 0, -width - 4, 656, 8, 0, 0, height / 656, 1)
     g.restore()
-    pic(g, 'shine', left + width, top, 25 + pulse * 17)
     if (dragging) return 0
     return 0.55 + 0.45 * pulse
   }

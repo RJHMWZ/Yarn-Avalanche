@@ -1,3 +1,5 @@
+import { textures } from './Art'
+
 // Tile shadows, yarn and highlights share one atlas. Keep their original paint
 // order, including the interleaved highlights and partially unravelled stitches.
 const capacity = 64 * 6
@@ -16,7 +18,7 @@ export class TileBatch {
   private views: Mesh[] = []
   private count = 0
 
-  constructor(private atlas: Laya.Texture) {
+  constructor() {
     for (let i = 0; i < capacity; i++) {
       const v = i * 4
       this.indices.set([v, v + 1, v + 2, v, v + 2, v + 3], 6 * i)
@@ -61,7 +63,7 @@ export class TileBatch {
         rgba: this.rgba.subarray(0, n * 16),
         indices: this.indices.subarray(0, n * 6),
       })
-    const cmd = g.drawTriangles(this.atlas, 0, 0, view.xy, view.uv, view.indices)
+    const cmd = g.drawTriangles(textures.tileAtlas, 0, 0, view.xy, view.uv, view.indices)
     cmd.colors = view.rgba
     this.count = 0
   }

@@ -1,47 +1,300 @@
 {
   "schema_version": 1,
+  "theme": "晴空编织花园",
   "art_direction_brief": "../../README.md",
+  "notes": "Original 2D artwork. Yarn Sort was used for visual observation in an emulator only. No image files extracted from the reference app. Legacy asset keys remain stable.",
   "assets": [
     {
-      "id": "monster-boosters",
-      "role": "Shuffle, scissors, undo, moves, yarn bomb and flying lightning in the shared UI atlas",
-      "path": "assets/resources/yarn/patches.png",
-      "technical": {"dimensions":"1024x512","frames":6,"cell":"116x116","alpha":true,"anchor":"center","frames_defined_in":"src/ui/Art.ts"},
-      "source": {
-        "kind":"generated",
-        "url_or_tool":"OpenAI imagegen",
-        "prompt_or_source_record":"tools/art/boosters.png, original 3x2 sheet of six plush power-ups with googly eyes, yarn, bold symbols and cream edging.",
-        "processing":"tools/collection.cjs slices, resizes and packs all six into the existing patch atlas. The green monster mouth holds a live text label.",
-        "license":"Generated for this project. No third-party asset pack used for these icons."
+      "id": "garden-home",
+      "role": "Home illustration with a kitten, basket and garden",
+      "path": "assets/resources/yarn/cloth.jpg",
+      "technical": {
+        "dimensions": "750x1500",
+        "alpha": false,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
       },
-      "verification": {"native_scale_reviewed":true,"in_engine_reviewed":true,"technical_checks_passed":true,"device":"Chrome LayaAir preview, TT hardware untested"}
-    },
-    {
-      "id": "plush-monsters",
-      "role": "Knitting goals, results and leaderboard avatars ordered by level",
-      "path": "assets/resources/yarn/toys.png",
-      "technical": {"dimensions":"2000x1000","frames":50,"cell":"200x200","columns":10,"alpha":true,"anchor":"center"},
       "source": {
         "kind": "generated",
         "url_or_tool": "OpenAI imagegen",
-        "prompt_or_source_record": "tools/art/toys1.png and tools/art/toys2.png, two 5x5 transparent sheets of original goofy front-facing knitted wool monsters with asymmetrical eyes, crooked fangs, striped horns, tongues and unique silhouettes.",
-        "processing": "tools/collection.cjs isolates, trims alpha and packs the cutouts. tools/trace-patterns.cjs traces the silhouettes, yarn swatches and needle turns.",
-        "license": "Generated for this project. No third-party asset pack used for these characters."
-      },
-      "verification": {"native_scale_reviewed":true,"in_engine_reviewed":true,"technical_checks_passed":true,"device":"Chrome LayaAir preview, TT hardware untested"}
+        "inputs": [
+          "tools/art/cloth.png"
+        ],
+        "prompt_or_source_record": "Use case: illustration-story. A production-quality full-bleed mobile game HOME background illustration asset ONLY, tall vertical portrait exact 1:2 (width half height). Absolutely NO UI, text, icons, words, frames or buttons. Original lush but very clean 2D hand-painted casual puzzle game key art, polished cartoon storybook illustration. SUNNY KNITTING GARDEN. Upper 35 percent is clear saturated cerulean summer sky fading toward light cyan with two fluffy white clouds at the edges ONLY, lots of clean sky room top center for later title. At the central height of the image lies a darling mischievous light ginger and white tabby kitten with large warm dark teal eyes, pink ears and nose, white muzzle and paws, mint ribbon bow around neck, lying on a pink and ivory gingham picnic rug, with one paw batting at a gorgeous chunky hot-pink ball of yarn, a curving loose pink thread looping on the blanket. A small honey-woven wicker craft basket overflowing with turquoise, golden yellow and lilac yarn balls and two wooden knitting needles is on the right of the kitten. The kitten is the STAR, very charming lively pose. Group the kitten, basket, yarn as one bold clear silhouette, occupying the central 80% width, between 35% and 65% of image height, kitten face around 47% height. Little countryside cottage with salmon roofs and tiny garden flowers in distance, pale mint rolling hills behind. The lower 31% is a peaceful sunny soft spring-green lawn with a few little white daisies framing only the left and right edges, plenty of calm uncluttered grass in bottom center for later buttons. Vivid joyful, soft warm sunlight, bright distinct colors, gentle hand-drawn tapered colored outlines, simple appealing shape language with detailed textile stitches, soft painted cel shading, soft atmospheric perspective, highly legible at phone size. Original 2D illustration, no 3D models, no CG render, no humans, no monsters, no writing or watermark anywhere.",
+        "build": "tools/garden.cjs",
+        "processing": "Full-frame portrait JPEG, centered cover in game.",
+        "license": "Generated for this project with OpenAI imagegen."
+      }
     },
     {
-      "id": "monster-awards",
-      "role": "Curtains, rows, metallic podiums, crown, winged banner, chevrons and rank lettering",
-      "path": "assets/resources/yarn/stage.png",
-      "technical": {"dimensions":"512x1024","frames":24,"alpha":true,"anchor":"center","frames_defined_in":"src/ui/Art.ts"},
-      "source": {
-        "kind":"authored",
-        "url_or_tool":"tools/stage.cjs",
-        "processing":"Canvas paths with gradients, packed offline to palette PNG",
-        "license":"Original project artwork, no external sprites."
+      "id": "garden-title",
+      "role": "Two-line Yarn Avalanche wordmark for home and menus",
+      "path": "assets/resources/yarn/title.png",
+      "technical": {
+        "dimensions": "720x360",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
       },
-      "verification": {"native_scale_reviewed":true,"in_engine_reviewed":true,"technical_checks_passed":true,"device":"Chrome LayaAir preview, TT hardware untested"}
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "OpenAI imagegen",
+        "inputs": [
+          "tools/art/title.png"
+        ],
+        "prompt_or_source_record": "Use case: stylized-concept. Create a standalone TWO LINE outlined wordmark logo asset for a cheerful 2D mobile puzzle game on a truly transparent background. Wide landscape aspect 2:1. The ONLY text says exactly \"Yarn\" on line 1, and exactly \"Avalanche\" on line 2. Very legible, happy, professionally hand-lettered chunky rounded friendly lettering, slightly arched dynamic baseline, NO excessive tilt. \"Yarn\" in rich warm sunflower yellow with orange lower edges, \"Avalanche\" in creamy white with icy pale sky blue lower edges. Distinct thick, connected dark cobalt blue outlines and a narrow outer warm ivory keyline all around the whole logo. Short soft blue offset shadow. At top left of Yarn put a cheerful little coral pink ball of wool with two short honey-colored knitting needles through it and a curling end. To right a small knitted golden daisy with tiny green leaf. Playful, simple, original polished flat 2D cartoon, a few stitch marks as accents. NOT realistic, NO 3D model, NO characters, no faces, no scenery, no banner or panel, no watermark. Trimmed, fully visible, isolated on transparent.",
+        "build": "tools/collection.cjs",
+        "processing": "Full wordmark, preserved transparency.",
+        "license": "Generated for this project with OpenAI imagegen."
+      }
+    },
+    {
+      "id": "garden-collection",
+      "role": "Level targets, knitting silhouettes, completed designs and rank avatars",
+      "path": "assets/resources/yarn/toys.png",
+      "technical": {
+        "dimensions": "2000x1000",
+        "frames": 50,
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "OpenAI imagegen",
+        "inputs": [
+          "tools/art/toys1.png",
+          "tools/art/toys2.png"
+        ],
+        "prompt_or_source_record": [
+          "Use case: stylized-concept. A SQUARE production 2D game sprite sheet. Exactly 25 separate colorful icons arranged precisely in a 5 column by 5 row PERFECT REGULAR GRID. Transparent background with true alpha. NO tile backgrounds, frames, grid lines, text, labels, drop shadows, particles, clouds or decorations between them. Each icon is ONE fully connected, isolated embroidered applique patch with thick yarn outline in its own color. Each is centered in its own 20% x 20% square, all same size, filling 82% of the square, with conspicuous empty transparent gutters so no touching. Straight-on orthographic front view. The style is high-quality cheerful 2D casual game art of handmade KNITTED APPLIQUE PATCHES: bold simple silhouettes, vibrant candy colors, clearly visible short parallel V shaped knit stitches INSIDE each shape, soft highlights on the strands and stitched cord borders, charming little oval bead eyes on animals only, minimal facial features, small rosy cheeks. No plastic, no monster features, no CGI, no black outlines, no white sticker border. No disconnected parts. Must have five full rows of 5 little knitted patches, including the complete bottom row, centered in their cells. Only the following items, one per cell, from left to right:\nRow 1: a smiling orange tabby kitten with mint bow; pink daisy with yellow center; turquoise and yellow striped hot air balloon; plump white bunny with coral ears; bright red strawberry with green leaves.\nRow 2: little yellow duckling; ice cream cone with pink scoop; yellow and black honeybee; ripe peach; tan puppy with floppy ears.\nRow 3: turquoise whale; coral butterfly; cheerful sunflower; blue watering can with daisy emblem; orange striped clownfish.\nRow 4: red toadstool with white spots; lime green frog; pink cupcake with cherry; white lamb; cherry red apple.\nRow 5: brown teddy bear; lavender snail; pair of red cherries joined by stems; pink teapot with a heart; rainbow arch with two clouds.",
+          "Use case: stylized-concept. A SQUARE production 2D game sprite sheet. Exactly 25 separate colorful icons arranged precisely in a 5 column by 5 row PERFECT REGULAR GRID. Transparent background with true alpha. NO tile backgrounds, frames, grid lines, text, labels, drop shadows, particles, clouds or decorations between them. Each icon is ONE fully connected, isolated embroidered applique patch with thick yarn outline in its own color. Each is centered in its own 20% x 20% square, all same size, filling 82% of the square, with conspicuous empty transparent gutters so no touching. Straight-on orthographic front view. The style is high-quality cheerful 2D casual game art of handmade KNITTED APPLIQUE PATCHES: bold simple silhouettes, vibrant candy colors, clearly visible short parallel V shaped knit stitches INSIDE each shape, soft highlights on the strands and stitched cord borders, charming little oval bead eyes on animals only, minimal facial features, small rosy cheeks. No plastic, no monster features, no CGI, no black outlines, no white sticker border. No disconnected parts. Must have five full rows of 5 little knitted patches, including the complete bottom row, centered in their cells. Only the following items, one per cell, from left to right:\nRow 1: small red fox with a white bib; yellow tulip; plump black and white panda; orange pumpkin; sky-blue songbird.\nRow 2: pink flamingo; green turtle with a patterned shell; lavender bow; little yellow sun with knitted rays; purple bunch of grapes.\nRow 3: brown squirrel with big tail; pink sailboat; cheerful ladybug; mint green tea cup on saucer; blue penguin with yellow scarf.\nRow 4: red-roof cream cottage; calico kitten; golden pineapple; blue snowflake mitten; rosy pink piglet.\nRow 5: white swan; pink and white striped beach umbrella; brown owl; orange carrot with bright green top; smiling five-point star with horizontal stripes of golden yellow, coral, mint and blue.\nUse the uploaded icon sheet as a style reference ONLY. Replace all 25 objects. All gutters must be pure transparent pixels."
+        ],
+        "build": "tools/collection.cjs",
+        "processing": "Two 5 by 5 generated source sheets. Second uses the first as a style reference. Isolate connected cutouts at each source alpha level, center within 200 px cells, bake contours, needle turns and 54 color samples per design. Mesh and sprite share registration.",
+        "license": "Generated for this project with OpenAI imagegen."
+      }
+    },
+    {
+      "id": "garden-sky",
+      "role": "Sky and clouds behind the board",
+      "path": "assets/resources/yarn/fur.jpg",
+      "technical": {
+        "dimensions": "750x1500",
+        "alpha": false,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "tools/garden.cjs",
+        "prompt_or_source_record": "tools/garden.cjs",
+        "build": "tools/garden.cjs",
+        "processing": "Baked vertical gradient, clouds and sparkles.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-board",
+      "role": "8 by 8 denim playing surface",
+      "path": "assets/resources/yarn/board.png",
+      "technical": {
+        "dimensions": "736x736",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "tools/garden.cjs",
+        "prompt_or_source_record": "tools/garden.cjs",
+        "build": "tools/garden.cjs",
+        "processing": "82 px pitch with a 40 px inset, stitched rim.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-tray",
+      "role": "Three hand slots",
+      "path": "assets/resources/yarn/monster.png",
+      "technical": {
+        "dimensions": "736x196",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "tools/garden.cjs",
+        "prompt_or_source_record": "tools/garden.cjs",
+        "build": "tools/garden.cjs",
+        "processing": "Three 212 by 132 wells with centers at x = 138, 368, 598 and y = 93. Legacy resource name retained.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-paper",
+      "role": "Cream menus with a gold and blue seam",
+      "path": "assets/resources/yarn/panel.png",
+      "technical": {
+        "dimensions": "624x794",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "tools/garden.cjs",
+        "prompt_or_source_record": "tools/garden.cjs",
+        "build": "tools/garden.cjs",
+        "processing": "Vector paths rasterized offline.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-tools",
+      "role": "Action buttons, gear, badges and tools",
+      "path": "assets/resources/yarn/patches.png",
+      "technical": {
+        "dimensions": "1024x512",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "imagegen and authored",
+        "url_or_tool": "image_gen, tools/garden-props.cjs, tools/garden.cjs",
+        "prompt_or_source_record": "garden_effect_art",
+        "build": "tools/garden.cjs",
+        "processing": "Pack stitched action icons into the five 116 px cells. Moves uses live text. See tools/art/boosters.png for the high-resolution symbols.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-fabrics-1",
+      "role": "Wrap, basket, cable, ribbed and quilt",
+      "path": "assets/resources/yarn/impFaces.png",
+      "technical": {
+        "dimensions": "800x400",
+        "frames": 32,
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts",
+        "cell": "100x100",
+        "inner": "96x96"
+      },
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "OpenAI imagegen",
+        "inputs": [
+          "tools/art/fabrics.png",
+          "assets/resources/yarn/sprites.png"
+        ],
+        "prompt_or_source_record": "fabric_source",
+        "build": "tools/face-skins.cjs",
+        "processing": "Pack five full-surface fabrics in six yarn colours with two pixels of padding. Last two cells share the game's shadow and halo for batched draws.",
+        "license": "Generated for this project with OpenAI imagegen and project-authored sprites."
+      }
+    },
+    {
+      "id": "garden-fabrics-2",
+      "role": "Fleece, shell, denim, zigzag and velvet",
+      "path": "assets/resources/yarn/faceSkins.png",
+      "technical": {
+        "dimensions": "800x400",
+        "frames": 32,
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts",
+        "cell": "100x100",
+        "inner": "96x96"
+      },
+      "source": {
+        "kind": "generated",
+        "url_or_tool": "OpenAI imagegen",
+        "inputs": [
+          "tools/art/fabrics.png",
+          "assets/resources/yarn/sprites.png"
+        ],
+        "prompt_or_source_record": "fabric_source",
+        "build": "tools/face-skins.cjs",
+        "processing": "Pack five full-surface fabrics in six yarn colours with two pixels of padding. Last two cells share the game's shadow and halo for batched draws.",
+        "license": "Generated for this project with OpenAI imagegen and project-authored sprites."
+      }
+    },
+    {
+      "id": "garden-awards",
+      "role": "Garden sky, podiums, ranks, medals and rows",
+      "path": "assets/resources/yarn/stage.png",
+      "technical": {
+        "dimensions": "512x1024",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/EffectAtlas.ts"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "tools/stage.cjs",
+        "prompt_or_source_record": "tools/stage.cjs",
+        "build": "tools/stage.cjs",
+        "processing": "Original project awards with new sky, floor and colors.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-clear",
+      "role": "Clear feedback and particles",
+      "path": "assets/resources/yarn/clear.png",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Art.ts"
+      },
+      "source": {
+        "kind": "imagegen and authored",
+        "url_or_tool": "image_gen, tools/garden-props.cjs, tools/clear-art.cjs",
+        "prompt_or_source_record": "garden_effect_art",
+        "build": "tools/clear-art.cjs",
+        "processing": "Pack the props, movement arrows, threads, chain digits and six stitched praise ribbons into a shared atlas.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
+    },
+    {
+      "id": "garden-gameplay",
+      "role": "Knitted blocks, spools, pause button, yarn, guides and tools",
+      "path": "assets/resources/yarn/sprites.png",
+      "technical": {
+        "dimensions": "1024x317",
+        "alpha": true,
+        "anchor": "center",
+        "frames_defined_in": "src/ui/Atlas.ts"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "tools/art.cjs",
+        "inputs": [
+          "tools/art/yarn.png"
+        ],
+        "prompt_or_source_record": "tools/art.cjs",
+        "build": "tools/art.cjs",
+        "processing": "Existing project yarn artwork and a new blue pause button. See src/ui/Atlas.ts.",
+        "license": "Project artwork and original UI paths. No third-party game sprites added."
+      }
     }
-  ]
+  ],
+  "fabric_source": {
+    "path": "tools/art/fabrics.png",
+    "tool": "OpenAI imagegen",
+    "prompt": "Create a production asset atlas for a top-quality cozy 2D mobile yarn puzzle game. A wide LANDSCAPE sheet, 4:3 aspect, EXACTLY FOUR columns by THREE rows of TWELVE individual isolated textile game tile cutouts in an evenly spaced rigid grid. Each of the twelve is a perfectly upright SQUARE plump yarn block, softly rounded corners (14% radius), straight-on 2D front view, flat outline silhouette, no perspective, identical size and spacing, no rotations. Each fills 84 percent of its square cell, centered in it with clear TRANSPARENT GUTTERS all around every item. Actual transparent background. No floor, no cast shadows around the blocks. No text, letters, logos, icons, faces, centered badges, buttons, pictures, bows, motifs, knots, charms, decorations or extra items. \nART DIRECTION: exactly the same solid rich vivid turquoise BLUE yarn on EVERY tile. A very bold and identifiable DIFFERENT full-surface weave on each, across the ENTIRE square. Big strokes, chunky plied soft yarn, smooth plump toy-like stitches with bright reflected sky highlights on top left of strands and rich navy blue crevices, extremely tactile, clean premade game sprites. Use edge lighting to show the tile is puffy with a slightly darker blue lower edge. No other colors, no stripes in different colors. We must be able to recognize these different surface treatments at 42 pixels wide, so use huge, bold simple stitches, little micro-detail. Think cute tactile dense hand knitted swatches. Equal surface value and size on all twelve.\nRow ONE from left: (1) Wide diagonal wrap, four thick parallel plush diagonal wool wraps from lower left to upper right. (2) oversized woven BASKET WEAVE, three by three checker weave of broad interlacing fabric strips going over and under. (3) fluffy POMPOM BOBBLE knit, a tidy array of three by three big smooth raised round fuzzy yarn puffs. (4) TWO chunky vertical braided sweater cables running the full height side by side.\nRow TWO from left: (1) very clear HORIZONTAL ribs, four stacked horizontal tubes of fuzzy cord. (2) quilted velvet cushion cloth in large soft padded diamonds with neat diagonal seams, same blue all over. (3) oversized crochet granny square made of three concentric rounded-square ridges of dense knotted wool. (4) lush fuzzy long silky eyelash fleece fur like the blue fur of a plush toy, only fur, just a fluffy square.\nRow THREE from left: (1) chunky crochet scallop shell stitch, three overlapping rows of large round arches like scales. (2) fine but bold, simple denim woven cotton cloth with a tailored matching blue blanket stitch seam around the entire perimeter. (3) sharp horizontal herringbone CHEVRON rows like repeating ridged zig-zags all over the face, three rows tall. (4) soft corduroy with five straight VERTICAL rounded ribs, a chenille velvet feel.\nThese must be a precise regular FOUR across by THREE down catalog on transparent. No sideways or rotated tiles, no foreshortening, each tile is a true SQUARE.",
+    "selection": "Use cells 1, 2, 4, 5, 6, 8, 9, 10, 11 and 12 of the 4 by 3 source sheet. The original V knit stays in sprites.png."
+  },
+  "garden_effect_art": {
+    "path": "tools/art/garden-fx.png",
+    "prompt": "Draw a polished SPRITE ASSET SHEET for an original bright hand-crafted 2D mobile yarn puzzle game about knitting in a sunny cottage garden. Landscape format 4:3, exactly 4 columns x 3 rows. Every cell holds one complete large, isolated, centered cutout. A regular grid of TWELVE equal square cells with generous transparent padding on all sides, true clear transparent background, absolutely no grid lines, no cast shadows, no text, letters, or numbers. NOTHING TOUCHING. Each object fits within the middle 80 percent of its own cell. Vivid game-illustration finish, soft dimensional hand-painted cartoon highlights from top left, clean saturated colors with soft warm dark colored outlines, crisp plump shapes. Subtle handcrafted fine fiber detail. Readable large simplified silhouettes at thumbnail size. NOT photorealistic. No faces, no eyes or characters. No UI backplates or labels. \nTOP ROW four separate sprites from left to right:\n1 A beautiful front-facing white DAISY with eight rounded white petals and a large sunny yellow textured pollen center. No leaves on this flower.\n2 A PAIR of spring-green stitched felt leaves connected together at one end, one lighter green, one emerald green, with simple embroidered vein detail. Nothing else.\n3 A low wide golden woven straw basket holding three bright pink, teal and golden yellow yarn balls, a couple of wooden knitting needles sticking out of it. No tall handle.\n4 A little golden yellow butterfly with spread wings in a perfectly symmetrical front view, orange edges, little white wing highlights and curved antennae, no exterior trail.\nMIDDLE ROW four separate TOOL ICONS from left to right. Simple bold action symbols:\n1 Two thick SHUFFLE arrows crossing once in the middle and pointing RIGHT, one sky-blue and the other grass green, like plump stitched cloth ribbons.\n2 A single pair of open shiny silver embroidery scissors with chunky red and coral round handles at the BOTTOM, two pointed silver blades facing up at the TOP, one gold screw.\n3 A single bold violet-purple curved UNDO arrow pointing to the left. Like a raised fabric applique with a few pale stitched dashes at edge. No backing.\n4 A plump green felt heart, vibrant spring green, light little stitched dashes around its edges. Perfectly clean solid empty green area in center where we will put our own type. Absolutely NO marks in center.\nBOTTOM ROW four separate sprites from left to right:\n1 A plump coral PINK BALL of YARN with two short gold-tipped wooden knitting needles poking from the top making a V. No trailing string. Rich wool texture.\n2 A clear friendly white cartoon gloved cursor hand pointing straight UP, one long index finger extended pointing vertically at top center, all other fingers curled to the right, thumb on left, mint-green knitted cuff around wrist at bottom. Clean dark blue outer line. Bright chunky 2D UI hand icon.\n3 A single thick short fabric ARROW pointing UP in bright aqua turquoise, broad triangular arrowhead, short wide shaft. Border of ivory stitching and navy-blue outer line. Front view, symmetrical, pointing straight up.\n4 A single chunky WOODEN THREAD SPOOL upright on its end wrapped in beautiful purple yarn. A little loose yarn across the spool. No external string.\nPerfectly aligned 4 across by 3 down. Each image appears exactly once all on transparent.",
+    "build": [
+      "node tools/garden.cjs",
+      "node tools/clear-art.cjs"
+    ]
+  }
 }

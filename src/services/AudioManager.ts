@@ -1,4 +1,4 @@
-import { Config, skinNames } from '../core/GameConfig'
+import { Config, skinSounds } from '../core/GameConfig'
 import { runtimeAPI } from './Runtime'
 const key = 'YarnAvalanche.v1'
 function freshData() {
@@ -58,7 +58,7 @@ const recordingGain: Record<string, number> = {
 }
 const variations = new Set(['Pickup', 'Snap', 'Place', 'Invalid', 'Bounce', 'Knit'])
 function tileClip(skin: number, cue: 'Place' | 'Twins' | 'Clear') {
-  if (skin) return skinNames[skin] + cue
+  if (skin) return skinSounds[skin] + cue
   return cue === 'Clear' ? 'Unravel' : cue
 }
 

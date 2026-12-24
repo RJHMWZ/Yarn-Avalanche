@@ -1,7 +1,7 @@
+import { turn, hem } from './GardenMotion'
 import type { Round } from '../board/CascadeSystem'
 import { clamp, wave, Config, ease } from '../core/GameConfig'
 import { block, crop, G, layout, pic, X, Y } from '../ui/Art'
-import { heads, imp } from '../ui/ImpFaces'
 import { toolX } from '../ui/ToolBar'
 import type { FeedbackSystem } from './FeedbackSystem'
 
@@ -22,35 +22,8 @@ function scissors(g: G, x: number, y: number, angle: number, opening: number, si
   for (const side of [1, -1]) {
     g.save()
     g.scale(1, side)
-    g.rotate(opening)
-    g.drawPoly(
-      0,
-      0,
-      [-39, -19, -7, -10, 17, -7, 78, 0, 57, 9, 7, 11, -18, 6, -42, -7],
-      '#6892a6',
-      '#55342c',
-      3,
-    )
-    g.drawPoly(0, 0, [0, -8, 17, -6, 76, 0, 57, 5, 3, 6], '#c2e6ed')
-    g.drawPoly(0, 0, [12, 1, 75, 0, 57, 6, 12, 8], '#fffdf1')
-    g.drawLine(-32, -12, -7, -1, '#ffbd47', 9)
-    g.drawLine(-30, -15, -8, -4, '#ffe99a', 3)
-    // The two handles are the eyes of the red scissor monster.
-    g.drawCircle(-48, -22, 27, '#fd353e', '#2f063b', 4)
-    g.drawCircle(-48, -22, 24, null, '#ff9984', 3)
-    for (let j = 0; j < 10; j++) {
-      const a = (j * Math.PI) / 5
-      g.drawLine(
-        -48 + 23 * Math.cos(a),
-        -22 + 23 * Math.sin(a),
-        -48 + 23 * Math.cos(a + 0.27),
-        -22 + 23 * Math.sin(a + 0.27),
-        '#ffe3ae',
-        2,
-      )
-    }
-    pic(g, 'eye', -48, -22, 41)
-    pic(g, 'frenzy', -42, -22 + opening * 12, 21)
+    g.rotate(opening - 0.44)
+    pic(g, 'scissorArm', 0, 0, 182)
     g.restore()
   }
   g.drawCircle(0, 0, 12, '#a85b26', '#522e22', 2)
@@ -96,17 +69,11 @@ export function cutFabric(g: G, r: Round, t: number, prev: number, fx: FeedbackS
     const c = r.board[i]
     if (c >= 0 && i >> 3 !== row) {
       block(g, c, X(i), Y(i), 82, 82, 1 - 0.42 * focus)
-      if (heads(r.board).indexOf(i) >= 0) imp(g, c, X(i), Y(i), 72)
     }
   }
   g.save()
   g.alpha(focus)
-  g.drawRect(47, y - 41, 656, 82, 'rgba(255,195,72,0.18)')
-  for (const s of [-1, 1]) {
-    g.drawLine(47, y + s * 42, 703, y + s * 42, '#7e4829', 5)
-    for (let j = 0; j < 32; j++)
-      g.drawLine(52 + j * 20.5, y + s * 42, 64 + j * 20.5, y + s * 42, '#ffe7a1', 3)
-  }
+  hem(g, 47, y - 40, 656, 80, 14)
   g.restore()
   for (const i of r.hit.cells) {
     const c = r.board[i],
@@ -116,7 +83,6 @@ export function cutFabric(g: G, r: Round, t: number, prev: number, fx: FeedbackS
     if (age < 0) {
       const puff = wave((age + 148) / 148)
       block(g, c, x, y, 82 + 6 * puff, 82 - 9 * puff)
-      if (heads(r.board).indexOf(i) >= 0) imp(g, c, x, y, 72, 4)
     } else {
       if (prev < at) {
         fx.burst(x, y, c, 9, 0)
@@ -150,25 +116,24 @@ export function drawScissors(g: G, row: number, t: number, reduced: boolean) {
       g.drawLine(sx, y - 1, sx + 12, y - 1, '#fff5c1', 3)
     }
   }
-  pic(g, 'halo', blade, y, 190, 124, arrive * (1 - exit) * 0.8, '#ffd75b')
   scissors(
     g,
     x,
     cy,
-    -1.1 * (1 - flight) - 0.48 * exit,
-    0.02 + 0.38 * beat,
+    reduced ? 0 : -1.1 * (1 - flight) - 0.48 * exit,
+    0.085 + (reduced ? 0.18 : 0.37) * beat,
     (0.62 + 0.38 * arrive + 0.14 * wave(flight)) * (1 - exit * exit),
   )
   const flash = (1 - beat) ** 3 * (1 - exit)
-  pic(g, 'shine', x + 47, cy, 69 * flash)
+  pic(g, 'flare', x + 47, cy, 35 * flash)
   if (!reduced && pass > 0 && pass < 1) {
-    // A pair of little sparks shoots out each time the blades clap shut.
+    // Thread clippings follow each snip.
     const kick = clamp((((pass * 4) % 1) - 0.35) / 0.65)
     for (const side of [-1, 1]) {
       const sx = x + 48 - kick * 84,
         sy = cy + side * (12 + kick * 60)
-      pic(g, 'halo', sx, sy, 84, 84, wave(kick), '#ff8d45')
-      pic(g, 'star', sx, sy, 32 * wave(kick))
+      const size = 30 * wave(kick)
+      turn(g, side === 1 ? 'curl' : 'peachPetal', sx, sy, size, size, kick * side * 2.4)
     }
   }
 }

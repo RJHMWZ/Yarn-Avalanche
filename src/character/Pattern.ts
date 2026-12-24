@@ -19,20 +19,6 @@ function pattern(id: number) {
 
 export const sewingTime = 3340
 
-// Pupil highlights in local atlas coordinates. Each pair belongs to one eye.
-const eyes = [
-  [85, 86, 122, 79],
-  [102, 82],
-  [78, 84, 114, 86],
-  [59, 58, 97, 40, 141, 54],
-  [84, 73, 111, 74],
-  [81, 95, 117, 95],
-  [86, 68, 112, 68],
-  [100, 83],
-  [85, 77, 114, 77],
-  [84, 97, 115, 97],
-]
-
 export function patternFace(
   g: G,
   id: number,
@@ -40,12 +26,12 @@ export function patternFace(
   lift: number,
   reduced: boolean,
   paint: Paint = pic,
-  seam = (x: number, y: number, u: number, v: number) => g.drawLine(x, y, u, v, '#a4dad7', 3),
+  seam = (x: number, y: number, u: number, v: number) => g.drawLine(x, y, u, v, '#fff1bd', 3),
 ) {
   const y = layout.top + 328
   const key = 'toy' + id
-  if (paint === pic) g.drawRoundRect(42, y - 333, 666, 666, 34, 34, 34, 34, '#12364b')
-  paint(g, 'halo', 375, y, 820, 820, 0.56, '#23948f')
+  if (paint === pic) g.drawRoundRect(42, y - 333, 666, 666, 34, 34, 34, 34, '#25599c')
+  paint(g, 'halo', 375, y, 820, 820, 0.56, '#81cbff')
   for (let i = 0; i < 4; i++) {
     const dx = i % 2 ? 1 : -1,
       dy = i < 2 ? -1 : 1
@@ -77,12 +63,6 @@ export function patternFace(
       paint(g, key, 0, 0, size + 24 * glow, size + 24 * glow, 0.72 * glow, '#ffcf64')
     }
     paint(g, key, 0, 0, size)
-    const eye = eyes[id - 1]
-    if (eye && !reduced)
-      for (let i = 0; i < eye.length; i += 2) {
-        const sparkle = wave((lift - 535 - i * 46) / 360)
-        pic(g, 'shine', ((eye[i] - 102) * size) / 200, ((eye[i + 1] - 103) * size) / 200, 38 * sparkle)
-      }
     g.restore()
     if (!reduced) {
       const f = clamp((lift - 470) / 820)

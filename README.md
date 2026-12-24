@@ -2,9 +2,11 @@
 
 用 LayaAir 3.4.4 打开 `PuzzleYarn.laya`，运行启动场景 `assets/Scene.ls`。入口为场景上的 `src/Main.ts`。游戏固定竖屏布局，以 750 × 1334 为设计尺寸。宽屏窗口中画面按高度等比缩放并居中，左右黑边不响应点击。长屏手机保留竖向间距适配。运行时通过 `TTMinis.game` 或 `tt` 读取安全区及胶囊位置。TT 构建脚本将 `game.json` 的 `deviceOrientation` 设为 `portrait`。
 
+美术主题为「晴空编织花园」。首页展示橘猫和毛线篮，棋盘上方显示这一关的编织作品，以及已收集毛线格数和目标格数。第 1 关织出橘猫，第 50 关织出彩虹星。运行 `node tools/html-build.cjs --campaign` 后，使用 `npm.cmd --prefix tools run test:garden` 检查第一关的收集进度和通关流程，同时把 8 张长屏截图保存到 `release/Garden/`。追加 `-- --fabrics` 可在第 4 关的同一局面逐套切换并记录 10 套材质。
+
 主界面点 Level 按钮继续最新解锁的关卡。第 50 关通关后点击 Home 返回首页，可再次挑战第 50 关。开局先展示待织的淡色底稿，再翻到棋盘。消除的毛线优先缠上同色轴，收满后线轴会系起同色蝴蝶结，多余毛线补到空位最多的轴。六个线轴集满后，棋盘翻回图案面，六股毛线汇到交叉的织针上，沿弧线往返织出作品。最后一步会完整结算连锁，达标优先判胜。前三关完成即得三星。从第 4 关起，通关时的剩余步数决定星级。重玩保留最高星级。
 
-主菜单的 **Skins** 在 **Level** 按钮正下方。关卡内点左上角暂停，也可以从 **Resume** 下方的 **Skins** 换肤。点选任一套表情可预览六种颜色，并依次试听镜像放置声和消除声。金框标出预览项，绿勾标出已使用的套装。点 **Use skin** 保存，点右上角关闭则保留当前套装。两种操作都会返回打开选肤面板的位置。局内换肤保持暂停，点 **Resume** 从原处继续。原版 **Classic** 和 10 套新表情都可直接使用。
+主菜单的 **Skins** 在 **Level** 按钮正下方。关卡内点左上角暂停，也可以从 **Resume** 下方的 **Skins** 换肤。点选任一套材质可预览六种颜色，并依次试听镜像放置声和消除声。金框标出预览项，蓝色勾选标记标出已使用的套装。点 **Use skin** 保存，点右上角关闭则保留当前套装。两种操作都会返回打开选肤面板的位置。局内换肤保持暂停，点 **Resume** 从原处继续。原版 **Classic** 和 10 套针织、绗缝及绒面材质都可直接使用。换肤会统一替换所有方块的整面纹理，手牌、拖动、镜像预览和消除时保持一致。
 
 前三关分别展示左右、上下和主对角线镜像。每关的重力方向固定，依次向下、向右、向上。教学时金框标出放置位置，青框标出镜像副本。消除后，箭头和亮边指向毛线将要聚拢的一侧。教学落点在 [Campaign.ts](src/core/Campaign.ts)，其中 `showGravity` 标记需要强调重力的步骤。
 
@@ -39,7 +41,7 @@
 
 ## 棋盘玩法
 
-50 关都使用对称。普通方块要完整放进空位，副本只补空位，重叠处只计一次。颜色和眼睛不影响判定。斜缝负责翻折，消除仍要求填满整行或整列。所有开局都没有完整的行或列，也无法一步清屏。
+50 关都使用对称。普通方块要完整放进空位，副本只补空位，重叠处只计一次。颜色和材质不影响判定。斜缝负责翻折，消除仍要求填满整行或整列。所有开局都没有完整的行或列，也无法一步清屏。
 
 | 关卡 | 变化 | 需要考虑的问题 |
 | --- | --- | --- |
@@ -58,7 +60,7 @@
 
 从第 4 关起，玩家自行选择方块和落点。停手时不会自动提示答案。拿起方块后可以查看副本和消除预览，消除期间可以预先拖动下一块。
 
-[重力引导](src/feedback/GravityEffects.ts)随游戏事件短暂显示。第 1 关第一步、第 2 关第二步和第 3 关第一步触发消除后，镜头轻轻推近，落点一侧亮起，青白箭头先指明方向，随后方块沿这个方向移动。方块落稳时镜头和光效复原。开启减少动态效果时使用短暂的静态箭头，关闭镜头推近和拖尾。
+[重力引导](src/feedback/GravityEffects.ts)随游戏事件短暂显示。第 1 关第一步、第 2 关第二步和第 3 关第一步触发消除后，镜头轻轻推近，落点一侧亮起，薄荷色布艺箭头先指明方向，随后方块沿这个方向移动。方块落稳时镜头和光效复原。开启减少动态效果时使用短暂的静态箭头，关闭镜头推近和拖尾。
 
 从第 4 关起，翻开棋盘时大箭头指向当前重力方向，约 0.9 秒后淡出。撤回使重力改变时也会提示恢复后的方向。所有关卡拖动时仅点亮承接方块的棋盘边，能消行或消列时加亮，移开就恢复柔光。松手或取消后收起，拿起方块后托盘原位留空。
 
@@ -66,11 +68,15 @@
 
 在 `Campaign.ts` 里用 `mirror` 选择第一盘的对称方式。可选的 `cycle` 依次指定后续每盘的规则，用完回到 `mirror`。例如第 38 关从 `y` 开始，接着按 `diagonal`、`x`、`anti` 的顺序转动。重力独立配置，`spin` 按上、右、下、左循环。只有前三关配置 `guide` 坐标。拖动预览、实际落块和离线求解器共用 `src/board/Weave.ts` 的规则。用 `node tools/campaign.cjs --measure` 重新测算路线，更新 `routeMoves` 后用 `node tools/campaign.cjs --routes` 重建演示。
 
-## 消除表现
+## 操作提示与消除表现
 
-前三关的引导用星芒标出缺口，金色轮廓标示将要消除的整行或整列。普通消除的亮光跟随每一格的拆线时间，行列相交时从交点分开。引导指定的落子不显示评价字或连锁文字，方便观察消除和重力变化。自由操作时，一次落块连续触发多轮消除会从第二轮起在评价下方显示 CHAIN 次数。玩家开始下一次拖动时收起评价字。
+前三关由针织手套示范拖动。金色缝边标出落点，珊瑚红表示无法放置，薄荷色标出镜像和重力方向。能消除的行列在边缘显示走针路线，预判清屏时只在棋盘四角出现雏菊。所有面料共用这套临时提示，普通方块的表面保持完整。
 
-大面积消除按目标线轴合并飞线的显示，每一格仍按原时间结算。浏览器启动时读取系统的减少动态效果设置，开启后保留消除位置和评价，关闭清屏扩散光环和镜头缩放。消除特效由 `src/feedback/ClearEffects.ts` 绘制。用 `npm.cmd --prefix tools run art:clear` 重建 `clear.png` 图集，默认读取 Windows 的 Arial Black 字体，也可用 `YARN_DISPLAY_FONT` 指定字体文件。
+松手后，织针沿行列移动，交叉处从交点向外拆线。毛线飞向线轴，花瓣和短线头随之散开。清屏时出现金色 Perfect! 缎带和蝴蝶。引导期间只显示清屏评价。自由操作时从第二轮连消起在缎带下显示 Chain 次数，开始下一次拖动就收起评价。
+
+洗牌时毛线先收进篮子，再织出新手牌。撤回时紫色线轴把方块牵回托盘。加步时两颗布艺心依次飞入步数栏。剪刀沿选中行的虚线开合。毛线球只框选实际范围，松手后再落入选区。剪刀和毛线球均沿用原有的取消方式。
+
+大面积消除按目标线轴合并飞线，每一格仍按原时间结算。浏览器启动时读取系统的减少动态效果设置，开启后保留范围、方向和评价，关闭清屏扩散、花瓣和镜头缩放。动效素材源图为 `tools/art/garden-fx.png`。用 `node tools/garden.cjs` 重建道具图标，用 `npm.cmd --prefix tools run art:clear` 重建 `clear.png` 和 `src/ui/EffectAtlas.ts`。默认读取 Windows 的 Arial Rounded MT Bold，缺少时改用 Arial Black，也可用 `YARN_DISPLAY_FONT` 指定字体文件。
 
 ## 首页与通关排行榜
 
@@ -78,7 +84,7 @@
 
 关卡号为 5 的倍数时通关加 6,000 分，其余关卡加 3,000 分。每次通关（包括重玩和复活后通关）都在展示排行榜前入账一次。落子、消除、连击、失败和重开均不加分。首页、局内星标和排行榜共用本地存档的 `rankScore`，已有累计分原样保留，缺失时从零开始。最高分仅在通关时更新。点击 Continue 后显示胜利面板，自动打关会代为关闭排行榜。
 
-`src/core/Ranking.ts` 定义 999 个固定分数的本地模拟对手，同分时玩家优先。`src/ui/Leaderboard.ts` 使用通关怪兽作为玩家头像，第三、第二、第一名依次登场。玩家名牌随得分越过对手，金翼绶带显示本次已超越的人数，累计分显示在名牌上。冲进前三时头像绕过绶带飞上领奖台，落位时更新前三名并播放星光特效。守住第一名时绶带显示 CHAMPION!。排行榜使用本地存档，不连接在线排名服务。
+`src/core/Ranking.ts` 定义 999 个固定分数的本地模拟对手，同分时玩家优先。`src/ui/Leaderboard.ts` 使用通关作品作为玩家头像，第三、第二、第一名依次登场。玩家名牌随得分越过对手，金翼绶带显示本次已超越的人数，累计分显示在名牌上。冲进前三时头像绕过绶带飞上领奖台，落位时更新前三名并播放星光特效。守住第一名时绶带显示 CHAMPION!。排行榜使用本地存档，不连接在线排名服务。
 
 ## 单文件 HTML 试玩版
 
@@ -108,6 +114,7 @@
 | `npm.cmd --prefix tools run test:tutorial` | 构建 HTML 后，用 WebGL 和减少动态效果的 Canvas 检查重力方向、镜头复原、快速拖动、误放、取消、引导期间抢拖、第 4 关自由放置和换盘转向 |
 | `npm.cmd --prefix tools run test:mirrors` | 在两种渲染模式下用模拟触摸验证镜像与重力引导、拖放预览、落块动画、消除与撤回 |
 | `npm.cmd --prefix tools run test:clear` | 离线拖放第 1、7、13、17、11 关，检查首关消行下落与双行清屏、行列交叉、四向旋转、连锁及结算。画面保存在 temp |
+| `node tools/effects-test.cjs --record` | 在正式版里检查引导、五个道具、清屏和连消，生成 `release/Garden/Garden-Effects.webp` 无声动图 |
 | `node tools/clear-test.cjs demo --record` | 逐帧采集上述消除，生成 `release/Yarn-Avalanche-preview.webp` 无声动图 |
 | `node tools/clear-test.cjs soft --canvas --low` | 检查低画质 2D 兼容模式。用 `node tools/clear-test.cjs reduced --reduced` 单独检查减少动态效果 |
 | `npm.cmd --prefix tools run test:knit` | 在离线 HTML 里点 Win level，检查编织过程不会回退、落针与拉线音效交替播放、线轴清空和积分结算。可加 `-- --level=17 --canvas` 检查指定关卡的兼容模式 |
@@ -140,7 +147,7 @@ node tools/mobile-profile.cjs mobile-2d release/Yarn-Avalanche-campaign.html can
 2. 执行 `npm.cmd --prefix tools run build:tt`。产物为 `release/bytedancegame-optimized`，沿用 IDE 导出的 AppID。该目录会在重新构建时更新，请在原项目中修改平台配置。打包跳过默认 UI、旧版领奖台图片和闲置音效。新增资源时检查 `tools/tt-build.cjs` 的资源目录和排除清单。
 3. 在项目根目录设置 `$env:YARN_TT_PACKAGE = (Resolve-Path release/bytedancegame-optimized).Path` 后运行 `node tools/playthrough.cjs optimized` 和 `node tools/browser-test.cjs`。浏览器测试会直接读取包中的引擎、入口脚本、场景和资源，跳过 TT 原生适配器。用 `Remove-Item Env:YARN_TT_PACKAGE` 切回源码预览。
 
-使用默认皮肤时，第一次打开皮肤面板才解码扩展表情图集。有已保存的其他皮肤时，首页直接显示该皮肤。首页加载完成后预取怪兽图集、毛线、局内背景和排行榜。全关回放测试会暂缓返回怪兽图集，检查玩家首次点击开始后能正常进关。性能测试固定 450 × 800 视口和高画质，每个场景采样 60 帧。`images` 为首页等待的图片字节数，`draws` 为每帧平均 WebGL 绘制次数，`p50` 和 `p95` 为浏览器帧间隔的毫秒数。设备端的启动、帧率和音频还需要真机复测。
+使用默认皮肤时，第一次打开皮肤面板才解码扩展材质图集。有已保存的其他皮肤时，首页直接显示该皮肤。首页加载完成后预取作品图集、毛线、局内背景和排行榜。全关回放测试会暂缓返回作品图集，检查玩家首次点击开始后能正常进关。性能测试固定 450 × 800 视口和高画质，每个场景采样 60 帧。`images` 为首页等待的图片字节数，`draws` 为每帧平均 WebGL 绘制次数，`p50` 和 `p95` 为浏览器帧间隔的毫秒数。设备端的启动、帧率和音频还需要真机复测。
 
 排行榜前三名分数完整显示。斜光每 3.45 秒从左到右扫过三块分数牌。减少动态效果时直接显示最终名次和积分。
 
@@ -152,7 +159,7 @@ node tools/mobile-profile.cjs mobile-2d release/Yarn-Avalanche-campaign.html can
 
 - 在项目根目录运行 `node tools/balance.cjs after-levels`，查看 `temp/after-levels.csv`。另运行 `node tools/balance.cjs boosted --free-moves` 模拟提前使用所有免费加步道具的结果，其余道具不计入。用 `node tools/balance.cjs before-levels --baseline 88b4034` 对比旧关卡配置，前后都采用当前的重力规则。四组策略每关各跑 128 局，固定开局，不看后续手牌。复活挽回率以全部尝试为分母。时长按策略的思考间隔和消除次数估算，不含菜单与结算。
 - `npm.cmd --prefix tools run test:tt` 模拟胶囊、安全区、拖动中切后台及恢复。`node tools/experience.cjs current` 录制无声首关视频并输出动态层绘制指令统计。两者均在本机 Chrome 运行，上线前仍需 TikTok 真机检查启动、发热、音频恢复和触摸偏移。
-- 替换毛绒怪兽图集后运行 `node tools/trace-patterns.cjs` 重新生成底稿虚线、毛线色样和织针转向坐标。前十关的眼睛高光位置在 `src/character/Pattern.ts`。
+- 替换针织作品图集后运行 `node tools/trace-patterns.cjs` 重新生成底稿虚线、毛线色样和织针转向坐标。沿用旧关卡顺序时，需确保 `src/core/Levels.ts` 中的名称和图集位置一致。
 
 ## 核心规则
 
@@ -166,12 +173,12 @@ node tools/mobile-profile.cjs mobile-2d release/Yarn-Avalanche-campaign.html can
 ## 替换素材
 
 - 运行时图像在 `assets/resources/yarn/`。首页背景为 cloth.jpg，局内背景为 fur.jpg。棋盘 board.png 为 736 × 736，首格左上角 (40,40)，格距 82。
-- `node tools/monster.cjs` 生成首页和局内背景、面板 panel.png、棋盘及 monster.png 图集（眼睛、角和手牌托盘）。`node tools/yarn-faces.cjs` 生成原版表情 impFaces.png，`node tools/face-skins.cjs` 生成新表情 faceSkins.png。三个脚本都由 `node tools/art.cjs` 调用。
-- 新表情按套装、颜色、动作排列，每格 64 × 64 像素，共 360 帧。存档字段 `skin` 使用 [GameConfig.ts](src/core/GameConfig.ts) 的 `skinNames` 索引，旧存档默认使用原版 0。运行 `npm.cmd --prefix tools run art:skins` 重建新图集和对比图 `release/Yarn-Avalanche-skins.png`。分别运行 `node tools/html-build.cjs` 和 `node tools/html-build.cjs --campaign` 后，可用 `npm.cmd --prefix tools run test:skins` 检查两种渲染模式下的预览、试听、切换、存档和入口限制。
+- `npm.cmd --prefix tools run art` 重建游戏美术。`tools/garden.cjs` 生成首页和局内背景、面板、棋盘、手牌托盘和控件。`tools/face-skins.cjs` 用 `tools/art/fabrics.png` 生成 10 套完整方块纹理。保留 `monster.png` 和 `impFaces.png` 的资源路径，避免改动 Laya 导入标识。
+- 经典针织使用 `sprites.png`。`impFaces.png` 和 `faceSkins.png` 各有 5 套材质，每套 6 色，共 60 张完整方块。每格 100 × 100，中央纹理 96 × 96，末尾两格存放同一批次所需的阴影和高光。存档字段 `skin` 使用 [GameConfig.ts](src/core/GameConfig.ts) 的 `skinNames` 索引，音效通过 `skinSounds` 沿用原文件名，旧存档默认使用原版 0。运行 `npm.cmd --prefix tools run art:skins` 重建新图集和对比图 `release/Yarn-Avalanche-skins.png`。分别运行 `node tools/html-build.cjs` 和 `node tools/html-build.cjs --campaign` 后，可用 `npm.cmd --prefix tools run test:skins` 检查两种渲染模式下的预览、试听、切换、存档和入口限制。
 - `npm.cmd --prefix tools run sounds:skins` 单独重建 [skin-sounds.cjs](tools/skin-sounds.cjs) 中的 50 个音效。每套新皮肤的普通放置（Place）和镜像放置（Twins）各有两种变化，消除声（Clear）在毛线开始拆开时播放。五档连击旋律在新皮肤下以 56% 音量伴奏。原版保留原有音效，洗牌道具继续使用 Unravel。
-- sprites.png 是 1024 × 317 透明图集，含线轴、预览缝线、引导虚线、镜像中线和剪刀轨迹。区域由 `src/ui/Atlas.ts` 描述，四项为 x、y、宽、高。六个颜色索引顺序为红、黄、绿、蓝、紫、橙。修改颜色时同步调整块、线轴、毛线球和 Config.colors。
-- title.png 是首页标题，面板上的毛线怪复用这张图的上半部分。toys.png 按每行 10 件、共 5 行排列作品，每件 200 × 200 像素。patches.png 是按钮和道具图集。修改源图后用 `node tools/collection.cjs` 单独重建这三张图。
-- `tools/art/boosters.png` 的五只道具怪兽和闪电共用 patches.png 原有空间，每格 116 × 116。绿怪嘴里的数字取自关卡的 `bonusMoves`。托盘内槽的原始尺寸为 212 × 132，修改托盘时同步检查 `src/ui/Art.ts` 的中心坐标和 `src/input/DragController.ts` 的手牌缩放上限。
+- sprites.png 是 1024 × 317 透明图集，含经典方块、线轴、毛线球和阴影。新的缝线、镜像绳和剪刀动画使用 `clear.png`。区域由 `src/ui/Atlas.ts` 描述，四项为 x、y、宽、高。六个颜色索引顺序为红、黄、绿、蓝、紫、橙。修改颜色时同步调整块、线轴、毛线球和 Config.colors。
+- title.png 是首页和弹窗共用的双行标题。toys.png 按每行 10 件、共 5 行排列作品，每件 200 × 200 像素。修改 `tools/art/title.png` 或两张 5 × 5 源图后，运行 `node tools/collection.cjs` 重建标题、作品和走针路径，检查 `temp/book.png` 的 50 件作品是否齐全。
+- `tools/garden.cjs` 在 patches.png 上绘制五种道具和闪电，每格 116 × 116。`tools/art/boosters.png` 为道具大图预览。加步道具数字取自关卡的 `bonusMoves`。托盘内槽的原始尺寸为 212 × 132，修改托盘时同步检查 `src/ui/Art.ts` 的中心坐标和 `src/input/DragController.ts` 的手牌缩放上限。
 - `node tools/stage.cjs` 生成排行榜舞台、皇冠、领奖台、名牌和冲榜绶带共用的 stage.png。金色数字、英文字样、箭头和翅膀由脚本绘制，运行时按名次变化组合。图集来源与规格见 `tools/art/monster-assets.json`。旧版 Ivy Leaderboard 示例的奖杯及领奖台图片仅供 Ivy Mobile 内部使用，新版排行榜不再加载它们。
 - 原始素材在 `tools/art/`。修改原图、裁切或制作工艺后，运行 `node tools/art.cjs` 重新输出运行时图片及坐标表。直接手工替换成品后请保留备份，重跑会覆盖这些输出。
 - `assets/resources/audio/` 中的 Winding、Victory、Defeat 分别用于收线、胜利和失败。首股毛线到达时触发 Winding，连续收线有 1.12 秒的触发间隔。`node tools/sounds.cjs` 可重新合成配乐和操作音效，保留这三个录音及 Cheer 系列语音。

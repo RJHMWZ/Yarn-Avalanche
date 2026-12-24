@@ -32,66 +32,39 @@ function oval(x, y, w, h, ...colors) {
 function path(d, ...colors) {
   paint(new Path2D(d), ...colors)
 }
-// Radial marquee and a pair of theatre curtains.
+// Carry the same open sky through to the podium.
 g.save()
 g.beginPath()
 g.rect(0, 0, 512, 380)
 g.clip()
-box(
-  0,
-  0,
-  512,
-  380,
-  0,
-  ramp(g.createRadialGradient(256, 213, 0, 256, 213, 315), [
-    '#ffc36d',
-    '#ec529f',
-    '#722abc',
-    '#35136c',
-    '#1a0d3d',
-  ]),
-)
-g.save()
-g.translate(256, 217)
-for (let i = 0; i < 26; i++) {
-  g.rotate(Math.PI / 13)
-  path('M0 0 L-27 -350 L18 -350Z', '#ffdf9024')
-}
-g.restore()
-for (const side of [1, -1]) {
+box(0, 0, 512, 380, 0, vertical(0, 380, '#449bfa', '#89daff', '#418aee', '#163e85'))
+for (const side of [-1, 1]) {
   g.save()
-  g.translate(side === 1 ? 0 : 512, 0)
+  g.translate(256, 0)
   g.scale(side, 1)
-  for (let i = 0; i < 4; i++) {
-    g.save()
-    g.translate(-33 * i, 0)
-    path(
-      'M0 0 H122 Q99 82 24 136 Q41 230 30 352 H0Z',
-      vertical(0, 332, '#eb3487', '#941777', '#501968', '#330e4b'),
-      '#481353',
-      4,
-    )
-    path('M112 0 Q92 73 18 131 M16 144 Q27 192 26 270', null, '#ff7ca2', 3)
-    g.restore()
-  }
-  box(-8, 128, 38, 17, 7, vertical(129, 16, '#fff38d', '#ffac2b', '#b94810'), '#532039', 2)
+  path(
+    'M67 128 Q70 105 118 106 Q130 66 174 79 Q192 14 258 38 L280 128 Q141 142 67 128Z',
+    vertical(44, 95, '#fffdf4', '#ffffff66'),
+  )
+  path('M111 214 Q110 200 154 192 Q160 163 192 175 Q205 143 260 150 L272 217Z', '#ffffff42')
   g.restore()
 }
-for (let i = 0; i < 48; i++) {
-  const x = (i * 173 + 13) % 512,
-    y = (i * 87 + 23) % 339
-  oval(x, y, (i % 3) + 1, (i % 3) + 1, '#fff5ac99')
+for (let i = 0; i < 32; i++) {
+  const x = (i * 97 + 33) % 512,
+    y = (i * 191 + 32) % 340
+  oval(x, y, (i % 3) + 1, (i % 3) + 1, '#fffeeaa8')
 }
-oval(256, 374, 321, 91, vertical(280, 92, '#cd57ee', '#582596', '#221042'), '#ff84e3', 4)
-box(0, 320, 512, 60, 0, vertical(320, 60, '#20103f00', '#20103f'))
+oval(256, 375, 321, 91, vertical(281, 98, '#adf8ff', '#429af9', '#2051aa'), '#d4f9ff', 4)
+box(0, 312, 512, 68, 0, vertical(312, 68, '#163e8500', '#163e85'))
 g.restore()
+
 function stripe(y, h, colors, outline, seam) {
   box(3, y + 3, 498, h - 6, h * 0.34, vertical(y, h, ...colors), outline, 3)
   g.setLineDash([6, 6])
   box(9, y + 9, 486, h - 18, h * 0.25, null, seam, 1.3)
   g.setLineDash([])
 }
-stripe(384, 56, ['#563381', '#3d225f'], '#7753aa', '#ad83c078')
+stripe(384, 56, ['#346cbe', '#2755a1'], '#578de1', '#a8e1ff78')
 stripe(444, 68, ['#7affef', '#16ead0', '#0bb4af'], '#fffda3', '#167985')
 const metals = [
   ['#fffbb5', '#ffcd24', '#f4770e', '#852519', '#471435'],

@@ -1,4 +1,3 @@
-import { dropHeads, imp } from '../ui/ImpFaces'
 import { Round } from './CascadeSystem'
 import { G, X, Y, block } from '../ui/Art'
 import { Config, clamp, ease, wave } from '../core/GameConfig'
@@ -7,7 +6,6 @@ import { fallTrail, gravityLead, showFall } from '../feedback/GravityEffects'
 import { Direction, Move } from './GravitySystem'
 const a = Config.anim
 export class DropView {
-  private faces: number[]
   slide = 0
   duration = 0
   moves: Move[]
@@ -20,7 +18,6 @@ export class DropView {
     this.moves = moves
     this.horizontal = round.weave.direction === 'left' || round.weave.direction === 'right'
     this.sign = round.weave.direction === 'left' || round.weave.direction === 'up' ? -1 : 1
-    this.faces = dropHeads(round)
     if (moves.some((m) => this.lane(m.to) !== this.lane(m.from))) this.slide = a.slide
     if (teachGravity && moves.some((m) => this.distance(m) > 0)) this.focus = round.weave.direction
     this.fallAt = this.slide + (this.focus ? gravityLead : 0)
@@ -50,7 +47,6 @@ export class DropView {
         d = this.distance(m),
         land = this.land(m),
         wait = this.delay(m)
-      const face = this.faces.indexOf(to) >= 0
       const u = d ? clamp((t - wait) / (land - wait)) : 1,
         b = d ? clamp((t - land) / a.bounce) : 1
       const squash = wave(b * 2.4) * (0.09 + d * 0.015),
@@ -67,7 +63,6 @@ export class DropView {
           fallTrail(g, this.focus, x, y, d * u * u * 82, 1 - b)
       }
       block(g, color, x, y, 82 * w, 82 / w)
-      if (face) imp(g, color, x, y, 72 * w, u < 1 ? 4 : b < 1 ? 3 : 0, 72 / w)
       if (d && prev < land && t >= land) {
         fx.audio.play('Bounce')
         if (d >= 3) fx.burst(X(to) + (side ? 25 * sign : 0), Y(to) + (side ? 0 : 25 * sign), color, 2, 0)

@@ -1,5 +1,8 @@
-// Stable save IDs. Keep the order of the face atlas and the names of the matching audio sets.
+// Display names and legacy sound keys share stable numeric save IDs.
 export const skinNames = [
+  'Classic', 'Wrap', 'Basket', 'Cable', 'Ribbed', 'Quilt', 'Fleece', 'Shell', 'Denim', 'Zigzag', 'Velvet',
+]
+export const skinSounds = [
   'Classic', 'Mochi', 'Arcade', 'Buttons', 'Starlit', 'Retro', 'Kitty', 'Neon', 'Ink', 'Cyclops', 'Pop',
 ]
 
@@ -31,8 +34,8 @@ export const Config = {
     bounce: 148,
     slide: 172,
     knit: 670,
-    zoom: [0, 0.022, 0.034, 0.044, 0.05],
-    shake: [0, 0, 3, 5, 7],
+    zoom: [0, 0.009, 0.014, 0.019, 0.025],
+    shake: [0, 0, 0.8, 1.4, 2],
   },
   quality: [
     { particles: 38, samples: 12, fps: 30 },

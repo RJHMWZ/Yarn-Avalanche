@@ -73,20 +73,17 @@ function make(w, h, fn) {
 }
 async function run() {
   const img = await loadImage('art/yarn.png')
-  await require('./monster.cjs')()
-  await require('./yarn-faces.cjs')()
-  await require('./face-skins.cjs')()
+  await require('./garden.cjs')()
   save(
     'pause',
-    make(90, 93, (g, r, grad, seam, grain) => {
-      r(1, 5, 88, 88, 44, '#11424c')
-      r(1, 1, 88, 88, 44, grad(0, 90, '#44c7af', '#167f80', '#0c5966'))
-      seam(9, 9, 72, 72, 36, '#ffecaa')
+    make(90, 93, (g, r, grad) => {
+      r(1, 5, 88, 88, 44, '#164ba4')
+      r(1, 1, 88, 88, 44, grad(0, 90, '#fff9ce', '#ffe261', '#e58a15'))
+      r(6, 6, 78, 78, 39, grad(5, 80, '#64daff', '#299cf7', '#2059cd'))
       for (const x of [28, 49]) {
         r(x, 28, 13, 39, 7, '#174556')
         r(x, 25, 13, 39, 7, '#fff6de')
       }
-      grain(16)
     }),
   )
   for (let i = 0; i < 6; i++) {
@@ -274,6 +271,7 @@ async function run() {
         .join('\n') +
       '\n}\n',
   )
+  await require('./face-skins.cjs')()
   console.log(X, Y, H)
 }
 run()

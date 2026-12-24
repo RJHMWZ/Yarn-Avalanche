@@ -8,6 +8,7 @@
     "test:tutorial": "node tutorial-test.cjs",
     "test:clear": "node clear-test.cjs",
     "test:portrait": "node portrait-test.cjs",
+    "test:garden": "node garden-test.cjs",
     "test:skins": "node skin-test.cjs",
     "test:knit": "node knitting-test.cjs knitting",
     "art:clear": "node clear-art.cjs",
@@ -29,7 +30,7 @@
     "test:debug": "node debug-test.cjs",
     "test:levels": "node playthrough.cjs",
     "test:ide": "node ide-test.cjs",
-    "art": "node art.cjs && node stage.cjs && node collection.cjs && node strands.cjs",
+    "art": "node art.cjs && node stage.cjs && node collection.cjs && node clear-art.cjs && node strands.cjs",
     "sounds": "node sounds.cjs"
   },
   "dependencies": {

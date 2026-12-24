@@ -1,5 +1,4 @@
 import type { TileBatch } from '../ui/TileBatch'
-import { heads, imp } from '../ui/ImpFaces'
 import { burstAt } from '../feedback/YarnBurst'
 import { cutAt, cutFabric, sweepEnd } from '../feedback/ScissorCut'
 import { Round } from '../board/CascadeSystem'
@@ -102,7 +101,6 @@ export class YarnUnravelSystem {
         h = hit.rows.indexOf(i >> 3) >= 0
       if (this.delays[i] === undefined) {
         block(surface, c, x, y)
-        if (heads(board).indexOf(i) >= 0) imp(thread, c, x, y, 72)
         continue
       }
       const delay = this.delays[i]
@@ -110,11 +108,9 @@ export class YarnUnravelSystem {
         p = clamp(ms / a.tear)
       if (ms < 0) {
         const pull = hit.cells.length === 64 && !fx.reduced ? wave(t / this.hold) * 0.048 : 0
-        const d = 82 + 6 * clamp(t / this.hold) - 82 * pull
-        if (ms > -130) pic(surface, 'halo', x, y, 150, 150, 0.9, '#ffe68c')
+        const d = 82 + (fx.reduced ? 0 : 3 * clamp(t / this.hold)) - 82 * pull
+        if (ms > -110) pic(surface, 'halo', x, y, 118, 118, 0.34, '#fff0ae')
         block(surface, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d)
-        if (heads(board).indexOf(i) >= 0)
-          imp(thread, c, x + (375 - x) * pull, y + (Y(24) + 41 - y) * pull, d, ms < -60 ? 4 : 3)
         continue
       }
       if (prev < delay && (hit.cells.length <= 20 || (i + (i >> 3)) % 2 === 0))
@@ -148,7 +144,7 @@ export class YarnUnravelSystem {
       }
     }
     batch?.flush(g)
-    if (this.round.center == null && t < this.hold) tension(thread, hit, t)
+    if (this.round.center == null && t < this.hold) tension(thread, hit, t, fx.reduced)
     if (this.round.center == null) {
       lightSeams(thread, this.round, this.delays, t, this.speed, fx.quality, fx.reduced)
     }

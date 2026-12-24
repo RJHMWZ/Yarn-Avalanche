@@ -7,7 +7,6 @@ import {
   showTurn,
   turnDuration,
 } from '../feedback/GravityEffects'
-import { addHead, heads, imp, glance } from '../ui/ImpFaces'
 import { Session, Rewards } from '../services/Session'
 import { drawScissors, sweepEnd } from '../feedback/ScissorCut'
 import { Level, startLevel, nextHand, last, lessons, starsForWin } from './Levels'
@@ -16,6 +15,7 @@ import { DebugAction, DebugPanel } from '../ui/DebugPanel'
 import { Journey } from '../ui/Journey'
 import { Leaderboard } from '../ui/Leaderboard'
 import { ToolBar, toolX } from '../ui/ToolBar'
+import { hem } from '../feedback/GardenMotion'
 import { previewBall, drawBallBurst } from '../feedback/YarnBurst'
 import { BoardTurn, previewTime, returnTime } from '../board/BoardTurn'
 import { patternFace, sewingTime, sewPattern } from '../character/Pattern'
@@ -41,7 +41,6 @@ import { KnittingSystem } from '../character/KnittingSystem'
 import { GameHUD, menuRows, navigationY, resumeY } from '../ui/GameHUD'
 import { TileBatch } from '../ui/TileBatch'
 import {
-  textures,
   layer,
   layout,
   loadPlayArt,
@@ -49,6 +48,7 @@ import {
   block,
   pic,
   slotX,
+  slotY,
   useSkin,
   X,
   Y,
@@ -107,7 +107,7 @@ export class GameController {
   private margin = 0
   private turn = new BoardTurn()
   private weaveView: WeaveView
-  private tileBatch = Laya.DrawTrianglesCmd ? new TileBatch(textures.sprites) : null
+  private tileBatch = Laya.DrawTrianglesCmd ? new TileBatch() : null
   private pattern: Laya.Sprite
   private previewLayer: Laya.Sprite
   private slots: TraySlot[]
@@ -116,8 +116,6 @@ export class GameController {
   private trayOverlay: Laya.Sprite
   private litEdge: Weave['direction']
   private spoolLayers: Laya.Sprite[]
-  private faceBoard: Board
-  private moods = new Int8Array(64)
   frame: Laya.Sprite
   world: Laya.Sprite
   effects: Laya.Sprite
@@ -339,7 +337,6 @@ export class GameController {
   private resize() {
     this.cancel()
     this.cachedBoard = null
-    this.faceBoard = null
     for (const s of this.spools) s.invalidate()
     this.pattern.visible = false
     this.litEdge = null
@@ -365,14 +362,9 @@ export class GameController {
     this.tools.layout()
     const g = this.bg.graphics
     g.clear()
-    pic(
-      g,
-      this.phase === 'home' || this.ranking?.fromHome ? 'cloth' : 'fur',
-      w / 2,
-      h / 2,
-      (h * 750) / 1334,
-      h,
-    )
+    const home = this.phase === 'home' || this.ranking?.fromHome
+    const width = home ? Math.max(viewportWidth, h / 2) : (h * 750) / 1334
+    pic(g, home ? 'cloth' : 'fur', w / 2, h / 2, width, home ? width * 2 : h)
     const bars = this.borders.graphics
     bars.clear()
     if (this.margin > 0) {
@@ -640,8 +632,7 @@ export class GameController {
     if (choice >= 0 && choice !== this.save.data.skin) {
       this.save.data.skin = useSkin(choice)
       this.save.save()
-      this.faceBoard = null
-      for (const s of this.spools) s.invalidate()
+      this.cachedBoard = null
       this.dragNode.graphics.clear()
       // Repaint the frozen frame without advancing a turn, gravity or the tutorial.
       if (this.paused) this.render(0, this.elapsed)
@@ -826,9 +817,7 @@ export class GameController {
     this.guidedClear = this.tutorial.scripted
     this.gravityCue = null
     this.moves--
-    const previous = this.board
     this.board = d.plan.board
-    addHead(previous, this.board, d.piece, d.x + d.y * 8, d.plan.echoes[0])
     this.hand[d.slot] = null
     const result = resolveMove(d.plan)
     this.rounds = result.rounds
@@ -932,7 +921,7 @@ export class GameController {
     this.audio.play('Revive')
   }
   private openHomeRanking() {
-    // The podium and monster atlas load in the background after home appears.
+    // The podium and knitted designs load in the background after home appears.
     if (!this.playReady) {
       this.pendingRanking = true
       this.warmPlay()
@@ -1154,10 +1143,8 @@ export class GameController {
     const cacheTiles = phase === 'ready' || phase === 'over' || (phase === 'drag' && !hit?.count)
     const reuse = cacheTiles && this.board === this.cachedBoard
     this.cachedBoard = cacheTiles ? this.board : null
-    const cacheFaces = (phase === 'ready' || phase === 'drag') && this.selectedTool < 0
-    if (!cacheFaces) this.faceBoard = null
     if (!reuse) g.clear()
-    if (!cacheFaces) f.clear()
+    if (f.cmds.length) f.clear()
     for (let i = 2; i < this.dynamic.length; i++) {
       if (this.dynamic[i] === this.dragNode && (dragging || phase === 'return')) continue
       const graphics = this.dynamic[i].graphics
@@ -1173,13 +1160,6 @@ export class GameController {
     tray.alpha = 1 - 0.55 * focus
     const face =
       intro || phase === 'flip' ? this.turn.draw(g, this.board, this.level.id, t, intro, reduced) : 'tiles'
-    this.hud.watch(
-      this.now,
-      dragging ? d.cx : 375,
-      dragging ? d.cy : layout.tray,
-      !!hit?.count || phase === 'unravel',
-      reduced,
-    )
     this.frame.visible = face !== 'turn'
     // Keep the 56 outline stitches behind the moving fabric in their own display list.
     const showPattern = face === 'pattern' || phase === 'knit'
@@ -1220,52 +1200,12 @@ export class GameController {
         )
         if (active) {
           this.spools[c].wind(hit.count > 1 ? 0.54 : 0.28)
-          const row = hit.rows.indexOf(i >> 3) >= 0
-          const u = ((this.now * 0.16) % 82) - 41
-          pic(
-            surface,
-            'halo',
-            X(i) + (row ? u : 0),
-            Y(i) + (row ? 0 : -u),
-            row ? 28 : 70,
-            row ? 70 : 28,
-            0.26,
-          )
         }
       }
       batch?.flush(g)
-      if (hit?.count && !dragging) tension(f, hit, t)
+      if (hit?.count && !dragging) tension(f, hit, t, reduced)
     }
-    if (phase === 'drag') preview(this.previewLayer.graphics, d, this.now)
-    // Keep the tile cache while the eyes follow the held piece.
-    if (
-      face === 'tiles' &&
-      phase !== 'knit' &&
-      phase !== 'celebrate' &&
-      phase !== 'drop' &&
-      phase !== 'unravel'
-    ) {
-      const cells = heads(this.board)
-      let changed = this.faceBoard !== this.board
-      for (const i of cells) {
-        const c = this.board[i]
-        if (c < 0) continue
-        const active = hit?.cells.indexOf(i) >= 0
-        const mood = active ? 4 : dragging ? (d.cx < X(i) ? 1 : 2) : reduced ? 0 : glance(this.now, i)
-        if (this.moods[i] !== mood) changed = true
-        this.moods[i] = mood
-      }
-      if (changed) {
-        if (cacheFaces) {
-          f.clear()
-          this.faceBoard = this.board
-        }
-        for (const i of cells) {
-          const c = this.board[i]
-          if (c >= 0) imp(f, c, X(i), Y(i), this.moods[i] === 4 ? 80 : 72, this.moods[i])
-        }
-      }
-    }
+    if (phase === 'drag') preview(this.previewLayer.graphics, d, reduced ? 0 : this.now)
     if (this.flights.length) {
       const trails = this.effects.graphics
       if (dragging) {
@@ -1284,25 +1224,26 @@ export class GameController {
     }
     if (phase === 'unravel' && this.unravel.snip)
       drawScissors(this.effects.graphics, this.unravel.round.hit.rows[0], t, reduced)
-    if (this.settling && dragging) preview(this.glint.graphics, d, this.now)
+    if (this.settling && dragging) preview(this.glint.graphics, d, reduced ? 0 : this.now)
     if (phase === 'unravel' && this.unravel.round.center != null)
       drawBallBurst(this.effects.graphics, this.unravel.round, t, this.ribbon, this.fx.quality, reduced)
     if (this.selectedTool === 4 && this.aimCell >= 0)
       previewBall(f, this.board, this.aimCell, reduced ? 0 : this.now)
     if (this.selectedTool === 0) {
       this.hand.forEach((piece, i) => {
-        if (piece) pic(f, 'halo', slotX(i), layout.tray, 235, 208, 0.8, '#bbfaff')
+        if (piece) hem(f, slotX(i) - 104, slotY() - 65, 208, 130, 30)
       })
     } else if (this.selectedTool === 3) {
-      pic(f, 'halo', layout.movesX, layout.head + 176, 340, 138, 0.76, '#fff4a1')
+      hem(f, layout.movesX - 118, layout.counterY - 36, 236, 72, 33)
     } else if (this.selectedTool === 2 && this.history.length) {
       const last = this.history[this.history.length - 1]
       for (const offset of shapes[last.hand[last.slot].shape].offsets) {
         const i = last.cell + offset
         pic(f, 'b' + last.hand[last.slot].color, X(i), Y(i), 80, 80, 0.68)
-        pic(f, 'halo', X(i), Y(i), 108, 108, 0.8, '#dbb5ff')
+        hem(f, X(i) - 39, Y(i) - 39, 78, 78, 13)
       }
-      pic(f, 'halo', slotX(last.slot), layout.tray, 217, 188, 0.85, '#dbb5ff')
+      hem(f, slotX(last.slot) - 104, slotY() - 65, 208, 130, 30)
+      pic(f, 'rewindSpool', slotX(last.slot), slotY(), 78)
     }
     if (this.selectedTool === 1) {
       for (let i = 0; i < 8; i++) {
@@ -1310,11 +1251,10 @@ export class GameController {
           const y = layout.top + i * 82 + 41
           if (this.aimCell >= 0) {
             if (this.aimCell >> 3 !== i) continue
-            f.drawRoundRect(47, y - 40, 656, 80, 10, 10, 10, 10, 'rgba(255,192,90,0.26)', '#fff3b4', 4)
+            hem(f, 47, y - 40, 656, 80, 15)
+            pic(f, 'sewnLine', 381, y, 634, 19)
           }
-          pic(f, 'tool1', 54, y, 62)
-          const shift = reduced ? 0 : (this.now * 0.048) % 32
-          pic(f, 'cutGuide', 377 + shift, y, 592, 8)
+          pic(f, 'tool1', 37, y, this.aimCell >= 0 ? 68 : 48)
         }
       }
     }
@@ -1348,7 +1288,6 @@ export class GameController {
         p,
         size,
         h,
-        reduced ? 0 : glance(this.now, i + 3),
         this.tutorial.lesson && i !== target.slot,
         this.save.data.skin,
       )
@@ -1358,15 +1297,8 @@ export class GameController {
       d.draw(this.dragNode, dragging ? -1 : t)
       if (dragging && hit?.count) {
         if (d.clearsBoard) {
-          const shape = shapes[d.piece.shape]
-          clearPreview(
-            this.glint.graphics,
-            47 + (d.x + shape.w / 2) * 82,
-            layout.top + (d.y + shape.h / 2) * 82,
-            d.age - d.changed,
-            reduced,
-          )
-        } else tension(this.glint.graphics, hit, d.age - d.changed)
+          clearPreview(this.glint.graphics, d.age - d.changed, reduced)
+        } else tension(this.glint.graphics, hit, d.age - d.changed, reduced)
       }
     }
     const overlay = this.trayOverlay.graphics
@@ -1404,13 +1336,14 @@ export class GameController {
     for (const s of this.spools)
       s.draw(this.spoolLayers[s.color].graphics, dt, reduced, phase === 'flip' ? t : -1)
     this.toolFx.draw(this.effects.graphics, dt, t, this.hand, this.ribbon, this.fx, reduced)
-    this.fx.draw(this.effects.graphics, dt, dragging, !this.guidedClear)
+    this.fx.draw(this.effects.graphics, dt, dragging, !this.guidedClear || this.fx.notice.text === 'Perfect!')
     if (this.revival) {
       this.journey.release(t)
-      this.revival.draw(t, this.hand)
+      this.revival.draw(t, this.hand, reduced)
     }
     const pending = this.revival ? this.revival.pending(t) : this.toolFx.pendingMoves
     this.hud.update(this.moves - pending)
+    this.hud.setProgress(this.knit.shown, this.level.goal)
     const pop = 1 + (this.revival?.extra ? wave((t - 1240) / 350) : this.toolFx.movePulse) * 0.18
     this.hud.counter.scale(pop, pop)
     this.tools.node.alpha = this.tutorial.lesson ? 0.22 : 1

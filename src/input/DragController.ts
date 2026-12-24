@@ -1,4 +1,3 @@
-import { head, imp } from '../ui/ImpFaces'
 import { Board, legal, lines } from '../board/BoardModel'
 import { Plan, planMove, Weave } from '../board/Weave'
 import { Piece, shapes } from '../board/PieceGenerator'
@@ -15,7 +14,7 @@ export function unit(p: Piece, scale = 1) {
 export function trayLift(p: Piece, size: number, lift: number) {
   return clamp((pocketHeight() - shapes[p.shape].h * size) / 2, 0, lift)
 }
-export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, shadow = 1, mood = 0) {
+export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, shadow = 1) {
   const s = shapes[p.shape]
   for (const i of s.offsets)
     block(
@@ -28,17 +27,13 @@ export function drawPiece(g: G, p: Piece, cx: number, cy: number, size: number, 
       1,
       shadow,
     )
-  const j = head(p)
-  imp(g, p.color, cx + ((j % 8) - (s.w - 1) / 2) * size, cy + ((j >> 3) - (s.h - 1) / 2) * size, size, mood)
 }
-// Leave each settled piece in its own display list. A blink or tutorial bounce
-// only invalidates the slot that changed.
+// Each settled piece has its own display list, invalidated when its material changes.
 export class TraySlot {
   private g: G
   private piece: Piece
   private size: number
   private hint: number
-  private mood: number
   private dim: boolean
   private y: number
   private skin: number
@@ -52,12 +47,11 @@ export class TraySlot {
     if (this.piece) this.g.clear()
     this.piece = null
   }
-  draw(p: Piece, size: number, hint: number, mood: number, dim: boolean, skin: number) {
+  draw(p: Piece, size: number, hint: number, dim: boolean, skin: number) {
     if (
       p === this.piece &&
       size === this.size &&
       hint === this.hint &&
-      mood === this.mood &&
       dim === this.dim &&
       skin === this.skin &&
       layout.tray === this.y
@@ -66,7 +60,6 @@ export class TraySlot {
     this.piece = p
     this.size = size
     this.hint = hint
-    this.mood = mood
     this.dim = dim
     this.y = layout.tray
     this.skin = skin
@@ -78,7 +71,7 @@ export class TraySlot {
       g.save()
       g.alpha(0.23)
     }
-    drawPiece(g, p, x, slotY() - trayLift(p, size, hint * 14), size, 1 + hint, mood)
+    drawPiece(g, p, x, slotY() - trayLift(p, size, hint * 14), size, 1 + hint)
     if (dim) g.restore()
     if (hint) pic(g, 'shine', x + 51, layout.tray - 61, 33 * hint)
   }
@@ -86,7 +79,6 @@ export class TraySlot {
 
 export class DragController {
   private drawnLift = -1
-  private drawnMood = -1
   x = 0
   y = 0
   cx = 0
@@ -147,11 +139,9 @@ export class DragController {
           ? 0.032 * Math.sin(Math.PI * clamp((this.age - this.changed) / 155))
           : 0)
     n.scale(1 - stretch, 1 + stretch)
-    const mood = this.hit?.count ? 5 : this.valid ? 0 : 4
-    if (k === this.drawnLift && mood === this.drawnMood && n.graphics.cmds.length) return
+    if (k === this.drawnLift && n.graphics.cmds.length) return
     this.drawnLift = k
-    this.drawnMood = mood
     n.graphics.clear()
-    drawPiece(n.graphics, this.piece, 0, 0, u + (82 - u) * k, 1 + 3 * k, mood)
+    drawPiece(n.graphics, this.piece, 0, 0, u + (82 - u) * k, 1 + 3 * k)
   }
 }

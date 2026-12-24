@@ -1,11 +1,11 @@
-﻿import { back, clamp, wave } from '../core/GameConfig'
+import { back, clamp, wave } from '../core/GameConfig'
 import { rivals, rankOf } from '../core/Ranking'
 import { AudioManager } from '../services/AudioManager'
 import { G, layer, label, pic, formatScore, layout } from './Art'
 
 const gold = '#ffdf55',
   white = '#fff9ea',
-  dark = '#261041'
+  dark = '#17386d'
 const centers = [375, 149, 601]
 const feet = [348, 370, 370]
 const bannerY = 618,
@@ -160,7 +160,7 @@ class RankBanner {
     private currentRank = 0,
   ) {
     const n = (this.node = layer(parent))
-    pic(n.graphics, 'halo', 0, 0, 835, 203, 0.84, '#fa398c')
+    pic(n.graphics, 'halo', 0, 0, 835, 203, 0.84, '#ffb640')
     for (const side of [-1, 1]) {
       const wing = layer(n)
       wing.pos(202 * side, 2)
@@ -262,7 +262,7 @@ export class Leaderboard {
   ) {
     this.start = this.lastRank = rankOf(before)
     this.end = rankOf(before + points)
-    parent.graphics.drawRect(-1500, -1500, 3750, 4400, '#20103f')
+    parent.graphics.drawRect(-1500, -1500, 3750, 4400, '#163e85')
     this.backdrop = layer(parent)
     this.resize()
     const n = layer(parent)
@@ -294,7 +294,7 @@ export class Leaderboard {
     const extra = Math.max(0, layout.mid)
     pic(bg, 'stage', 375, 268 - extra / 2, 750, 560 + extra)
     for (const side of [-1, 1]) {
-      pic(bg, 'halo', 375 + side * 284, 1320 + extra, 740, 570, 0.6, '#882dde')
+      pic(bg, 'halo', 375 + side * 284, 1320 + extra, 740, 570, 0.6, '#359eff')
       for (let j = 0; j < 12; j++) {
         const x = 375 + side * (37 + j * 31)
         const y = 1320 + extra - ((j * 73) % 95)

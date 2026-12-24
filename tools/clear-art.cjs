@@ -1,194 +1,207 @@
-// Small pre-baked sprites for the moving seams. No runtime blur, masks or font dependencies.
+// Bake all in-play garden effects together. Each frame has its own safe gutter.
 const { createCanvas, Path2D, GlobalFonts } = require('@napi-rs/canvas')
 const sharp = require('sharp')
+const fs = require('node:fs')
+const path = require('node:path')
 const canvas = createCanvas(1024, 1024)
 const g = canvas.getContext('2d')
 g.lineCap = g.lineJoin = 'round'
-const tau = 2 * Math.PI
-function ramp(gradient, ...colors) {
-  colors.forEach((c, i) => gradient.addColorStop(i / (colors.length - 1), c))
-  return gradient
+const frames = {}
+const blue = '#144d91',
+  cream = '#fffbe6'
+let props
+function frame(name, x, y, w, h, fn) {
+  for (const [key, [l, t, a, b]] of Object.entries(frames))
+    if (x < l + a && l < x + w && y < t + b && t < y + h) throw Error(name + ' overlaps ' + key)
+  if (x + w > 1024 || y + h > 1024) throw Error('Overflow ' + name)
+  frames[name] = [x, y, w, h]
+  g.save()
+  g.beginPath()
+  g.rect(x, y, w, h)
+  g.clip()
+  g.translate(x + w / 2, y + h / 2)
+  fn()
+  g.restore()
 }
-function vertical(a, b, ...colors) {
-  return ramp(g.createLinearGradient(0, a, 0, b), ...colors)
+function linear(y, b, ...colors) {
+  const f = g.createLinearGradient(0, y, 0, b)
+  colors.forEach((v, i) => f.addColorStop(i / (colors.length - 1), v))
+  return f
 }
-function radial(r, ...colors) {
-  return ramp(g.createRadialGradient(0, 0, 0, 0, 0, r), ...colors)
-}
-function paint(p, fill, stroke, width) {
+function draw(shape, fill, stroke, width) {
+  const p = typeof shape === 'string' ? new Path2D(shape) : shape
+  if (fill) {
+    g.fillStyle = fill
+    g.fill(p)
+  }
   if (stroke) {
     g.strokeStyle = stroke
     g.lineWidth = width
     g.stroke(p)
   }
-  if (fill) {
-    g.fillStyle = fill
-    g.fill(p)
+}
+function type(s, x, y, px, fill, stroke, width) {
+  g.font = px + 'px GardenRound'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  if (stroke) {
+    g.strokeStyle = stroke
+    g.lineWidth = width
+    g.strokeText(s, x, y)
   }
+  g.fillStyle = fill
+  g.fillText(s, x, y)
 }
-function disc(x, y, r, fill) {
-  const p = new Path2D()
-  p.arc(x, y, r, 0, tau)
-  paint(p, fill)
+function symbol(id, x, y, d) {
+  g.drawImage(props[id], x - d / 2, y - d / 2, d, d)
 }
-function at(x, y, fn) {
-  g.save()
-  g.translate(x, y)
-  fn()
-  g.restore()
+function ribbon(word, n) {
+  const peak = n === 5
+  const edge = peak ? '#b95a13' : blue
+  const fabric = peak
+    ? ['#fff6af', '#ffdd57', '#ffb52b']
+    : n < 2
+      ? ['#41d4b8', '#10ac99', '#087d81']
+      : ['#5ec9ff', '#2b95ed', '#1760c4']
+  const face = 'M-189 -33 Q0 -68 189 -33 L183 49 Q0 20 -183 49Z'
+  for (const side of [1, -1]) {
+    g.save()
+    g.scale(side, 1)
+    draw('M138 -14 L245 -6 L219 26 L239 55 L149 43 Z', linear(-10, 49, ...fabric), edge, 5)
+    draw('M139 25 L183 48 L153 27Z', edge, edge, 4)
+    g.restore()
+  }
+  draw(face, linear(-44, 46, ...fabric), edge, 6)
+  g.setLineDash([6, 6])
+  draw('M-180 -25 Q0 -60 180 -25 M-176 39 Q0 12 176 39', null, peak ? '#fffef0' : '#dcfff9', 2.8)
+  g.setLineDash([])
+  for (const side of [-1, 1]) {
+    g.save()
+    g.scale(side, 1)
+    symbol(1, 190, 13, 62)
+    symbol(0, 180, -2, peak ? 62 : 53)
+    g.restore()
+  }
+  const size = [63, 62, 62, 55, 51, 61][n]
+  const ink = peak ? '#834010' : n < 2 ? '#086a69' : '#174d93'
+  type(word, 0, -1, size, ink, ink, 6)
+  type(word, 0, -4, size, cream, ink, 4)
 }
-// Paint all outlines before the faces so the extruded letters share one dark silhouette.
-const palette = [
-  ['Yum!', '#fff88c', '#ffbe23', '#ff7533'],
-  ['Good!', '#cafffc', '#48ffcd', '#00bfde'],
-  ['Great!', '#fbff99', '#ffdc2c', '#ff8112'],
-  ['Amazing!', '#fff3ff', '#ff96f7', '#fa4ba0'],
-  ['Excellent!', '#fffac1', '#ffdb48', '#fe7d21'],
-  ['Perfect!', '#ffffaa', '#ffdd30', '#ff8311'],
-]
-const font = process.env.YARN_DISPLAY_FONT || 'C:/Windows/Fonts/ariblk.ttf'
-if (!GlobalFonts.registerFromPath(font, 'ClearDisplay'))
-  throw Error('Set YARN_DISPLAY_FONT to the Arial Black font file')
-g.font = '112px ClearDisplay'
-for (let n = 0; n < palette.length; n++)
-  at(336, 80 + 166 * n, () => {
-    const [word, a, b, c] = palette[n]
-    const chars = Array.from(word)
-    const widths = chars.map((s) => g.measureText(s).width + 1)
-    const width = widths.reduce((s, v) => s + v)
-    g.scale(Math.min(1.2, 608 / width), 1)
-    const layer = (dy, line, ink, face) => {
-      let x = -width / 2
-      chars.forEach((char, i) => {
-        const w = widths[i],
-          u = (2 * x + w) / width
-        at(x + w / 2, 24 + 17 * u * u + dy, () => {
-          g.rotate(u * 0.105 + (i % 2 ? -0.019 : 0.02))
-          g.transform(1, 0, -0.065, 1, 0, 0)
-          g.textAlign = 'center'
-          if (line) {
-            g.strokeStyle = ink
-            g.lineWidth = line
-            g.strokeText(char, 0, 0)
-          }
-          if (face) {
-            g.fillStyle = face
-            g.fillText(char, 0, 0)
-          }
-        })
-        x += w
-      })
-    }
-    layer(11, 30, '#421043', '#421043')
-    layer(0, 30, '#421043', '#421043')
-    layer(8, 21, '#aa3261', '#aa3261')
-    layer(0, 21, '#fff3cf', '#fff3cf')
-    layer(4, 11, '#ac391a', '#ac391a')
-    layer(0, 9, '#73203a', '#73203a')
-    layer(0, 2, a, vertical(-80, 8, '#ffffff', a, b, b, c))
-  })
-// A tiny sewn-on label below the cheer for the second and later waves of one move.
-at(60, 80, () => {
-  const patch = new Path2D()
-  patch.roundRect(-54, -18, 108, 36, 16)
-  paint(patch, vertical(-18, 18, '#15c8ca', '#035c98'), '#40134e', 8)
-  paint(patch, null, '#fff2ad', 3)
-  g.setLineDash([3, 3])
-  const seam = new Path2D()
-  seam.roundRect(-50, -14, 100, 28, 13)
-  paint(seam, null, '#a6ffff', 1)
-  g.font = '17px ClearDisplay'
-  g.fillStyle = '#ffffff'
-  g.fillText('CHAIN', -40, 6)
-})
-// Double stitched wave with a soft gold edge and a distinct travelling dashed seam.
-at(852, 170, () => {
-  const glow = g.createRadialGradient(0, 0, 77, 0, 0, 166)
-  ;[
-    [0, '#ffb30000'],
-    [0.43, '#ff9a181f'],
-    [0.69, '#ff941ea0'],
-    [0.77, '#fffda8f0'],
-    [0.85, '#ffb71185'],
-    [1, '#ff940000'],
-  ].forEach(([k, c]) => glow.addColorStop(k, c))
-  disc(0, 0, 166, glow)
-  for (const [r, w, c] of [
-    [145, 4, '#fffde3'],
-    [134, 3, '#ffdf55'],
-    [119, 4, '#fffab2'],
-  ]) {
+function seamLoop() {
+  for (let i = 0; i < 2; i++) {
     const p = new Path2D()
-    p.arc(0, 0, r, 0, tau)
-    if (r === 119) g.setLineDash([8, 10])
-    paint(p, null, c, w)
+    p.arc(0, 0, 102 - i * 8, 0, Math.PI * 2)
+    if (i) g.setLineDash([7, 7])
+    draw(p, null, i ? '#fffdf2' : '#ffd45b', i ? 3.5 : 5)
   }
-})
-at(852, 386, () => {
-  g.scale(1, 0.25)
-  disc(0, 0, 164, radial(164, '#ffffdc', '#ffdf68ee', '#ff922cb0', '#ff590000'))
-  paint(new Path2D('M-161 0Q-6 -10 156 0Q-6 21 -161 0Z'), '#fffef3')
-})
-function twinkle(r, fill, stroke, width) {
-  const p = new Path2D()
-  p.moveTo(0, -r)
-  for (let i = 0; i < 4; i++) {
-    const a = (i * tau) / 4
-    p.quadraticCurveTo(
-      r * 0.1 * (Math.sin(a) + Math.cos(a)),
-      r * 0.1 * (Math.sin(a) - Math.cos(a)),
-      r * Math.cos(a),
-      r * Math.sin(a),
-    )
-  }
-  paint(p, fill, stroke, width)
 }
-at(775, 529, () => {
-  disc(0, 0, 91, radial(91, '#fffef6', '#fff9a2', '#ffc22b9c', '#ff642000'))
-  at(0, 0, () => {
-    g.rotate(0.785)
-    twinkle(58, '#fffad2', '#ffb011', 4)
-  })
-  twinkle(88, '#ffffff', '#ffed8a', 4)
-  disc(0, 0, 23, '#fff')
-})
-at(945, 480, () => {
-  const p = new Path2D()
-  for (let i = 0; i <= 10; i++) {
-    const a = (i * Math.PI) / 5,
-      r = i % 2 === 0 ? 34 : 19
-    p.lineTo(r * Math.sin(a), -r * Math.cos(a))
-  }
-  p.closePath()
-  paint(p, '#ff9317', '#813053', 11)
-  paint(p, vertical(-24, 27, '#ffffd9', '#ffe139', '#ff8610'), '#fffbc2', 6)
-  paint(new Path2D('M-15 -6L-5 -9L0 -22'), null, '#fff', 4)
-})
-at(940, 574, () => {
-  const p = new Path2D(
-    'M-30 24C-48 15 -42 -7 -30 -10 C-31 -31 -13 -35 -4 -29 C6 -46 35 -32 30 -13 C48 -8 45 16 33 20 C29 34 13 36 6 30 C-2 44 -23 37 -30 24',
+function petal(c1, c2) {
+  draw(
+    'M-19 -10 C-18 -28 4 -33 15 -18 C26 -3 8 21 -7 26 C-14 16 -21 2 -19 -10Z',
+    linear(-22, 25, c1, c2),
+    '#ffffffda',
+    1.6,
   )
-  paint(p, vertical(-10, 36, '#ffffff', '#ffefdb', '#f4aec2'), '#fff7e5', 3)
-  paint(new Path2D('M-20 -12Q-9 -23 -3 -12M8 -21Q15 -25 20 -18'), null, '#ffeacc', 4)
-})
-at(762, 661, () => {
-  const p = new Path2D('M-64 16C-27 20 -23 -28 -8 -22C14 -15 -30 24 9 18C33 14 38 -16 65 -18')
-  paint(p, null, '#ffffff', 12)
-  paint(p, null, '#cdb1b5', 4)
-})
-at(927, 665, () => {
-  g.scale(1, 0.24)
-  disc(0, 0, 75, radial(75, '#ffffffff', '#ffffffbf', '#ffffff00'))
-  paint(new Path2D('M-74 0L42 -12Q70 0 42 12Z'), '#ffffff')
-})
-at(852, 858, () => {
-  for (let j = 0; j < 24; j++) {
-    const r = 114 + ((j * 43) % 50)
-    const p = new Path2D('M-6 0L-13 -' + r + 'L14 -' + (r - 8) + 'L6 0Z')
-    paint(p, vertical(0, -r, '#fffecf', '#ffdf64ad', '#ffb21700'))
-    g.rotate(tau / 24)
+  draw('M-7 20 Q-3 12 3 -5', null, '#fffafaac', 3)
+}
+function littleStar() {
+  draw('M0 -45 Q4 -5 35 0 Q5 4 0 45 Q-5 4 -35 0 Q-4 -5 0 -45', cream, '#ffcd52', 3)
+}
+async function build() {
+  props = await require('./garden-props.cjs')()
+  const font = process.env.YARN_DISPLAY_FONT || 'C:/Windows/Fonts/ARLRDBD.TTF'
+  if (
+    !GlobalFonts.registerFromPath(font, 'GardenRound') &&
+    !GlobalFonts.registerFromPath('C:/Windows/Fonts/ariblk.ttf', 'GardenRound')
+  )
+    throw Error('Set YARN_DISPLAY_FONT to a rounded bold font')
+  const words = ['Nice!', 'Good!', 'Great!', 'Amazing!', 'Excellent!', 'Perfect!']
+  words.forEach((word, i) => frame(word, 0, 124 * i, 512, 124, () => ribbon(word, i)))
+  const propsToPack = {
+    daisy: 0,
+    leaves: 1,
+    basket: 2,
+    butterfly: 3,
+    glove: 9,
+    feltArrow: 10,
+    rewindSpool: 11,
+    scissorArm: 12,
+    moveHeart: 7,
   }
+  Object.entries(propsToPack).forEach(([name, id], i) => {
+    frame(name, 514 + (i % 3) * 168, 2 + Math.floor(i / 3) * 168, 166, 166, () => {
+      symbol(id, 0, 0, 162)
+      if (name === 'moveHeart') type('+1', 0, -4, 63, cream, '#26651c', 7)
+    })
+  })
+  frame('chain', 0, 752, 220, 72, () => {
+    const p = new Path2D()
+    p.roundRect(-104, -30, 208, 60, 27)
+    draw(p, linear(-30, 30, '#4caff9', '#1c65b9'), blue, 5)
+    g.setLineDash([5, 5])
+    const q = new Path2D()
+    q.roundRect(-97, -23, 194, 46, 20)
+    draw(q, null, '#daefff', 2)
+    type('Chain', -26, 0, 34, cream)
+  })
+  for (let i = 0; i < 10; i++)
+    frame('count' + i, i * 46, 829, 46, 59, () => type(String(i), 0, 0, 46, '#ffec7e', blue, 4))
+  frame('needle', 226, 752, 264, 58, () => {
+    draw(
+      'M-104 -9 L89 -7 L127 0 L89 7 L-104 9Z',
+      linear(-9, 9, '#fff9d6', '#ffcc65', '#ce6c23'),
+      '#a3541b',
+      3,
+    )
+    draw('M-91 -4 L89 -3', null, '#fffbc7', 3)
+    const p = new Path2D()
+    p.arc(-106, 0, 20, 0, Math.PI * 2)
+    draw(p, linear(-18, 19, '#fff4a2', '#eda12e', '#a84a13'), '#8a4319', 3)
+    draw('M-117 -7 Q-111 -15 -101 -12', null, '#fffbe6', 4)
+  })
+  frame('hoop', 516, 512, 218, 218, seamLoop)
+  frame('flare', 743, 512, 100, 100, littleStar)
+  frame('petal', 851, 512, 60, 64, () => petal('#ffffff', '#ffdda9'))
+  frame('peachPetal', 917, 512, 60, 64, () => petal('#fffbf1', '#fb8396'))
+  frame('curl', 748, 625, 148, 62, () => {
+    const p = 'M-66 16C-27 20 -23 -28 -8 -22C14 -15 -30 24 9 18C33 14 38 -16 65 -18'
+    draw(p, null, '#d6d0cf', 9)
+    draw(p, null, '#ffffff', 5)
+  })
+  frame('stitch', 914, 599, 96, 40, () => {
+    draw('M-44 0 Q-12 -17 44 0 Q-20 19 -44 0', linear(-6, 7, '#fff', '#fff8b4', '#ffca45'), '#a56924', 2)
+  })
+  // Keep opaque green in the central stripe so the direction remains visible over every colour.
+  frame('hem', 2, 905, 560, 34, () => {
+    const p = new Path2D()
+    p.roundRect(-274, -12, 548, 24, 12)
+    draw(p, linear(-12, 12, '#83fff3', '#4cdbcf', '#27cdbd'), '#0d6184', 4)
+    g.setLineDash([10, 9])
+    draw('M-259 -5 H259 M-259 5 H259', null, '#e7fff8', 2)
+  })
+  frame('fold', 2, 950, 664, 18, () => {
+    draw('M-327 0 H327', null, '#134f8b', 10)
+    draw('M-327 0 H327', null, '#38c9c5', 6)
+    for (let x = -323; x < 320; x += 16) draw('M' + x + ' 3 l7 -6', null, '#edfff3', 3)
+  })
+  frame('sewnLine', 2, 975, 664, 22, () => {
+    draw('M-327 0 H327', null, '#ba7219', 8)
+    draw('M-327 0 H327', null, '#ffca43', 5)
+    g.setLineDash([9, 8])
+    draw('M-327 0 H327', null, '#fffbea', 3.5)
+  })
+  await sharp(canvas.toBuffer('image/png'))
+    .png({ palette: true, colours: 256, dither: 0.08, compressionLevel: 9 })
+    .toFile(path.join(__dirname, '../assets/resources/yarn/clear.png'))
+  const lines = Object.entries(frames).map(([k, r]) => "  '" + k + "': [" + r.join(', ') + '],')
+  fs.writeFileSync(
+    path.join(__dirname, '../src/ui/EffectAtlas.ts'),
+    '// Generated by tools/clear-art.cjs\nexport const effectFrames: Record<string, number[]> = {\n' +
+      lines.join('\n') +
+      '\n}\n',
+  )
+}
+build().catch((err) => {
+  console.error(err)
+  process.exitCode = 1
 })
-sharp(canvas.toBuffer('image/png'))
-  .png({ palette: true, colours: 252, dither: 0 })
-  .toFile(__dirname + '/../assets/resources/yarn/clear.png')

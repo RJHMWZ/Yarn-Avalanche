@@ -5,7 +5,7 @@ import { seeds } from './LevelSeeds'
 import { campaign } from './Campaign'
 
 export const names =
-  'Gobbles|Blink|Spikester|Slurpee|Chomp|Fizz|Tickles|Bonk|Frosty|Grumps|Flaps|Twizzle|Sunny|Tusks|Bows|Frizz|Boing|Triclops|Twist|Jinx|Mallow|Peeper|Bickers|Zigzag|King Fluff|Reef|Patch|Twinkle|Screech|Beats|Punk|Squiggle|Drool|Orbit|Sprout|Gnash|Cozy|Dazzle|Flutter|Glacier|Dizzy|Magma|Mushling|Inky|Beanie|Smooch|Spooky|Echo|Merlin|Emperor Fuzz'.split(
+  'Tabby|Daisy|Balloon|Bunny|Strawberry|Duckling|Ice Cream|Honeybee|Peach|Puppy|Whale|Butterfly|Sunflower|Watering Can|Clownfish|Mushroom|Frog|Cupcake|Lamb|Apple|Teddy|Snail|Cherries|Teapot|Rainbow|Fox|Tulip|Panda|Pumpkin|Bluebird|Flamingo|Turtle|Bow|Sun|Grapes|Squirrel|Sailboat|Ladybug|Teacup|Penguin|Cottage|Calico|Pineapple|Mitten|Piglet|Swan|Umbrella|Owl|Carrot|Rainbow Star'.split(
     '|',
   )
 export const last = names.length

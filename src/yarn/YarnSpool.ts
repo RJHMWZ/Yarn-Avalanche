@@ -1,4 +1,3 @@
-import { imp } from '../ui/ImpFaces'
 import { G, crop, layout, pic, spoolX } from '../ui/Art'
 import { Config, clamp, back, wave, ease } from '../core/GameConfig'
 
@@ -142,8 +141,8 @@ export class YarnSpool {
     if (this.flash && !reduced) {
       const p = 1 - this.flash
       const size = 68 + 88 * ease(p)
-      pic(g, 'shock', x, y, size, size * 0.6, 0.84 * this.flash)
-      pic(g, 'flare', x, y - 45 - 28 * p, 62 * wave(p))
+      pic(g, 'hoop', x, y, size, size * 0.6, 0.72 * this.flash)
+      pic(g, this.full ? 'daisy' : 'petal', x + 24 * p, y - 36 - 22 * p, (this.full ? 48 : 23) * wave(p))
     }
     // Keep the wooden rims fixed while the coil grows from the bottom.
     crop(g, key, x - 34, y - 41, 68, 82, 0, 0.85, 1, 1)
@@ -168,16 +167,6 @@ export class YarnSpool {
         if (Math.sin(a) > 0)
           pic(g, 'halo', x + Math.cos(a) * w * 0.35, y + 30 - height / 2, 16, height, clamp(k * 0.45))
       }
-    }
-    if (!this.full && !this.wound && (this.flash > 0 || fill > 0.42)) {
-      imp(
-        g,
-        this.color,
-        x,
-        y + 28 - height * 0.5 - this.flash * 7,
-        Math.min(w, 48) + this.flash * 11,
-        this.flash > 0.1 ? 5 : 0,
-      )
     }
     if (this.full) {
       const beat = reduced ? 0 : wave((finale - this.color * 66) / 270)

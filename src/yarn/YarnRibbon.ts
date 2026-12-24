@@ -89,9 +89,9 @@ class Ribbon {
     if (!size) return
     const px = this.path[this.n * 2],
       py = this.path[this.n * 2 + 1]
-    pic(g, 'halo', px, py, size * 3, size * 3, 0.85, this.golden ? '#ffd634' : Config.colors[this.color])
+    pic(g, 'halo', px, py, size * 2.1, size * 2.1, 0.48, this.golden ? '#ffd634' : Config.colors[this.color])
     pic(g, 'ball' + this.color, px, py, size * 0.9)
-    if (this.golden) pic(g, 'shine', px, py, size * 1.8)
+    if (this.golden) pic(g, 'daisy', px, py, size * 1.12)
   }
 }
 // Concatenate independent strips without joining their endpoints. Keep one growing

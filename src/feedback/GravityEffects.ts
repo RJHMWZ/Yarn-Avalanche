@@ -1,3 +1,4 @@
+import { turn } from './GardenMotion'
 import type { Direction } from '../board/GravitySystem'
 import { clamp } from '../core/GameConfig'
 import { G, layout, pic } from '../ui/Art'
@@ -17,27 +18,13 @@ function edge(g: G, rotation: number, alpha: number) {
   if (alpha <= 0) return
   orient(g, rotation)
   g.alpha(alpha)
-  pic(g, 'halo', 0, -322, 820, 166, 0.84, '#00ffec')
-  g.drawRoundRect(-274, -343, 548, 20, 10, 10, 10, 10, '#106078', '#092643', 4)
-  g.drawRoundRect(-271, -341, 542, 14, 7, 7, 7, 7, '#26e5da')
-  g.drawLine(-264, -334, 264, -334, '#edffff', 5)
-  for (const x of [-266, 266]) {
-    pic(g, 'halo', x, -333, 118, 118, 0.95, '#11ffee')
-    pic(g, 'shine', x, -333, 57)
-  }
+  pic(g, 'hem', 0, -333, 560, 34)
+  for (const x of [-282, 282]) turn(g, 'leaves', x, -333, 35, 35, Math.sign(x) * 0.72)
   g.restore()
 }
 
-// A solid silhouette remains legible on a small phone and over a busy board.
-const outline = [0, -68, 57, -9, 54, 0, 23, 0, 23, 54, -23, 54, -23, 0, -54, 0, -57, -9]
-const inset = [0, -56, 45, -9, 15, -9, 15, 45, -15, 45, -15, -9, -45, -9]
 function arrow(g: G, y: number) {
-  pic(g, 'halo', 0, y, 240, 280, 0.94, '#19ffee')
-  g.drawPoly(0, y + 4, outline, '#073754', '#071839', 10)
-  g.drawPoly(0, y, outline, '#25ddcf', '#064d65', 4)
-  g.drawPoly(0, y, inset, '#f4fff3')
-  g.drawLines(0, y, [-17, -21, 0, -38, 17, -21], '#9bfbf0', 6)
-  for (const i of [0, 15, 30]) g.drawLine(0, y + i, 0, y + i + 8, '#31b9bc', 4)
+  pic(g, 'feltArrow', 0, y, 139)
 }
 
 // The cue shares the real fall's clock. Let the perpendicular re-centering finish first.
@@ -53,11 +40,7 @@ export function showFall(g: G, dir: Direction, t: number, remaining: number, red
   orient(g, angle(dir))
   g.alpha(opacity)
   arrow(g, y)
-  for (const x of [-164, 164]) {
-    pic(g, 'halo', x, y, 128, 182, 0.78, '#11ffee')
-    pic(g, 'chevron', x, y - 24, 84, 56)
-    pic(g, 'chevron', x, y + 16, 72, 48, 0.85)
-  }
+  for (const x of [-158, 158]) pic(g, 'feltArrow', x, y + 10, 75)
   g.restore()
 }
 
@@ -69,9 +52,9 @@ export function fallTrail(g: G, dir: Direction, x: number, y: number, distance: 
   g.translate(x, y)
   g.rotate(angle(dir))
   g.alpha(fade * clamp(length / 70))
-  pic(g, 'halo', 0, 36 + length / 3, 105, length * 1.4, 0.61, '#28fff1')
-  pic(g, 'dash', -11, 36 + length / 2, 6, length, 0.73, '#9affff')
-  pic(g, 'dash', 12, 36 + length / 3, 4, length * 0.7, 0.85, '#bcfff1')
+  for (let i = 0; i < length - 8; i += 25) {
+    turn(g, 'stitch', 0, 43 + i, 18, 7, quarter, 1 - i / length)
+  }
   g.restore()
 }
 
@@ -99,10 +82,9 @@ export function showTurn(g: G, from: Direction, progress: number, reduced: boole
   orient(g, start)
   g.alpha(fade * clamp((0.95 - progress) / 0.22))
   for (let i = 0; i <= 16; i++) {
-    const a = quarter * i / 16
+    const a = (quarter * i) / 16
     const lit = i / 16 <= u
-    g.drawCircle(radius * Math.sin(a), -radius * Math.cos(a), lit ? 7 : 5,
-      lit ? '#bbfff9' : '#449aac', '#0a3657', 2)
+    turn(g, 'stitch', radius * Math.sin(a), -radius * Math.cos(a), 17, 8, a, lit ? 1 : 0.46)
   }
   g.restore()
   orient(g, start + u * quarter)

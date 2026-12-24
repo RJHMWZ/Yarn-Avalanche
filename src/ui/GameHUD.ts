@@ -1,4 +1,4 @@
-import { label, layout, layer, pic, pill, formatScore, peek, G } from './Art'
+import { label, layout, layer, pic, pill, formatScore, peek, textures, G } from './Art'
 import { hitsSkinButton, skinButton, SkinPicker } from './SkinPicker'
 import { SaveManager } from '../services/AudioManager'
 import { wave, back, clamp } from '../core/GameConfig'
@@ -50,8 +50,8 @@ class ClothSwitch {
     this.state.stroke = 2
     this.knob = layer(this.track)
     const g = this.knob.graphics
-    pic(g, 'eye', 0, -2, 61)
-    pic(g, 'iris', 0, -2, 34)
+    g.drawCircle(0, -2, 26, '#fffdf4', '#246cc4', 4)
+    g.drawCircle(0, -2, 21, null, '#a9dfff', 2)
     this.from = this.position = Number(on)
     this.paint()
     this.draw(0)
@@ -60,9 +60,9 @@ class ClothSwitch {
     const g = this.track.graphics
     g.clear()
     if (this.on) pic(g, 'patch0', 0, 1, 183, 78)
-    else pic(g, 'patch3', 0, 1, 183, 78, 1, '#b7866c')
+    else pic(g, 'patch3', 0, 1, 183, 78, 1, '#acc8dc')
     this.state.text = this.on ? 'On' : 'Off'
-    this.state.strokeColor = this.on ? '#075b52' : '#70402a'
+    this.state.strokeColor = this.on ? '#075b52' : '#24568e'
     this.state.x = this.on ? -29 : 29
   }
   toggle(on: boolean) {
@@ -96,10 +96,8 @@ export class GameHUD {
   score: Laya.Text
   panel: Laya.Sprite
   picker: SkinPicker
-  private eyes: Laya.Sprite
-  private gazeX = NaN
-  private gazeY = NaN
-  private gazeTop = NaN
+  private progress: Laya.Text
+  private collected = -1
   private shownMoves = NaN
   private sheet: Laya.Sprite
   private mascot: Laya.Sprite
@@ -108,17 +106,17 @@ export class GameHUD {
   constructor(
     parent: Laya.Sprite,
     private save: SaveManager,
-    level: number,
+    private level: number,
   ) {
     this.base = layer(parent)
-    this.eyes = layer(parent)
+    this.progress = label(parent, 375, 0, 25, '#ffffff', 164)
     this.levelText = label(parent, 375, 0, 42, '#fffbe7', 260)
     this.levelText.text = 'Level ' + level
     this.levelText.stroke = 3
-    this.levelText.strokeColor = '#09594f'
-    this.score = label(parent, 161, 0, 32, '#70331e', 176)
+    this.levelText.strokeColor = '#17467e'
+    this.score = label(parent, 161, 0, 32, '#1b528f', 176)
     this.setScore(save.data.rankScore)
-    this.counter = label(parent, layout.movesX, 0, 32, '#70331e', 224)
+    this.counter = label(parent, layout.movesX, 0, 32, '#1b528f', 224)
   }
   buildPanel(parent: Laya.Sprite) {
     this.panel = layer(parent)
@@ -138,56 +136,29 @@ export class GameHUD {
     g.clear()
     const y = this.pauseY
     pic(g, 'pockets', 375, layout.tray, 736, layout.trayHeight)
-    for (const side of [-1, 1]) {
-      g.save()
-      g.translate(375, y + 9)
-      g.scale(side, 1)
-      pic(g, 'horn', -171, 0, 124, 133)
-      g.restore()
-    }
-    pic(g, 'patch0', 375, y - 24, 252, 82)
-    this.levelText.y = y - 28
-    const row = layout.head + 176
-    for (const x of [140, layout.movesX]) {
-      pill(g, x - 125, row - 42, 250, 84, '#250e42')
-      pill(g, x - 120, row - 38, 240, 74, '#ac693e')
-      pill(g, x - 119, row - 38, 238, 69, '#ffedbd')
-      pic(g, 'patch3', x, row - 1, 238, 70, 1, '#ffe2b6')
-    }
-    pic(g, 'star', 54, row - 3, 39)
+    pic(g, 'patch2', 375, y - 31, 269, 80)
+    this.levelText.y = y - 35
+    const row = layout.counterY
+    for (const x of [140, layout.movesX]) pic(g, 'patch3', x, row, 244, 78)
+    pic(g, 'star', 58, row - 3, 43)
     this.counter.y = this.score.y = row - 3
     pic(g, 'pause', this.pauseX, y, 84, 87)
-  }
-  // The face sits behind the lip so its eyes can pop up without covering a cell.
-  watch(now: number, x: number, y: number, excited: boolean, reduced: boolean) {
-    const blink = reduced || excited ? 0 : wave(((now + 830) % 4100) / 145)
-    const still = !excited && blink < 0.0001
-    if (still && this.gazeX === x && this.gazeY === y && this.gazeTop === layout.top) return
-    this.gazeX = still ? x : NaN
-    this.gazeY = y
-    this.gazeTop = layout.top
-    const g = this.eyes.graphics
-    g.clear()
-    const pop = reduced || !excited ? 0 : 1 + 0.12 * Math.sin(now * 0.026)
-    for (const side of [1, -1]) {
-      const cx = side < 0 ? 330 : 434
-      const cy = layout.top - (side < 0 ? 90 : 80) - 9 * pop
-      const size = (side < 0 ? 140 : 112) + 12 * pop
-      const open = 1 - 0.93 * blink
-      const dx = x - cx,
-        dy = Math.max(60, y - cy)
-      const reach = (size * 0.14) / Math.hypot(dx, dy)
-      const iris = size * (excited ? 0.32 : 0.46)
-      pic(g, 'eye', cx, cy, size, size * open)
-      pic(
-        g,
-        excited ? 'frenzy' : 'iris',
-        cx + dx * reach - side * 6,
-        cy + dy * reach * open,
-        iris,
-        iris * open,
-      )
+
+    // The home screen can resize while the level collection is still loading.
+    const target = 'toy' + this.level
+    if (textures[target]) {
+      g.drawCircle(375, row - 32, 47, '#ffdb5d', '#215699', 3)
+      g.drawCircle(375, row - 32, 43, '#fffcf0')
+      pic(g, target, 375, row - 34, 84)
     }
+    pill(g, 302, row + 4, 146, 40, '#18539d')
+    this.progress.y = row + 24
+  }
+  setProgress(shown: number, goal: number) {
+    const collected = Math.min(goal, Math.floor(shown))
+    if (this.collected === collected) return
+    this.collected = collected
+    this.progress.text = collected + ' / ' + goal
   }
   setScore(points: number) {
     this.score.text = formatScore(points)
@@ -197,7 +168,7 @@ export class GameHUD {
     if (this.shownMoves === moves) return
     this.shownMoves = moves
     this.counter.text = 'Moves ' + moves
-    this.counter.color = moves < 5 ? '#c8342b' : '#70331e'
+    this.counter.color = moves < 5 ? '#c8342b' : '#1b528f'
   }
   toggle(key: Option) {
     this.switches.find((s) => s.key === key)?.toggle(this.save.data[key])
@@ -223,7 +194,7 @@ export class GameHUD {
     this.sheet = this.mascot = null
     this.switches = []
     if (!mode) return
-    this.panel.graphics.drawRect(-1500, -1000, 3750, 3600, 'rgba(19,8,39,0.82)')
+    this.panel.graphics.drawRect(-1500, -1000, 3750, 3600, 'rgba(10,42,91,0.70)')
     const pause = mode === 'pause'
     const n = (this.sheet = layer(this.panel))
     const height = pause ? 674 : 484
@@ -236,7 +207,7 @@ export class GameHUD {
       const t = label(n, 375, y, size, '#fffbe7')
       t.text = v
       t.stroke = 3
-      t.strokeColor = '#12594f'
+      t.strokeColor = y < 500 ? '#17467e' : '#367210'
     }
     this.mascot = layer(n)
     peek(this.mascot.graphics, 421, 425)
@@ -247,23 +218,23 @@ export class GameHUD {
       pic(g, 'star', 375 + side * 127, 340, 44)
       pic(g, 'shine', 375 + side * 176, 322, 22)
     }
-    pic(layer(n).graphics, 'patch0', 375, 440, 439, 120)
+    pic(layer(n).graphics, 'patch2', 375, 440, 439, 120)
     title(pause ? 'Paused' : 'Settings', 434, 53)
     for (const { key, title, y } of menuRows) {
-      const t = label(n, 237, y - 2, 39, '#fff6d9', 174)
+      const t = label(n, 237, y - 2, 39, '#1b528f', 174)
       t.align = 'left'
       t.pivotX = 0
       t.text = title
       this.switches.push(new ClothSwitch(n, key, y, this.save.data[key]))
     }
-    for (let x = 144; x < 604; x += 16) g.drawLine(x, 610, x + 8, 610, '#9c68b2', 2)
+    for (let x = 144; x < 604; x += 16) g.drawLine(x, 610, x + 8, 610, '#dba35d', 2)
     pic(g, 'patch0', 375, resumeY, 435, 113)
     title(pause ? 'Resume' : 'Done', resumeY - 5, 44)
     if (pause) {
       skinButton(n, pauseSkinsY)
-      label(n, 270, navigationY, 31, '#ffb5db', 180).text = 'Restart'
-      label(n, 485, navigationY, 31, '#80ffe0', 180).text = 'Home'
-      g.drawLine(375, navigationY - 16, 375, navigationY + 16, '#9c68b2', 3)
+      label(n, 270, navigationY, 31, '#bf404e', 180).text = 'Restart'
+      label(n, 485, navigationY, 31, '#1b528f', 180).text = 'Home'
+      g.drawLine(375, navigationY - 16, 375, navigationY + 16, '#dba35d', 3)
     }
     this.panelAge = 0
     this.animatePanel(returning ? 570 : 0)

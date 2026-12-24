@@ -8,7 +8,7 @@
   html,body { margin:0; overflow:hidden; background:#000; touch-action:none; overscroll-behavior:none }
   #loading { position:fixed; inset:0; margin:auto; max-width:calc(100vh * 750 / 1334); box-sizing:border-box;
     z-index:10000; display:grid; place-content:center; text-align:center;
-    font: bold 18px/1.8 system-ui,sans-serif; color:#fff5d7; background:radial-gradient(#602080,#361353); padding:24px }
+    font: bold 18px/1.8 system-ui,sans-serif; color:#fffdf2; background:linear-gradient(#3d9af8,#2163bc); padding:24px }
   #loading::before { content:""; margin:0 auto 16px; width:30px; height:30px; border-radius:50%;
     border:6px dashed #ffc449; animation:spin 3s linear infinite }
   @keyframes spin { to { transform:rotate(360deg) } }

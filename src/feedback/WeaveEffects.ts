@@ -1,7 +1,6 @@
 import { Plan, Weave } from '../board/Weave'
 import type { Mirror } from '../core/Campaign'
 import { G, layer, layout, pic, X, Y } from '../ui/Art'
-import { imp } from '../ui/ImpFaces'
 
 type Axis = 'x' | 'y' | 'diagonal' | 'anti'
 type Rotation = 'point' | 'pinwheel'
@@ -31,7 +30,7 @@ function seam(g: G, axis: Axis, t: number, offset = 0, part: 'base' | 'lights' |
   g.save()
   g.translate(375 + (axis === 'x' ? offset : 0), layout.top + 328 + (axis === 'y' ? offset : 0))
   g.rotate(tilt[axis])
-  // Leave the centre of each diagonal square clear for faces.
+  // Keep the fabric visible in each diagonal square.
   if (part !== 'lights' && diagonal) {
     for (let i = -4; i <= 4; i++) {
       const edge = Math.abs(i) === 4
@@ -40,7 +39,7 @@ function seam(g: G, axis: Axis, t: number, offset = 0, part: 'base' | 'lights' |
       g.drawLine(x - w / 2, 0, x + w / 2, 0, '#143657', 7)
       for (let j = 0; j < w; j += 17) g.drawLine(x - w / 2 + j, 0, x - w / 2 + j + 12, 0, '#82ffff', 4)
     }
-  } else if (part !== 'lights') pic(g, 'mirror', 0, 0, span, 10)
+  } else if (part !== 'lights') pic(g, 'fold', 0, 0, span + 6, 18)
   if (part === 'base') {
     g.restore()
     return
@@ -48,16 +47,14 @@ function seam(g: G, axis: Axis, t: number, offset = 0, part: 'base' | 'lights' |
   for (const side of [-1, 1]) {
     const x = side * (span / 2 - ((t * 0.16) % span))
     const alpha = diagonal ? Math.cos((8 * Math.PI * x) / span) ** 2 : 0.8
-    pic(g, 'halo', x, 0, 90, 40, alpha * 0.72, '#5dfdff')
-    pic(g, 'shine', x, 0, 39, 19, alpha)
+    pic(g, 'flare', x, 0, 21, 18, alpha)
     const end = side * (span / 2 - (diagonal ? 18 : 1))
-    pic(g, 'halo', end, 0, 68, 68, 0.9, '#33e2ff')
-    pic(g, 'shine', end, 0, 38)
+    pic(g, 'stitch', end, 0, 24, 14)
   }
   g.restore()
 }
 
-// The hub fits between the four central faces. Each arrow spans one rotation.
+// The hub fits between the four central tiles. Each arrow spans one rotation.
 function orbit(g: G, mirror: Rotation, ink: string) {
   const half = mirror === 'point'
   const arc = half ? [-16, -12, -10, -20, 0, -20, 16, -20, 20, -3] : [11, -17, 18, -13, 20, -3]
@@ -94,7 +91,7 @@ function forecast(g: G, current: Mirror, next: Mirror) {
   // On the stitched lower lip, below even a five-cell piece and above Undo.
   // Avoid nested translations, which can reset the origin in Laya WebGL.
   const y = layout.tray + layout.trayHeight * 0.4
-  g.drawRoundRect(316, y - 20, 118, 40, 11, 11, 11, 11, '#29143f', '#cf84ed', 2)
+  g.drawRoundRect(316, y - 20, 118, 40, 11, 11, 11, 11, '#135899', '#ffcc59', 2)
   traySymbol(g, current, 339, y, '#82ffff')
   for (const x of [370, 380]) g.drawLines(x, y, [-5, -9, 5, 0, -5, 9], '#fff6ca', 4)
   traySymbol(g, next, 411, y, '#ffda71')
@@ -153,26 +150,19 @@ function echoes(g: G, mirror: Mirror, plan: Plan, t: number, placing: boolean) {
         y = Y(i)
       if (!placing) {
         pic(g, 'b' + plan.board[i], x, y, 80, 80, 0.82)
-        pic(g, 'halo', x, y, 119, 119, 0.33, '#51fff7')
       }
-      pic(g, 'shine', x + 28, y - 26, 25 + 8 * Math.sin(t / 100))
     }
     for (const i of plan.echoes)
-      g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, '#82ffff', 4)
-    if (plan.echoes.length && !placing) {
-      const i = plan.echoes[0]
-      imp(g, plan.board[i], X(i), Y(i), 66, 5)
-    }
+      g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, '#7bf7eb', 5)
   }
   // Keep the arrow count readable even if a copy touches the central joint.
   if (mirror === 'point' || mirror === 'pinwheel') {
     g.save()
     g.translate(375, layout.top + 328)
-    pic(g, 'halo', 0, 0, 114, 114, 0.65 + 0.15 * Math.cos(t / 320), '#25ffff')
     g.drawCircle(0, 0, 30, '#123150', '#65eaf6', 2)
     g.rotate(t * 0.00055)
     orbit(g, mirror, '#8fffff')
-    pic(g, 'shine', 0, 0, 25)
+    pic(g, 'flare', 0, 0, 14)
     g.restore()
   }
 }

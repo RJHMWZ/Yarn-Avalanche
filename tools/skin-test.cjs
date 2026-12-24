@@ -47,23 +47,44 @@ async function listen(p) {
 }
 
 async function atlas() {
-  const { data, info } = await sharp(__dirname + '/../assets/resources/yarn/faceSkins.png')
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  assert.deepEqual([info.width, info.height, info.channels], [1536, 960, 4])
-  for (let i = 0; i < 360; i++) {
-    let opaque = 0
-    for (let y = 0; y < 64; y++) {
-      const row = (Math.floor(i / 24) * 64 + y) * info.width + (i % 24) * 64
-      for (let x = 0; x < 64; x++) {
-        const a = data[4 * (row + x) + 3]
-        if (!x || x === 63 || !y || y === 63) assert.equal(a, 0, 'Atlas bleed in frame ' + i)
-        if (a > 128) opaque++
+  // The last two cells on each sheet are shared shadow and halo frames for TileBatch.
+  const samples = Array.from({ length: 6 }, () => [])
+  for (const file of ['impFaces', 'faceSkins']) {
+    const { data, info } = await sharp(__dirname + '/../assets/resources/yarn/' + file + '.png')
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    assert.deepEqual([info.width, info.height, info.channels], [800, 400, 4])
+    for (let i = 0; i < 32; i++) {
+      const cell = file + ' ' + i
+      let opaque = 0
+      const tile = []
+      for (let y = 0; y < 100; y++) {
+        const row = (Math.floor(i / 8) * 100 + y) * info.width + (i % 8) * 100
+        for (let x = 0; x < 100; x++) {
+          const p = 4 * (row + x)
+          const a = data[p + 3]
+          if (x < 2 || x >= 98 || y < 2 || y >= 98) assert.equal(a, 0, 'Atlas bleed in ' + cell)
+          if (a > 128) opaque++
+          if (i < 30 && x >= 11 && x < 89 && y >= 11 && y < 89) {
+            assert(a > 240, 'Hole inside fabric ' + cell)
+            tile.push(data[p], data[p + 1], data[p + 2])
+          }
+        }
       }
+      if (i >= 30) {
+        assert(opaque > 100, 'Missing shared effect in ' + cell)
+        continue
+      }
+      assert(opaque > 7800, 'Material must cover an entire tile in ' + cell)
+      for (const previous of samples[i % 6]) {
+        const diff = tile.reduce((sum, v, j) => sum + Math.abs(v - previous[j]), 0) / tile.length
+        assert(diff > 10, 'Duplicate material ' + cell)
+      }
+      samples[i % 6].push(tile)
     }
-    assert(opaque > 100, 'Missing expression ' + i)
   }
+  assert(samples.every((colors) => colors.length === 10))
 }
 
 async function check(canvas) {

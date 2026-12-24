@@ -1,5 +1,4 @@
 import { G, layout, Paint, pic, textures, X, Y } from '../ui/Art'
-import { heads } from '../ui/ImpFaces'
 import { Board } from './BoardModel'
 import { clamp } from '../core/GameConfig'
 import { patternFace } from '../character/Pattern'
@@ -89,18 +88,18 @@ export class BoardTurn {
     this.sin = Math.sin(angle) * (first ? 1 : -1) * (opening ? 1 : -1)
     this.cos = Math.abs(Math.cos(angle))
     const depth = Math.abs(this.sin)
-    pic(g, 'halo', 375, this.center + 325, 710 * this.cos + 85, 88, depth * 0.65, '#6c331a')
+    pic(g, 'halo', 375, this.center + 325, 710 * this.cos + 85, 88, depth * 0.65, '#133479')
     // The spine remains visible even when both faces are edge-on.
     if (depth > 0.02) {
-      this.shape(g, 345, 46, '#123b45', 24)
-      this.shape(g, 344, 46, '#27878a', 19)
-      this.shape(g, 344, 46, '#155661', 15)
-      this.shape(g, 344, 46, '#207179', 7)
+      this.shape(g, 345, 46, '#194781', 24)
+      this.shape(g, 344, 46, '#5098ed', 19)
+      this.shape(g, 344, 46, '#25599c', 15)
+      this.shape(g, 344, 46, '#3570b8', 7)
     }
     if (this.cos > 0.003) {
       this.paint(g, 'board', 375, this.center, 736)
       if (pattern) {
-        this.shape(g, 333, 34, '#12364b')
+        this.shape(g, 333, 34, '#25599c')
         patternFace(g, id, 0, 0, false, this.paint, (x, y, u, v) => {
           const a = this.scaleAt(x - 375),
             b = this.scaleAt(u - 375)
@@ -109,7 +108,7 @@ export class BoardTurn {
             this.center + (y - this.center) * a,
             this.projectX(u - 375, b),
             this.center + (v - this.center) * b,
-            '#a4dad7',
+            '#fff1bd',
             3 * this.cos,
           )
         })
@@ -118,7 +117,6 @@ export class BoardTurn {
           if (board[i] < 0) continue
           this.paint(g, 'shadow', X(i) + 1, Y(i) + 3, 90, 90, 0.64)
           this.paint(g, 'b' + board[i], X(i), Y(i), 84)
-          if (heads(board).indexOf(i) >= 0) this.paint(g, 'imp' + board[i], X(i), Y(i), 72)
         }
       }
       this.shape(g, 346, 43, 'rgba(2,24,43,' + depth * depth * 0.38 + ')')
