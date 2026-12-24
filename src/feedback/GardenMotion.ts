@@ -21,7 +21,7 @@ export function turn(
 }
 
 // A short outward curl, followed by a slower fall. Use only after committing an action.
-export function petals(
+export function clippings(
   g: G,
   x: number,
   y: number,
@@ -40,7 +40,16 @@ export function petals(
     const px = x + d * Math.cos(a) + 12 * wave(p) * side
     const py = y + d * 0.77 * Math.sin(a) + radius * (0.6 * p * p - 0.25 * p)
     const w = (i % 4 === 0 ? 32 : 24) * Math.sqrt(wave(p))
-    turn(g, i % 4 === 0 ? 'leaves' : i % 2 ? 'petal' : 'peachPetal', px, py, w, w, a + side * p * 2.6, fade)
+    turn(
+      g,
+      i % 4 === 0 ? 'curl' : i % 2 ? 'creamThread' : 'coralThread',
+      px,
+      py,
+      w,
+      w,
+      a + side * p * 2.6,
+      fade,
+    )
   }
 }
 

@@ -1,4 +1,4 @@
-import { turn, petals, needle } from './GardenMotion'
+import { turn, clippings, needle } from './GardenMotion'
 import { Piece, shapes } from '../board/PieceGenerator'
 import { clamp, wave } from '../core/GameConfig'
 import { drawPiece, unit } from '../input/DragController'
@@ -155,7 +155,7 @@ export class ToolEffects {
       if (a >= 1050 && a - dt < 1050) {
         fx.burst(x, y, p.color, 14, 2)
       }
-      if (!reduced && shine > 0) petals(g, x, y, (a - 885) / 345, 100, 5, i * 2)
+      if (!reduced && shine > 0) clippings(g, x, y, (a - 885) / 345, 100, 5, i * 2)
     }
     if (hop > 0) {
       const d = hop * (138 + 32 * wave((t - 350) / 380))
@@ -197,7 +197,7 @@ export class ToolEffects {
       const size = 58 + 37 * wave(u)
       turn(g, 'moveHeart', x, y, size, size, 0.12 * wave(u) * (i % 2 ? 1 : -1))
     }
-    if (!reduced) petals(g, tx, ty, (t - 530) / 490, 103, 10)
+    if (!reduced) clippings(g, tx, ty, (t - 530) / 490, 103, 10)
   }
   get pendingMoves() {
     return this.bonusMoves - clamp(1 + Math.floor((this.bonusAge - 560) / 76), 0, this.bonusMoves)

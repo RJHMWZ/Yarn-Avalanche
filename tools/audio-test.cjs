@@ -42,7 +42,7 @@ async function run() {
     })
     const click = (x, y) => p.mouse.click(x * 0.6, y * 0.6)
     const wait = (phase) => p.waitForFunction((s) => game.phase === s, phase, { timeout: 20000 })
-    await click(62, 667)
+    await click(78, 78)
     await p.waitForFunction(() => window.tap && game.hud.panelAge === 570)
     await click(488, 559)
     await click(488, 559)

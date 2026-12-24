@@ -1,4 +1,4 @@
-// Bake all in-play garden effects together. Each frame has its own safe gutter.
+// Bake all in-play textile effects together. Each frame has its own safe gutter.
 const { createCanvas, Path2D, GlobalFonts } = require('@napi-rs/canvas')
 const sharp = require('sharp')
 const fs = require('node:fs')
@@ -7,7 +7,7 @@ const canvas = createCanvas(1024, 1024)
 const g = canvas.getContext('2d')
 g.lineCap = g.lineJoin = 'round'
 const frames = {}
-const blue = '#144d91',
+const blue = '#123f63',
   cream = '#fffbe6'
 let props
 function frame(name, x, y, w, h, fn) {
@@ -62,7 +62,7 @@ function ribbon(word, n) {
     ? ['#fff6af', '#ffdd57', '#ffb52b']
     : n < 2
       ? ['#41d4b8', '#10ac99', '#087d81']
-      : ['#5ec9ff', '#2b95ed', '#1760c4']
+      : ['#60b3da', '#398ab8', '#236895']
   const face = 'M-189 -33 Q0 -68 189 -33 L183 49 Q0 20 -183 49Z'
   for (const side of [1, -1]) {
     g.save()
@@ -78,8 +78,9 @@ function ribbon(word, n) {
   for (const side of [-1, 1]) {
     g.save()
     g.scale(side, 1)
-    symbol(1, 190, 13, 62)
-    symbol(0, 180, -2, peak ? 62 : 53)
+    g.translate(177, 1)
+    g.scale(0.31, 0.31)
+    button()
     g.restore()
   }
   const size = [63, 62, 62, 55, 51, 61][n]
@@ -95,14 +96,22 @@ function seamLoop() {
     draw(p, null, i ? '#fffdf2' : '#ffd45b', i ? 3.5 : 5)
   }
 }
-function petal(c1, c2) {
-  draw(
-    'M-19 -10 C-18 -28 4 -33 15 -18 C26 -3 8 21 -7 26 C-14 16 -21 2 -19 -10Z',
-    linear(-22, 25, c1, c2),
-    '#ffffffda',
-    1.6,
-  )
-  draw('M-7 20 Q-3 12 3 -5', null, '#fffafaac', 3)
+function button() {
+  for (const radius of [68, 52]) {
+    const ring = new Path2D()
+    ring.arc(0, 0, radius, 0, 2 * Math.PI)
+    draw(ring, linear(-68, 68, '#fff5bd', '#ffcb48', '#ec8a18'), '#985310', 4)
+  }
+  for (const x of [-21, 21]) {
+    const hole = new Path2D()
+    hole.arc(x, 0, 11, 0, 2 * Math.PI)
+    draw(hole, '#8c4e12')
+  }
+  draw('M-21 0 L21 0', null, cream, 10)
+}
+function clipping(color) {
+  draw('M-10 22 C-18 2 16 -5 10 -22', null, color, 13)
+  draw('M-11 21 C-17 2 15 -5 9 -22', null, '#ffffff80', 3)
 }
 function littleStar() {
   draw('M0 -45 Q4 -5 35 0 Q5 4 0 45 Q-5 4 -35 0 Q-4 -5 0 -45', cream, '#ffcd52', 3)
@@ -118,10 +127,7 @@ async function build() {
   const words = ['Nice!', 'Good!', 'Great!', 'Amazing!', 'Excellent!', 'Perfect!']
   words.forEach((word, i) => frame(word, 0, 124 * i, 512, 124, () => ribbon(word, i)))
   const propsToPack = {
-    daisy: 0,
-    leaves: 1,
     basket: 2,
-    butterfly: 3,
     glove: 9,
     feltArrow: 10,
     rewindSpool: 11,
@@ -134,6 +140,7 @@ async function build() {
       if (name === 'moveHeart') type('+1', 0, -4, 63, cream, '#26651c', 7)
     })
   })
+  frame('sewButton', 514, 338, 166, 166, button)
   frame('chain', 0, 752, 220, 72, () => {
     const p = new Path2D()
     p.roundRect(-104, -30, 208, 60, 27)
@@ -161,8 +168,8 @@ async function build() {
   })
   frame('hoop', 516, 512, 218, 218, seamLoop)
   frame('flare', 743, 512, 100, 100, littleStar)
-  frame('petal', 851, 512, 60, 64, () => petal('#ffffff', '#ffdda9'))
-  frame('peachPetal', 917, 512, 60, 64, () => petal('#fffbf1', '#fb8396'))
+  frame('creamThread', 851, 512, 60, 64, () => clipping('#ffe594'))
+  frame('coralThread', 917, 512, 60, 64, () => clipping('#ff8590'))
   frame('curl', 748, 625, 148, 62, () => {
     const p = 'M-66 16C-27 20 -23 -28 -8 -22C14 -15 -30 24 9 18C33 14 38 -16 65 -18'
     draw(p, null, '#d6d0cf', 9)

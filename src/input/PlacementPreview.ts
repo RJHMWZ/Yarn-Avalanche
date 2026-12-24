@@ -60,8 +60,7 @@ export function clearPreview(g: G, age: number, reduced: boolean) {
     g.translate(375, layout.top + 328)
     g.rotate((side * Math.PI) / 2)
     pic(g, 'sewnLine', 0, -334, 628, 20)
-    pic(g, 'leaves', -306, -339, 41)
-    pic(g, 'daisy', -332, -332, 47 + offset)
+    pic(g, 'sewButton', -332, -332, 36 + offset)
     g.restore()
   }
 }

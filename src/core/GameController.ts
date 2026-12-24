@@ -303,7 +303,7 @@ export class GameController {
     this.tools = new ToolBar(play, this.level.bonusMoves)
     this.toolFx = new ToolEffects(this.level.bonusMoves)
     this.revival = null
-    this.journey = new Journey(this.root, this.save)
+    this.journey = new Journey(this.root, this.save, this.debug ? 375 : 599)
     this.hud.buildPanel(this.root)
     this.debug?.attach(this.root)
     // Above every overlay, including the leaderboard, full-board flashes and debug dimmer.
@@ -1343,7 +1343,6 @@ export class GameController {
     }
     const pending = this.revival ? this.revival.pending(t) : this.toolFx.pendingMoves
     this.hud.update(this.moves - pending)
-    this.hud.setProgress(this.knit.shown, this.level.goal)
     const pop = 1 + (this.revival?.extra ? wave((t - 1240) / 350) : this.toolFx.movePulse) * 0.18
     this.hud.counter.scale(pop, pop)
     this.tools.node.alpha = this.tutorial.lesson ? 0.22 : 1

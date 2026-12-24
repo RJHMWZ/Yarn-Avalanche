@@ -281,7 +281,7 @@ export class Leaderboard {
     const showRank = fromHome && this.start === this.end && this.end !== 1
     this.banner = new RankBanner(n, this.start > this.end, showRank ? this.end : 0)
     pic(g, 'patch0', 375, continueY, 456, 122)
-    caption(n, 375, continueY - 6, 46, fromHome ? 'Close' : 'Continue', white, 4)
+    caption(n, 375, continueY - 6, 46, fromHome ? 'Close' : 'Continue', '#123f63')
     this.jumper = layer(n)
     pic(this.jumper.graphics, 'halo', 0, 0, 250, 250, 1, '#ffcf39')
     pic(this.jumper.graphics, 'toy' + avatar, 0, 0, 166)

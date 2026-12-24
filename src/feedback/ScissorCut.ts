@@ -133,7 +133,7 @@ export function drawScissors(g: G, row: number, t: number, reduced: boolean) {
       const sx = x + 48 - kick * 84,
         sy = cy + side * (12 + kick * 60)
       const size = 30 * wave(kick)
-      turn(g, side === 1 ? 'curl' : 'peachPetal', sx, sy, size, size, kick * side * 2.4)
+      turn(g, side === 1 ? 'curl' : 'coralThread', sx, sy, size, size, kick * side * 2.4)
     }
   }
 }

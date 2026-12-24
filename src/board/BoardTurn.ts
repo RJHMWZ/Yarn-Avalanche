@@ -91,15 +91,15 @@ export class BoardTurn {
     pic(g, 'halo', 375, this.center + 325, 710 * this.cos + 85, 88, depth * 0.65, '#133479')
     // The spine remains visible even when both faces are edge-on.
     if (depth > 0.02) {
-      this.shape(g, 345, 46, '#194781', 24)
-      this.shape(g, 344, 46, '#5098ed', 19)
-      this.shape(g, 344, 46, '#25599c', 15)
-      this.shape(g, 344, 46, '#3570b8', 7)
+      this.shape(g, 345, 46, '#133d61', 24)
+      this.shape(g, 344, 46, '#ffefc6', 19)
+      this.shape(g, 344, 46, '#204d70', 15)
+      this.shape(g, 344, 46, '#356886', 7)
     }
     if (this.cos > 0.003) {
       this.paint(g, 'board', 375, this.center, 736)
       if (pattern) {
-        this.shape(g, 333, 34, '#25599c')
+        this.shape(g, 333, 34, '#204d70')
         patternFace(g, id, 0, 0, false, this.paint, (x, y, u, v) => {
           const a = this.scaleAt(x - 375),
             b = this.scaleAt(u - 375)

@@ -1,4 +1,4 @@
-import { petals, needle } from './GardenMotion'
+import { clippings, needle } from './GardenMotion'
 import { back, clamp, ease, wave } from '../core/GameConfig'
 import { G, crop, label, layout, pic, slotX, slotY } from '../ui/Art'
 import { YarnRibbon } from '../yarn/YarnRibbon'
@@ -48,7 +48,7 @@ export class Revival {
       pic(g, 'halo', 375, 948 - 239 * p, 390 - 200 * p, 170, 0.9 * wave(p), '#ffeca4')
       pic(g, 'shine', 375, 948 - 239 * p, 70 * wave(p))
     }
-    if (!reduced) petals(g, 375, center, (t - 487) / 800, 309, 18)
+    if (!reduced) clippings(g, 375, center, (t - 487) / 800, 309, 18)
     // The original three balls pull free and feed the active row of the heart.
     if (!reduced && t >= 130 && fill < 1) {
       const u = clamp((t - 130) / 545),
@@ -137,6 +137,6 @@ export class Revival {
     g.restore()
   }
   private landing(g: G, x: number, y: number, age: number, r: number) {
-    petals(g, x, y, age / 350, r, 8)
+    clippings(g, x, y, age / 350, r, 8)
   }
 }

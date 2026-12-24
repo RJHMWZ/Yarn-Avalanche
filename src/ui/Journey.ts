@@ -1,4 +1,4 @@
-import { label, layer, pic, layout, crop, formatScore, peek, pill } from './Art'
+import { label, layer, pic, layout, crop, formatScore, peek } from './Art'
 import { hitsSkinButton, skinButton } from './SkinPicker'
 import { back, clamp, wave, Config } from '../core/GameConfig'
 import { last, lessons, Level } from '../core/Levels'
@@ -6,25 +6,27 @@ import { SaveManager } from '../services/AudioManager'
 import { Revival } from '../feedback/Revival'
 const winCenter = 595
 // Local coordinates in the centred 750 × 1334 menu, shared by drawing and input.
-const sideInset = 62,
-  sideY = 667
-function homeButtons(parent: Laya.Sprite) {
-  const g = layer(parent).graphics
-  for (const x of [sideInset, 750 - sideInset]) pic(g, 'badge0', x, sideY, 104, 106)
-  pic(g, 'gear', sideInset, sideY - 3, 68, 65)
-  // A little two-handled cup, with the same gold star as the score counter.
+const settingsX = 78
+function homeBar(parent: Laya.Sprite, rankX: number, score: string) {
+  const g = parent.graphics
+  pic(g, 'badge0', settingsX, 0, 88, 89)
+  pic(g, 'gear', settingsX, -2, 58, 56)
+  pic(g, 'patch3', rankX, 0, 248, 80)
+  // The points badge opens the ranking, leaving the main illustration clear.
   g.save()
-  g.translate(750 - sideInset, sideY - 3)
+  g.translate(rankX - 81, -4)
+  const ochre = '#a95b0b',
+    gold = '#ffb91e'
   for (const side of [-1, 1])
-    g.drawCurves(0, 0, [15 * side, -17, 40 * side, -23, 23 * side, -3, 19 * side, 1, 12 * side, 1], ivory, 5)
-  g.drawRoundRect(-4, 5, 8, 19, 3, 3, 3, 3, ivory)
-  g.drawRoundRect(-16, 19, 32, 7, 3, 3, 3, 3, ivory)
-  g.drawPoly(0, 0, [-20, -23, 20, -23, 17, -4, 12, 5, 6, 10, -6, 10, -12, 5, -17, -4], ivory)
-  g.drawRoundRect(-23, -26, 46, 6, 3, 3, 3, 3, ivory)
-  pic(g, 'star', 0, -8, 26)
+    g.drawCurves(0, 0, [14 * side, -15, 33 * side, -18, 24 * side, -3, 19 * side, 4, 11 * side, 3], ochre, 4)
+  g.drawRoundRect(-3, 3, 6, 16, 2, 2, 2, 2, ochre)
+  g.drawRoundRect(-14, 15, 28, 6, 3, 3, 3, 3, gold, ochre, 2)
+  g.drawPoly(0, 0, [-17, -19, 17, -19, 15, -5, 11, 4, 5, 8, -5, 8, -11, 4, -15, -5], gold, ochre, 2)
+  g.drawLine(-12, -14, 11, -14, '#fff6b3', 3)
   g.restore()
+  text(parent, score, rankX + 22, -4, Math.min(34, Math.floor(276 / score.length)))
 }
-const navy = '#1b528f',
+const navy = '#123f63',
   ivory = '#fffbe7'
 function text(n: Laya.Sprite, v: string, x: number, y: number, size: number, c = navy) {
   const t = label(n, x, y, size, c, 720)
@@ -49,8 +51,7 @@ function button(
   const btn = layer(n)
   btn.pos(x, y)
   pic(btn.graphics, 'patch' + color, 0, 0, w, h)
-  const caption = text(btn, title, video ? 43 : 0, -5, size, color === 3 ? navy : ivory)
-  if (color === 0) caption.strokeColor = '#367210'
+  const caption = text(btn, title, video ? 43 : 0, -5, size, color === 0 || color === 3 ? navy : ivory)
   if (color === 1) caption.strokeColor = '#ac2b36'
   if (video) {
     const g = btn.graphics
@@ -66,7 +67,10 @@ export class Journey {
   node: Laya.Sprite
   age = 0
   mode: Screen
-  private totalScore: Laya.Sprite
+  private topBar: Laya.Sprite
+  get barY() {
+    return 78 - layout.mid * 0.56
+  }
   private hero: Laya.Sprite
   private skins: Laya.Sprite
   get playY() {
@@ -76,8 +80,8 @@ export class Journey {
     return this.playY + 129
   }
   homeControl(x: number, y: number) {
-    if (Math.hypot(x - sideInset, y - sideY) < 62) return 'settings'
-    if (Math.hypot(x - (750 - sideInset), y - sideY) < 62) return 'ranking'
+    if (Math.hypot(x - settingsX, y - this.barY) < 55) return 'settings'
+    if (Math.abs(x - this.rankX) < 124 && Math.abs(y - this.barY) < 49) return 'ranking'
     if (Math.abs(x - 375) < 252 && Math.abs(y - this.playY) < 67) return 'play'
     if (hitsSkinButton(x, y, this.skinsY)) return 'skins'
     return null
@@ -92,6 +96,7 @@ export class Journey {
   constructor(
     parent: Laya.Sprite,
     private save: SaveManager,
+    readonly rankX: number,
   ) {
     this.node = layer(parent)
   }
@@ -104,31 +109,21 @@ export class Journey {
     this.age = 0
     this.mode = mode
     this.sheet = layer(this.node)
-    this.totalScore = this.hero = this.action = this.tangle = null
+    this.topBar = this.hero = this.action = this.tangle = null
   }
   home() {
     this.reset('home')
-    const n = this.sheet,
-      score = (this.totalScore = layer(n)),
-      g = score.graphics,
-      d = this.save.data
+    const n = this.sheet
+    const d = this.save.data
     const id = Math.min(last, d.cleared + 1)
-    const total = formatScore(d.rankScore)
-    pill(g, 241, 29, 268, 81, '#1a5099')
-    pill(g, 244, 28, 262, 76, '#ffdc62')
-    pill(g, 249, 33, 252, 66, '#2577cc')
-    pic(g, 'star', 290, 66, 49)
-    text(score, total, 399, 65, Math.min(37, Math.floor(255 / total.length)), ivory)
+    this.topBar = layer(n)
+    this.topBar.y = this.barY
+    homeBar(this.topBar, this.rankX, formatScore(d.rankScore))
     this.hero = layer(n)
-    pic(this.hero.graphics, 'title', 0, 0, 578, 289)
-    this.hero.pos(375, 262)
-    this.action = button(n, 'Level ' + id, 375, this.playY, 482, 128, 0, 49)
-    for (const side of [-1, 1]) {
-      pic(this.action.graphics, 'star', side * 176, -5, 50)
-    }
+    pic(this.hero.graphics, 'title', 0, 0, 516, 258)
+    this.hero.pos(375, 281 - layout.mid * 0.34)
+    this.action = button(n, 'Level ' + id, 375, this.playY, 448, 125, 0, 50)
     this.skins = skinButton(n, this.skinsY)
-    this.sparks = layer(n)
-    homeButtons(n)
   }
   result(win: boolean, l: Level, yarn: number, moves: number, refill = false) {
     this.reset(win ? 'win' : 'over')
@@ -188,11 +183,6 @@ export class Journey {
         pic(puppet.graphics, 'ball' + (side < 0 ? 0 : 3), 0, 0, 87)
         this.charms.push(puppet)
       }
-    }
-    if (win && !final) {
-      const badge = this.action.graphics
-      pic(badge, 'toy' + (l.id + 1), 151, -4, 86, 86, 0.75, '#073f42')
-      text(this.action, '?', 151, -6, 38, ivory)
     }
     if (!final) text(n, win ? 'Home' : 'Try again', 375, 1064, 35, '#1c5da8')
     this.sparks = layer(this.node)
@@ -259,15 +249,15 @@ export class Journey {
     if (home) {
       this.action.y = this.playY
       this.skins.y = this.skinsY
-      this.totalScore.y = -layout.mid * 0.62
-      this.hero.y = 267 - layout.mid * 0.26 + 6 * Math.sin((2 * Math.PI * t) / 3600) * k
-    } else {
-      this.sheet.scale(zoom, zoom)
-      const bob = Math.sin(t * 0.0037) * k
-      this.hero.y = (win ? winCenter : 520) + bob * 5 - (win ? wave((t - 270) / 435) * 24 * k : 0)
-      this.hero.rotation = win ? bob * 5 : Math.sin(t * 0.014) * 5 * Math.exp(-t / 1700) * k - 4
+      this.topBar.y = this.barY
+      this.hero.y = 281 - layout.mid * 0.34
+      return
     }
-    const pulse = home ? 0.03 * (1 - Math.cos((2 * Math.PI * t) / 1800)) : 0.033 * wave((t % 2100) / 700)
+    this.sheet.scale(zoom, zoom)
+    const bob = Math.sin(t * 0.0037) * k
+    this.hero.y = (win ? winCenter : 520) + bob * 5 - (win ? wave((t - 270) / 435) * 24 * k : 0)
+    this.hero.rotation = win ? bob * 5 : Math.sin(t * 0.014) * 5 * Math.exp(-t / 1700) * k - 4
+    const pulse = 0.033 * wave((t % 2100) / 700)
     const b = 1 + pulse * k
     this.action.scale(b, b)
     const g = this.sparks.graphics
@@ -299,35 +289,12 @@ export class Journey {
     })
     if (reduced) return
     if (this.tangle) this.roll(t)
-    if (win || home)
-      for (let i = 0; i < 13; i++) {
+    if (win)
+      for (let i = 0; i < 8; i++) {
         const a = i * 2.4,
-          mag = home ? 282 : 249,
+          mag = 249,
           z = wave(((i * 131 + t) % 1750) / 1750)
-        pic(
-          g,
-          'shine',
-          375 + Math.sin(a) * mag,
-          this.hero.y + Math.cos(a) * (home ? 137 : 214),
-          z * 37,
-          37 * z,
-          z,
-        )
-      }
-    if (!home)
-      for (let j = 0; j < (win ? 28 : 9); j++) {
-        const f = (t / (win ? 2800 : 4400) + j * 0.233) % 1
-        const x = (j % 2 ? 680 : 64) + Math.sin(12 * f + j) * 55,
-          y = f * 1490 - 80
-        pic(
-          g,
-          win ? (j % 4 === 0 ? 'daisy' : j % 3 === 0 ? 'leaves' : j % 2 ? 'petal' : 'peachPetal') : 'leaves',
-          x,
-          y,
-          32,
-          27 + 6 * Math.cos(j + t * 0.006),
-          0.87,
-        )
+        pic(g, 'shine', 375 + Math.sin(a) * mag, this.hero.y + Math.cos(a) * 214, z * 37, 37 * z, z)
       }
   }
 }

@@ -26,7 +26,7 @@ async function test() {
     }
     const shot = async (name) => {
       await p.screenshot({ path: output + name + '.png' })
-      console.log(name, await p.evaluate(() => [game.phase, game.level.id, game.hud.progress.text]))
+      console.log(name, await p.evaluate(() => [game.phase, game.level.id, game.knit.total, game.level.goal]))
     }
     const coord = (x, y, shift = false) =>
       p.evaluate(
@@ -59,7 +59,20 @@ async function test() {
     await tap(651, 172)
     await play()
     await ready()
-    assert.equal(await p.evaluate(() => game.hud.progress.text), '0 / 24')
+    const checkCollection = async (count) => {
+      const state = await p.evaluate(() => {
+        const { hud, knit, level } = game
+        const parent = hud.base.parent
+        const labels = []
+        for (let i = 0; i < parent.numChildren; i++) {
+          const child = parent.getChildAt(i)
+          if (child instanceof Laya.Text) labels.push(child.text)
+        }
+        return [knit.total, level.goal, labels.some((text) => /^\d+\s*\/\s*\d+$/.test(text))]
+      })
+      assert.deepEqual(state, [count, 24, false])
+    }
+    await checkCollection(0)
     await shot('03-tutorial')
     const [tray, by] = await p.evaluate(() => [
       game.hud.base.graphics.cmds[0].y + game.hud.base.graphics.cmds[0].height / 2,
@@ -74,11 +87,11 @@ async function test() {
       await p.mouse.up()
       if (!step) {
         await ready()
-        assert.equal(await p.evaluate(() => game.hud.progress.text), '8 / 24')
+        await checkCollection(8)
       }
     }
     await phase('knit')
-    assert.equal(await p.evaluate(() => game.hud.progress.text), '24 / 24')
+    await checkCollection(24)
     await p.waitForFunction(() => game.elapsed >= 2170)
     await shot('04-knitting')
     await phase('ranking')

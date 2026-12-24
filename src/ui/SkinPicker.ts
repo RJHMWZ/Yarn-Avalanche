@@ -17,20 +17,14 @@ const closeX = 651,
 export function skinButton(parent: Laya.Sprite, y: number) {
   const button = layer(parent)
   button.pos(375, y)
-  pic(button.graphics, 'patch3', 0, 0, 319, 96)
-  label(button, 0, -5, 38, '#1b528f', 180).text = 'Skins'
-  for (const side of [-1, 1]) {
-    const tile = layer(button)
-    tile.pos(side * 104, -4)
-    tile.rotation = 10 * side
-    const color = side < 0 ? 0 : 3
-    block(tile.graphics, color, 0, 0, 56)
-  }
+  pic(button.graphics, 'patch3', 0, 0, 255, 84)
+  label(button, 22, -4, 34, '#123f63', 144).text = 'Skins'
+  block(button.graphics, 3, -67, -4, 43)
   return button
 }
 
 export function hitsSkinButton(x: number, y: number, centerY: number) {
-  return Math.abs(x - 375) < 167 && Math.abs(y - centerY) < 52
+  return Math.abs(x - 375) < 135 && Math.abs(y - centerY) < 52
 }
 
 function caption(parent: Laya.Sprite, title: string, x: number, y: number, size: number, color = white) {
@@ -86,7 +80,8 @@ export class SkinPicker {
     }
     pic(g, 'patch0', 375, useY, 402, 118)
     this.action = caption(panel, '', 375, useY - 5, 42)
-    this.action.strokeColor = '#367210'
+    this.action.color = '#123f63'
+    this.action.stroke = 0
     this.select(current)
   }
   private select(id: number) {

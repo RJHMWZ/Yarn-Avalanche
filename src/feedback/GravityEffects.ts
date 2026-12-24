@@ -19,7 +19,7 @@ function edge(g: G, rotation: number, alpha: number) {
   orient(g, rotation)
   g.alpha(alpha)
   pic(g, 'hem', 0, -333, 560, 34)
-  for (const x of [-282, 282]) turn(g, 'leaves', x, -333, 35, 35, Math.sign(x) * 0.72)
+  for (const x of [-274, 274]) pic(g, 'sewButton', x, -333, 30)
   g.restore()
 }
 

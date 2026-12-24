@@ -1,9 +1,10 @@
-// Flat UI for the garden theme. Bake highlights, stitches and shadows once, at atlas resolution.
-const { createCanvas, Path2D } = require('@napi-rs/canvas')
+// Both screens share a woven backdrop, cream binding and indigo felt.
+// Bake the weave and the home illustration once, with no new draw calls during play.
+const { createCanvas, loadImage, Path2D } = require('@napi-rs/canvas')
 const sharp = require('sharp')
 const path = require('node:path')
 const dir = path.join(__dirname, '../assets/resources/yarn/')
-const ink = '#15498e',
+const ink = '#123f63',
   cream = '#fffae8',
   white = '#ffffff'
 let g
@@ -53,32 +54,58 @@ function seam(...args) {
   box(...args)
   g.setLineDash([])
 }
+function clothGrain(w, h, intensity) {
+  // One repeat is small enough to survive both JPEG and palette compression.
+  const tile = createCanvas(12, 12),
+    p = tile.getContext('2d')
+  for (let i = -1; i < 4; i++) {
+    p.fillStyle = '#ffffff'
+    p.fillRect(i * 4, 0, 1, 12)
+    p.fillStyle = '#08335e'
+    p.fillRect(0, i * 4, 12, 1)
+    for (let j = 0; j < 3; j++) {
+      p.fillStyle = '#ffffff'
+      p.fillRect(i * 4 + 1, j * 4 + 1, 2, 1)
+    }
+  }
+  g.save()
+  g.globalCompositeOperation = 'source-atop'
+  g.globalAlpha = intensity
+  g.fillStyle = g.createPattern(tile, 'repeat')
+  g.fillRect(0, 0, w, h)
+  g.restore()
+}
+function binding(h, r) {
+  // Cream canvas piping is shared by the board and hand.
+  box(3, 8, 730, h - 10, r + 2, '#295878')
+  box(3, 3, 730, h - 12, r, grad(3, h - 10, '#fffff9', '#fff4da', '#f5dcb1'), ink, 4)
+  box(7, 7, 722, h - 22, r - 4, null, '#ffffffde', 3)
+  seam(16, 16, 704, h - 38, r - 12, null, '#cc945d', 2.7)
+}
 function board() {
   const canvas = surface(736, 736)
-  box(3, 7, 730, 727, 53, '#255aab')
-  box(4, 3, 728, 723, 50, grad(0, 736, '#ffffff', '#e1faff', '#c2e7ff'), ink, 5)
-  box(12, 11, 712, 706, 43, grad(11, 700, '#408eec', '#347ede', '#2f71c8'), white, 3)
-  seam(22, 21, 692, 686, 34, null, '#e7faff', 2.6)
-  box(32, 32, 672, 672, 24, grad(32, 668, '#194781', '#4381d6'), '#204f9a', 5)
+  binding(736, 50)
+  box(29, 29, 678, 677, 28, grad(29, 678, '#0d3455', '#2b6086'), '#fff9e8', 4)
+  box(34, 34, 668, 668, 23, '#123e61')
   // Keep the origin, pitch and UVs shared with the flip animation.
   for (let y = 40; y < 696; y += 82)
     for (let x = 40; x < 696; x += 82) {
-      box(x + 1, y + 1, 80, 80, 12, '#6797df')
-      box(x + 1, y, 80, 79, 12, '#214b89')
-      box(x + 1, y + 3, 80, 76, 11, grad(y, 78, '#28579a', '#3569ac'))
+      box(x + 1, y + 1, 80, 80, 12, '#507d98')
+      box(x + 1, y, 80, 79, 12, '#0c304e')
+      box(x + 1, y + 3, 80, 76, 11, grad(y, 78, '#204d70', '#2b6084'))
     }
+  clothGrain(736, 736, 0.032)
   return canvas
 }
 function tray() {
   const canvas = surface(736, 196)
-  box(4, 9, 728, 184, 46, '#356dba')
-  box(4, 4, 728, 181, 44, grad(0, 185, white, '#dcf6ff', '#89cbfa'), '#2c71bf', 5)
-  seam(14, 13, 708, 163, 36, null, '#63aae9', 2.6)
+  binding(196, 44)
   for (const x of [138, 368, 598]) {
     box(x - 107, 29, 214, 133, 31, white, white, 3)
-    box(x - 106, 27, 212, 132, 31, '#18477f')
-    box(x - 106, 33, 212, 126, 29, grad(33, 126, '#23548e', '#356bb4'))
+    box(x - 106, 27, 212, 132, 31, '#103954')
+    box(x - 106, 33, 212, 126, 29, grad(33, 126, '#204d70', '#2b6084'))
   }
+  clothGrain(736, 196, 0.032)
   return canvas
 }
 function panel() {
@@ -90,63 +117,50 @@ function panel() {
   seam(40, 42, 544, 696, 31, null, '#f3c57e', 2.5)
   return canvas
 }
-function sky() {
+function backdrop(illustration) {
   const canvas = surface(750, 1500)
-  box(0, 0, 750, 1500, 0, grad(0, 1500, '#68bbfc', '#a0e6ff', '#d2f5ff', '#95d5ff', '#72b9f6'))
-  for (const [x, y, s] of [
-    [12, 94, 0.74],
-    [704, 159, 0.89],
-    [-5, 471, 1],
-    [764, 592, 1],
-    [3, 1170, 0.74],
-    [748, 1105, 1],
-  ]) {
+  box(0, 0, 750, 1500, 0, grad(0, 1500, '#99d3eb', '#c7eafa', '#d7eff8', '#bde4f5', '#8dcae8'))
+  clothGrain(750, 1500, 0.038)
+  if (illustration) {
+    const glow = g.createRadialGradient(375, 876, 0, 375, 876, 269)
+    glow.addColorStop(0, '#174c7173')
+    glow.addColorStop(0.78, '#174c7118')
+    glow.addColorStop(1, '#174c7100')
     g.save()
-    g.translate(x, y)
-    g.scale(s, s)
-    draw(
-      'M-171 2 Q-173 -24 -113 -30 C-110 -76 -69 -75 -42 -64 C-33 -142 54 -129 62 -70 Q127 -82 126 -34 Q174 -34 177 0 Q8 27 -171 2Z',
-      grad(-121, 132, '#ffffff9e', '#ffffff2b'),
-    )
+    g.translate(375, 876)
+    g.scale(1, 0.117)
+    g.translate(-375, -876)
+    oval(375, 876, 269, 269, glow)
     g.restore()
-  }
-  for (let i = 0; i < 42; i++) {
-    g.save()
-    g.translate((i * 163 + 24) % 748, (i * 401 + 91) % 1500)
-    const s = 0.4 + (i % 5) * 0.12
-    g.scale(s, s)
-    draw('M0 -13 Q1 -1 10 0 Q1 1 0 13 Q-1 1 -10 0 Q-1 -1 0 -13', '#ffffff94')
-    g.restore()
+    g.drawImage(illustration, 102, 532, 546, 364)
   }
   return canvas
 }
 function button(type) {
-  const fills = [
-    ['#bdf44a', '#88e520', '#5fbe0b', '#48a50c'],
-    ['#ff9b81', '#ff6263', '#ee4254', '#d6253d'],
-    ['#61dfff', '#2bacff', '#1776ee', '#1f5ac4'],
-    [white, '#fffced', '#fff4ce', '#ffd689'],
-  ]
-  const outline = ['#548c09', '#ad2939', ink, '#2870bd'][type]
-  box(4, 11, 504, 127, 60, ink)
-  box(4, 4, 504, 124, 59, type === 3 ? blue(0, 130) : gold(0, 130), ink, 5)
-  box(13, 12, 486, 105, 52, grad(12, 106, ...fills[type]), outline, 3)
-  draw('M41 39 Q54 21 81 21 H433 Q465 22 474 42 Q422 31 247 32 Q70 31 41 39Z', '#ffffff70')
-  oval(38, 48, 7, 5, '#ffffffaf')
+  const colors = [
+    ['#ffe787', '#ffcc39', '#ffaf16', '#bb6713'],
+    ['#ff9786', '#f9665b', '#dd474b', '#ae3842'],
+    ['#479ecc', '#3086bb', '#236895', '#13476d'],
+    ['#fffef9', '#fff9e8', '#fff0ce', '#bb916a'],
+  ][type]
+  box(3, 9, 506, 129, 63, ink)
+  box(3, 3, 506, 128, 62, colors[3], ink, 5)
+  box(6, 5, 500, 116, 57, grad(5, 116, ...colors.slice(0, 3)))
+  box(10, 9, 492, 108, 54, null, type === 3 ? '#fffffe' : '#fffcdf80', 3)
+  if (type === 0) seam(21, 19, 470, 89, 45, null, '#fff6bb', 3)
 }
 function badge(id) {
-  oval(72, 77, 69, 69, ink)
-  oval(72, 70, 67, 67, gold(3, 135), ink, 4)
+  oval(72, 75, 68, 68, ink)
   oval(
     72,
     69,
-    58,
-    58,
-    id === 1 ? grad(11, 116, '#ff9992', '#ff4551', '#c82950') : blue(11, 116),
-    '#fff5ba',
-    3,
+    66,
+    66,
+    id === 1 ? grad(6, 131, '#ff9981', '#e14449') : grad(6, 131, '#459bcb', '#236791'),
+    ink,
+    5,
   )
-  draw('M29 42 Q52 6 92 24', null, '#ffffff80', 6)
+  oval(72, 69, 59, 59, null, '#fffdea65', 3)
 }
 let props
 // Use the same materials for the buttons and the moving in-game tools.
@@ -179,7 +193,7 @@ function controls() {
   oval(0, 0, 10, 10, '#359cf8')
   g.restore()
   box(107, 430, 88, 78, 19, ink)
-  box(107, 428, 88, 75, 19, blue(428, 75), ink, 3)
+  box(107, 428, 88, 75, 19, '#c4925a', ink, 3)
   box(112, 433, 78, 64, 15, grad(433, 64, white, cream, '#ffedbd'), white, 2)
   for (let i = 0; i < 5; i++) {
     g.save()
@@ -207,13 +221,15 @@ async function build() {
   await sharp(symbols().toBuffer('image/png'))
     .png({ palette: true, colours: 256, compressionLevel: 9 })
     .toFile(path.join(__dirname, 'art/boosters.png'))
-  await sharp(path.join(__dirname, 'art/cloth.png'))
-    .resize(750, 1500)
-    .jpeg({ quality: 89, mozjpeg: true })
-    .toFile(dir + 'cloth.jpg')
-  await sharp(sky().toBuffer('image/png'))
-    .jpeg({ quality: 88, mozjpeg: true })
-    .toFile(dir + 'fur.jpg')
+  const hero = await loadImage(path.join(__dirname, 'art/cloth.png'))
+  for (const [name, image] of [
+    ['cloth', hero],
+    ['fur', null],
+  ]) {
+    await sharp(backdrop(image).toBuffer('image/png'))
+      .jpeg({ quality: 91, mozjpeg: true })
+      .toFile(dir + name + '.jpg')
+  }
   // Keep legacy resource names for existing Laya UUIDs and cached manifests.
   for (const [name, draw] of [
     ['board', board],

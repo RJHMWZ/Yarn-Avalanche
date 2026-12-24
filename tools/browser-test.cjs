@@ -85,7 +85,7 @@ async function run() {
       })
       const before = await progress()
       const [mid, playY] = await page.evaluate(() => [game.journey.node.y, game.journey.playY])
-      await click(688, 667 + mid)
+      await click(375, mid + await page.evaluate(() => game.journey.barY))
       await wait('ranking')
       await page.waitForFunction(() => game.elapsed >= 700)
       assert.deepEqual(await page.evaluate(() => [
@@ -109,7 +109,7 @@ async function run() {
     await click(620, 226 + mid)
     assert(await page.evaluate(() => !game.debug.opened && game.save.data.cleared === 0))
     await checkHomeRanking('home-ranking')
-    await click(62, 667 + mid)
+    await click(78, mid + await page.evaluate(() => game.journey.barY))
     assert(await page.evaluate(() => game.paused && game.phase === 'home' && !game.pendingLevel))
     await page.waitForFunction(() => game.hud.panelAge === 570)
     await snap('settings')

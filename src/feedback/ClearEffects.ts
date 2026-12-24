@@ -1,7 +1,7 @@
 import { G, X, Y, layout, pic } from '../ui/Art'
 import { Config, clamp, ease, wave } from '../core/GameConfig'
 import type { Round } from '../board/CascadeSystem'
-import { needle, petals, turn } from './GardenMotion'
+import { needle, clippings, turn } from './GardenMotion'
 
 // A needle follows each straight seam. Crosses unpick outwards from a shared knot.
 export function lightSeams(
@@ -35,7 +35,7 @@ export function lightSeams(
       // During a cross clear the two seams share a single fastening point.
       if (crossing) {
         pic(g, 'hoop', x, y, 110 * hot, 110 * hot, hot * 0.9)
-        pic(g, 'daisy', x, y, 62 * hot)
+        pic(g, 'sewButton', x, y, 62 * hot)
       } else {
         const sx = drawRow ? x + offset : x,
           sy = drawRow ? y : y - offset
@@ -65,7 +65,7 @@ export function lightSeams(
       )
     turn(
       g,
-      i % 3 ? 'petal' : 'peachPetal',
+      i % 3 ? 'creamThread' : 'coralThread',
       x - dx * 0.77,
       y - dy * 0.76,
       25 * k,
@@ -100,10 +100,10 @@ export function clearWave(g: G, age: number, speed: number, quality: number) {
     pic(g, 'hoop', x, y, d, d, fade * 0.88)
     for (let j = 0; j < 8; j++) {
       const a = (j * Math.PI) / 4 + age * 0.00055
-      const s = (j % 2 === 0 ? 57 : 37) * Math.min(1, radius / 145) * fade
+      const s = (j % 2 === 0 ? 38 : 33) * Math.min(1, radius / 145) * fade
       turn(
         g,
-        j % 2 === 0 ? 'daisy' : 'leaves',
+        j % 2 === 0 ? 'sewButton' : 'curl',
         x + radius * Math.cos(a),
         y + radius * Math.sin(a),
         s,
@@ -112,7 +112,7 @@ export function clearWave(g: G, age: number, speed: number, quality: number) {
       )
     }
   }
-  petals(g, x, y, age / 720, 354, 8 + quality * 5)
+  clippings(g, x, y, age / 720, 354, 8 + quality * 5)
 }
 
 // The banner is above or below the completed seam. It retracts as soon as a new drag starts.
@@ -137,11 +137,7 @@ export function praise(
   const x = 375,
     y = layout.top + offset - (reduced ? 0 : 28 * ease(p))
   if (!reduced && (perfect || text === 'Excellent!')) {
-    petals(g, x, y, p, perfect ? 252 : 208, 6 + quality * 3)
-    const a = wave(p)
-    const bx = x + w * (0.38 - 0.12 * p),
-      by = y - w * 0.11 - 27 * a
-    turn(g, 'butterfly', bx, by, 68 * a, 68 * a, -0.36 + Math.sin(p * 9) * 0.2, alpha)
+    clippings(g, x, y, p, perfect ? 252 : 208, 4 + quality * 2)
   }
   pic(g, text, x, y, w, (w * 124) / 512, alpha)
   if (chain > 1 && age > 55) {

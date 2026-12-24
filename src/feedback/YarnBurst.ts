@@ -1,4 +1,4 @@
-import { hem, petals } from './GardenMotion'
+import { hem, clippings } from './GardenMotion'
 import { Board } from '../board/BoardModel'
 import { patchCells, Round } from '../board/CascadeSystem'
 import { clamp, ease, wave } from '../core/GameConfig'
@@ -72,6 +72,6 @@ export function drawBallBurst(
   if (p > 0 && p < 1) {
     const ring = reduced ? 170 : 104 + ease(p) * 179
     pic(g, 'hoop', cx, cy, ring, ring, 1 - p)
-    if (!reduced) petals(g, cx, cy, p, 176, 8 + quality * 3)
+    if (!reduced) clippings(g, cx, cy, p, 176, 8 + quality * 3)
   }
 }

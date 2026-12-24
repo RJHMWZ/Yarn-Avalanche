@@ -112,7 +112,8 @@ export class FeedbackSystem {
       } else if (p.kind === 1) {
         turn(g, 'curl', p.x, p.y, size * 1.75, size * 0.73, p.angle, a, Config.colors[p.color])
       } else {
-        const key = p.kind === 5 ? 'daisy' : p.kind === 6 ? 'leaves' : p.kind === 2 ? 'peachPetal' : 'petal'
+        const key =
+          p.kind === 5 ? 'sewButton' : p.kind === 6 ? 'curl' : p.kind === 2 ? 'coralThread' : 'creamThread'
         turn(g, key, p.x, p.y, size, size, p.angle, Math.min(1, a * 2))
       }
     }

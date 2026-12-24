@@ -91,7 +91,7 @@ class Ribbon {
       py = this.path[this.n * 2 + 1]
     pic(g, 'halo', px, py, size * 2.1, size * 2.1, 0.48, this.golden ? '#ffd634' : Config.colors[this.color])
     pic(g, 'ball' + this.color, px, py, size * 0.9)
-    if (this.golden) pic(g, 'daisy', px, py, size * 1.12)
+    if (this.golden) pic(g, 'flare', px, py, size * 0.85)
   }
 }
 // Concatenate independent strips without joining their endpoints. Keep one growing

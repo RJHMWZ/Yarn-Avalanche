@@ -30,7 +30,7 @@ export function patternFace(
 ) {
   const y = layout.top + 328
   const key = 'toy' + id
-  if (paint === pic) g.drawRoundRect(42, y - 333, 666, 666, 34, 34, 34, 34, '#25599c')
+  if (paint === pic) g.drawRoundRect(42, y - 333, 666, 666, 34, 34, 34, 34, '#204d70')
   paint(g, 'halo', 375, y, 820, 820, 0.56, '#81cbff')
   for (let i = 0; i < 4; i++) {
     const dx = i % 2 ? 1 : -1,

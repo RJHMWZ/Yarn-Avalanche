@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "theme": "晴空编织花园",
+  "theme": "Yarn Avalanche · 毛线方块",
   "art_direction_brief": "../../README.md",
-  "notes": "Original 2D artwork. Yarn Sort was used for visual observation in an emulator only. No image files extracted from the reference app. Legacy asset keys remain stable.",
+  "notes": "Original 2D yarn and block designs. Keep runtime keys stable for the existing Laya import IDs. The menu and gameplay share one palette and weave.",
   "assets": [
     {
       "id": "garden-home",
-      "role": "Home illustration with a kitten, basket and garden",
+      "role": "Minimal home illustration with six knitted blocks, needles and a red yarn ball",
       "path": "assets/resources/yarn/cloth.jpg",
       "technical": {
         "dimensions": "750x1500",
@@ -20,9 +20,9 @@
         "inputs": [
           "tools/art/cloth.png"
         ],
-        "prompt_or_source_record": "Use case: illustration-story. A production-quality full-bleed mobile game HOME background illustration asset ONLY, tall vertical portrait exact 1:2 (width half height). Absolutely NO UI, text, icons, words, frames or buttons. Original lush but very clean 2D hand-painted casual puzzle game key art, polished cartoon storybook illustration. SUNNY KNITTING GARDEN. Upper 35 percent is clear saturated cerulean summer sky fading toward light cyan with two fluffy white clouds at the edges ONLY, lots of clean sky room top center for later title. At the central height of the image lies a darling mischievous light ginger and white tabby kitten with large warm dark teal eyes, pink ears and nose, white muzzle and paws, mint ribbon bow around neck, lying on a pink and ivory gingham picnic rug, with one paw batting at a gorgeous chunky hot-pink ball of yarn, a curving loose pink thread looping on the blanket. A small honey-woven wicker craft basket overflowing with turquoise, golden yellow and lilac yarn balls and two wooden knitting needles is on the right of the kitten. The kitten is the STAR, very charming lively pose. Group the kitten, basket, yarn as one bold clear silhouette, occupying the central 80% width, between 35% and 65% of image height, kitten face around 47% height. Little countryside cottage with salmon roofs and tiny garden flowers in distance, pale mint rolling hills behind. The lower 31% is a peaceful sunny soft spring-green lawn with a few little white daisies framing only the left and right edges, plenty of calm uncluttered grass in bottom center for later buttons. Vivid joyful, soft warm sunlight, bright distinct colors, gentle hand-drawn tapered colored outlines, simple appealing shape language with detailed textile stitches, soft painted cel shading, soft atmospheric perspective, highly legible at phone size. Original 2D illustration, no 3D models, no CG render, no humans, no monsters, no writing or watermark anywhere.",
+        "prompt_or_source_record": "Use case: stylized-concept. Produce ONE premium polished game icon illustration, true transparent cutout, landscape aspect ratio 3:2, a compact centered still-life emblem with a CLEAN and BOLD SILHOUETTE for a minimal yarn BLOCK PUZZLE app. The attached sprite sheet is a MATERIAL reference ONLY, especially the red, green, gold and blue square knitted block surfaces on its upper row. Do not output a sprite sheet or copy unrelated items from it.\nA small cluster of EXACTLY SIX PLUSH SQUARE KNITTED PUZZLE BLOCKS in an attractive interlocking stair step formation (bottom row 3, middle row 2, top row 1 at left) like a partially assembled puzzle. With almost no gaps, rectangular quilt of square cells. The squares are the star: front surfaces full of enormous tactile V-stitches of colored wool, soft beveled padded corners, clean chunky rounded squares facing the viewer with NO side faces, identical size, viewed straight on. Bottom row rich deep cornflower blue, blue, blue. Middle row honey golden yellow and golden yellow. Top single block minty green. Lean the group very slightly counterclockwise to give it life. \nNestled against the lower RIGHT of these blocks: ONE gorgeous oversized plump round CORAL RED ball of beautifully wrapped wool with TWO slim honey-colored wooden knitting needles poking diagonally up to the right ending in rounded knobs. The big ball is about 1.75 times a block width. One single loose coral yarn tail from that yarn ball sweeps across the bottom in a graceful loose S curve and tucks into the lower-left blue block. This single strand ties them together. The whole composition is wide, simple, clear, graphic and reads immediately at phone size, a polished 2D hand-painted game sprite, luxurious soft cotton yarn tactile texture, soft natural highlights from top left, stylized cheerful clean outlines in darker shades of the yarn, very saturated colors like the squares in the reference, gentle contact shadows BETWEEN objects. \nNO writing, NO numbers, no lettering, no logo type, NO characters, NO mascots, NO faces, eyes, animals or cats. NOTHING ELSE: no board, controls, stars, leaves, confetti, shine effects, flowers, decor or extra items. No scenery, NO backdrop, NO floor, NO external drop shadow, NO white sticker edge. No 3D perspective or cubes. Fill most of the image, but leave a clean TRANSPARENT gutter on every side.",
         "build": "tools/garden.cjs",
-        "processing": "Full-frame portrait JPEG, centered cover in game.",
+        "processing": "Composite the cutout and a contact shadow on the same light-blue textile as the playing area. The title and buttons remain separate.",
         "license": "Generated for this project with OpenAI imagegen."
       }
     },
@@ -42,7 +42,7 @@
         "inputs": [
           "tools/art/title.png"
         ],
-        "prompt_or_source_record": "Use case: stylized-concept. Create a standalone TWO LINE outlined wordmark logo asset for a cheerful 2D mobile puzzle game on a truly transparent background. Wide landscape aspect 2:1. The ONLY text says exactly \"Yarn\" on line 1, and exactly \"Avalanche\" on line 2. Very legible, happy, professionally hand-lettered chunky rounded friendly lettering, slightly arched dynamic baseline, NO excessive tilt. \"Yarn\" in rich warm sunflower yellow with orange lower edges, \"Avalanche\" in creamy white with icy pale sky blue lower edges. Distinct thick, connected dark cobalt blue outlines and a narrow outer warm ivory keyline all around the whole logo. Short soft blue offset shadow. At top left of Yarn put a cheerful little coral pink ball of wool with two short honey-colored knitting needles through it and a curling end. To right a small knitted golden daisy with tiny green leaf. Playful, simple, original polished flat 2D cartoon, a few stitch marks as accents. NOT realistic, NO 3D model, NO characters, no faces, no scenery, no banner or panel, no watermark. Trimmed, fully visible, isolated on transparent.",
+        "prompt_or_source_record": "Use case: logo-brand. Refine the supplied two-line game name wordmark to be more minimalist and professional for an Android block puzzle app, isolated on TRUE TRANSPARENT background. Use the exact text \"Yarn\" on top and \"Avalanche\" directly below. This should be the ONLY subject in the image. Remove the red yarn, needles, flower, green leaf, stitch marks and ALL ornaments, icons, sparkles, outlines around stickers, any mascot and all other details. TYPOGRAPHY ONLY. Preserve the most distinctive feature of the original, its joyous round custom lettering and high readability with soft tight spacing and ample counters, thick and bouncy but restrained. Compact centered lockup, gently arched on the same two lines, title case. Top line \"Yarn\" in warm buttery honey yellow, subtly shaded to apricot toward bottom, centered and about 64 percent of bottom line width. Bottom line \"Avalanche\" in rich warm white with a hint of soft light cream. Surround the lettering as a whole with ONE neat medium-thick deep PETROL BLUE (#113f69) outline and a shallow matching blue bottom edge. Matte finish; no streaks, no shine, no glitter or patterns, no multiple rings, no white border. Flat, front-facing, clean-cut 2D app-game logo asset. Fill the wide 2:1 landscape canvas, a little transparent gutter around all sides. No backdrop, no colored background. Text only: Yarn Avalanche.",
         "build": "tools/collection.cjs",
         "processing": "Full wordmark, preserved transparency.",
         "license": "Generated for this project with OpenAI imagegen."
@@ -77,7 +77,7 @@
     },
     {
       "id": "garden-sky",
-      "role": "Sky and clouds behind the board",
+      "role": "Light blue woven backdrop shared with the menu",
       "path": "assets/resources/yarn/fur.jpg",
       "technical": {
         "dimensions": "750x1500",
@@ -90,13 +90,13 @@
         "url_or_tool": "tools/garden.cjs",
         "prompt_or_source_record": "tools/garden.cjs",
         "build": "tools/garden.cjs",
-        "processing": "Baked vertical gradient, clouds and sparkles.",
+        "processing": "The same subtle weave and vertical colour stops as the home background.",
         "license": "Project artwork and original UI paths. No third-party game sprites added."
       }
     },
     {
       "id": "garden-board",
-      "role": "8 by 8 denim playing surface",
+      "role": "Indigo board with a stitched cream border",
       "path": "assets/resources/yarn/board.png",
       "technical": {
         "dimensions": "736x736",
@@ -115,7 +115,7 @@
     },
     {
       "id": "garden-tray",
-      "role": "Three hand slots",
+      "role": "Three matching indigo and cream fabric pockets",
       "path": "assets/resources/yarn/monster.png",
       "technical": {
         "dimensions": "736x196",
@@ -256,7 +256,7 @@
         "url_or_tool": "image_gen, tools/garden-props.cjs, tools/clear-art.cjs",
         "prompt_or_source_record": "garden_effect_art",
         "build": "tools/clear-art.cjs",
-        "processing": "Pack the props, movement arrows, threads, chain digits and six stitched praise ribbons into a shared atlas.",
+        "processing": "Pack selected tools, yarn clippings, buttons, chain digits and six stitched ribbons. The floral and butterfly cutouts are not used.",
         "license": "Project artwork and original UI paths. No third-party game sprites added."
       }
     },
