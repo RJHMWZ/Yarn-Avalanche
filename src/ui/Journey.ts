@@ -1,5 +1,5 @@
 import { label, layer, pic, layout, crop, peek } from './Art'
-import { hitsSkinButton, skinButton } from './SkinPicker'
+import { homeIcons } from './HomeIcons'
 import { drawAvatar, pencil } from './Avatar'
 import { starRow } from './Menu'
 import { back, clamp, ease, wave, Config } from '../core/GameConfig'
@@ -8,23 +8,7 @@ import { SaveManager } from '../services/AudioManager'
 import { Revival } from '../feedback/Revival'
 const winCenter = 563
 // Local coordinates in the centred 750 × 1334 menu, shared by drawing and input.
-const settingsX = 78
-function rankButton(parent: Laya.Sprite, rankX: number) {
-  const g = parent.graphics
-  pic(g, 'patch3', rankX, 0, 255, 91)
-  g.save()
-  g.translate(rankX - 68, -4)
-  const ochre = '#a95b0b',
-    gold = '#ffb91e'
-  for (const side of [-1, 1])
-    g.drawCurves(0, 0, [14 * side, -15, 33 * side, -18, 24 * side, -3, 19 * side, 4, 11 * side, 3], ochre, 4)
-  g.drawRoundRect(-3, 3, 6, 16, 2, 2, 2, 2, ochre)
-  g.drawRoundRect(-14, 15, 28, 6, 3, 3, 3, 3, gold, ochre, 2)
-  g.drawPoly(0, 0, [-17, -19, 17, -19, 15, -5, 11, 4, 5, 8, -5, 8, -11, 4, -15, -5], gold, ochre, 2)
-  g.drawLine(-12, -14, 11, -14, '#fff6b3', 3)
-  g.restore()
-  text(parent, 'Ranks', rankX + 28, -4, 34)
-}
+const settingsX = 669
 const navy = '#123f63',
   ivory = '#fffbe7'
 function text(n: Laya.Sprite, v: string, x: number, y: number, size: number, c = navy) {
@@ -72,9 +56,10 @@ export class Journey {
   }
   private hero: Laya.Sprite
   private shortcuts: Laya.Sprite
-  readonly skinsX = 235
-  readonly rankX = 515
-  readonly profileX = 669
+  readonly dailyX = 77
+  readonly rankX = 750 - this.dailyX
+  readonly shortcutY = 635
+  readonly profileX = 750 - settingsX
   refreshProfile() {
     const g = this.topBar.graphics
     g.clear()
@@ -84,17 +69,14 @@ export class Journey {
     pencil(g, this.profileX + 35, 32, 41)
   }
   get playY() {
-    return 992 + layout.mid * 0.39
-  }
-  get skinsY() {
-    return this.playY + 146
+    return 1035 + layout.mid * 0.34
   }
   homeControl(x: number, y: number) {
     if (Math.hypot(x - settingsX, y - this.barY) < 55) return 'settings'
     if (Math.hypot(x - this.profileX, y - this.barY) < 65) return 'profile'
     if (Math.abs(x - 375) < 267 && Math.abs(y - this.playY) < 70) return 'play'
-    if (hitsSkinButton(x, y, this.skinsY, this.skinsX)) return 'skins'
-    if (Math.abs(x - this.rankX) < 130 && Math.abs(y - this.skinsY) < 52) return 'ranking'
+    if (Math.hypot(x - this.dailyX, y - this.shortcutY) < 64) return 'daily'
+    if (Math.hypot(x - this.rankX, y - this.shortcutY) < 64) return 'ranking'
     return null
   }
   private action: Laya.Sprite
@@ -141,12 +123,10 @@ export class Journey {
     g.drawPoly(cx, -6, [-15, -26, 25, 0, -15, 26], navy)
     text(this.action, 'Level ' + id, 31, -6, 54)
     this.shortcuts = layer(n)
-    this.shortcuts.y = this.skinsY
-    skinButton(this.shortcuts, 0, this.skinsX)
-    rankButton(this.shortcuts, this.rankX)
+    homeIcons(this.shortcuts.graphics, this.dailyX, this.rankX)
     this.draw(0)
   }
-  result(win: boolean, l: Level, yarn: number, moves: number, refill = false) {
+  result(win: boolean, l: Level, yarn: number, moves: number, refill = false, daily = false) {
     this.reset(win ? 'win' : 'over')
     this.node.graphics.drawRect(-1300, -1400, 3400, 4100, 'rgba(10,42,91,0.70)')
     const n = this.sheet,
@@ -156,12 +136,14 @@ export class Journey {
     pic(g, 'panel', 375, 683, 647, 921)
     peek(g, 187, 330)
     this.strings = win ? layer(n) : null
-    const final = win && l.id === last
+    const final = win && (daily || l.id === last)
     button(
       n,
       win
         ? final
-          ? 'All 50 woven!'
+          ? daily
+            ? 'Daily complete!'
+            : 'All 50 woven!'
           : moves === 0 && l.id > lessons
             ? 'Just in time!'
             : 'Beautiful work!'
@@ -275,7 +257,7 @@ export class Journey {
       const slide = quick ? 0 : 1 - ease((t - 45) / 280)
       this.action.y = this.playY + 40 * rise
       this.action.alpha = 1 - 0.44 * rise
-      this.shortcuts.y = this.skinsY + 49 * slide
+      this.shortcuts.y = this.shortcutY + 18 * slide
       this.shortcuts.alpha = 1 - 0.6 * slide
       this.topBar.y = this.barY
       this.hero.y = 281 - layout.mid * 0.34 - 32 * (1 - enter)

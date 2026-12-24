@@ -1,10 +1,12 @@
 import { Config, skinSounds } from '../core/GameConfig'
+import type { DailyStars } from '../core/Daily'
 import { readProfile } from '../core/PlayerProfile'
 import { runtimeAPI } from './Runtime'
 const key = 'YarnAvalanche.v1'
 function freshData() {
   return {
     profile: readProfile(),
+    dailyStars: {} as DailyStars,
     cleared: 0,
     stars: Array(50).fill(0) as number[],
     best: 0,
@@ -31,6 +33,8 @@ export class SaveManager {
       delete saved.sound
       delete saved.reduced
       delete saved.quality
+      if (!saved.dailyStars || typeof saved.dailyStars !== 'object' || Array.isArray(saved.dailyStars))
+        saved.dailyStars = {}
       Object.assign(this.data, saved, { profile: readProfile(saved.profile) })
     } catch {}
   }

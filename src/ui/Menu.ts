@@ -21,14 +21,14 @@ export function closeButton(g: G, x = closeX, y = closeY) {
 export function dismiss(x: number, y: number) {
   return Math.hypot(x - closeX, y - closeY) < 54 || y < 65 || y > 1240
 }
-export function sheet(parent: Laya.Sprite, title: string) {
+export function sheet(parent: Laya.Sprite, title: string, titleWidth = 400) {
   const dim = layer(parent)
   dim.graphics.drawRect(-1300, -1400, 3400, 4100, shade)
   const n = layer(dim)
   n.pivot(375, 674)
   n.pos(375, 674)
   pic(n.graphics, 'panel', 375, 674, 696, 1110)
-  menuTitle(n, title, 143)
+  menuTitle(n, title, 143, titleWidth)
   closeButton(n.graphics)
   return n
 }
@@ -55,6 +55,32 @@ export function starRow(g: G, x: number, y: number, stars: number, size: number)
   }
 }
 
+// Nine slices keep the central yarn illustration clear of both home shortcuts on tall devices.
+// Only the plain margins stretch. The curtain uses this exact placement on its first frame.
+export function homeCloth(g: G, cx: number, cy: number, w: number, h: number, scale: number) {
+  const u = [0, 0.12, 0.88, 1],
+    v = [0, 0.3, 0.7, 1]
+  const xs = [cx - w / 2, cx - 250 * scale, cx + 250 * scale, cx + w / 2]
+  const ys = [cy - h / 2, cy - 263 * scale, cy + 263 * scale, cy + h / 2]
+  for (let row = 0; row < 3; row++)
+    for (let col = 0; col < 3; col++) {
+      const width = (xs[col + 1] - xs[col]) / (u[col + 1] - u[col])
+      const height = (ys[row + 1] - ys[row]) / (v[row + 1] - v[row])
+      crop(
+        g,
+        'cloth',
+        xs[col] - u[col] * width,
+        ys[row] - v[row] * height,
+        width,
+        height,
+        u[col],
+        v[row],
+        u[col + 1],
+        v[row + 1],
+      )
+    }
+}
+
 // Lift a hem over the existing level preview. The opening clock never waits for the curtain.
 export const hemTime = 320
 export function liftHem(node: Laya.Sprite, elapsed: number, screenH: number, offsetY: number) {
@@ -64,20 +90,7 @@ export function liftHem(node: Laya.Sprite, elapsed: number, screenH: number, off
   const y = screenH + offsetY
   node.y = -(screenH + 90) * (1 - (1 - t) * (1 - t))
   if (node.numChildren) {
-    // Match the centred, overscanned home background. Only its visible portion travels with the buttons.
-    const width = Math.max(750, screenH / 2)
-    crop(
-      g,
-      'cloth',
-      375 - width / 2,
-      y - screenH / 2 - width,
-      width,
-      2 * width,
-      0,
-      0,
-      1,
-      0.5 + screenH / (4 * width),
-    )
+    homeCloth(g, 375, y - screenH / 2, 750, screenH, 1)
   } else {
     pic(g, 'fur', 375, y - screenH / 2, (screenH * 750) / 1334, screenH)
   }

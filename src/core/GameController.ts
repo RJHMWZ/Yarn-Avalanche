@@ -14,7 +14,9 @@ import { AutoPlay, autoTouch } from './AutoPlay'
 import { DebugAction, DebugPanel } from '../ui/DebugPanel'
 import { Journey } from '../ui/Journey'
 import { Profile } from '../ui/Profile'
-import { liftHem, hemTime } from '../ui/Menu'
+import { DailyChallenge } from '../ui/DailyChallenge'
+import { dailyLevel, finishDaily } from './Daily'
+import { homeCloth, liftHem, hemTime } from '../ui/Menu'
 import { Leaderboard } from '../ui/Leaderboard'
 import { ToolBar, toolX } from '../ui/ToolBar'
 import { hem } from '../feedback/GardenMotion'
@@ -163,7 +165,9 @@ export class GameController {
   private playReady = false
   private loadingPlay = false
   private pendingLevel = 0
-  private pendingPanel: 'ranking' | 'profile' = null
+  private pendingPanel: 'ranking' | 'profile' | 'daily' = null
+  private dailyPanel: DailyChallenge
+  private dailyDay: number = null
   private profile: Profile
   private curtain: Laya.Sprite
   private pendingDebug: DebugAction
@@ -254,7 +258,7 @@ export class GameController {
   private home() {
     this.restart(Math.min(last, this.save.data.cleared + 1), true)
   }
-  restart(id = this.level.id, home = false) {
+  restart(id = this.level.id, home = false, day = !home && id === this.level?.id ? this.dailyDay : null) {
     // Keep the first tap while gameplay textures are still decoding.
     if (!home && !this.playReady) {
       this.pendingLevel = id
@@ -265,10 +269,12 @@ export class GameController {
     this.pendingPanel = null
     const animate = !home && Config.menu.transitions && !this.save.data.reduced
     // Carry the live home controls with the cloth. The Canvas fallback only clears the old child list.
-    const leaving = animate && this.phase === 'home' && !this.profile ? this.journey.node : null
+    const leaving = animate && this.phase === 'home' && !this.profile && !this.dailyPanel ? this.journey.node : null
     leaving?.removeSelf?.()
     this.profile?.input.dispose()
     this.profile = null
+    this.dailyPanel = null
+    this.dailyDay = day
     this.rewards.cancel()
     this.session.start(id, home, this.phase)
     this.ranking = null
@@ -297,6 +303,7 @@ export class GameController {
     const play = layer(this.root)
     play.visible = !home
     this.hud = new GameHUD(play, this.save, id)
+    if (this.dailyDay != null) this.hud.levelText.text = 'Daily'
     this.world = layer(play)
     this.frame = layer(this.world)
     this.pattern = layer(this.world)
@@ -381,8 +388,8 @@ export class GameController {
     const g = this.bg.graphics
     g.clear()
     const home = this.phase === 'home' || this.ranking?.fromHome
-    const width = home ? Math.max(viewportWidth, h / 2) : (h * 750) / 1334
-    pic(g, home ? 'cloth' : 'fur', w / 2, h / 2, width, home ? width * 2 : h)
+    if (home) homeCloth(g, w / 2, h / 2, viewportWidth, h, s)
+    else pic(g, 'fur', w / 2, h / 2, (h * 750) / 1334, h)
     const bars = this.borders.graphics
     bars.clear()
     if (this.margin > 0) {
@@ -424,7 +431,7 @@ export class GameController {
   }
   private updateDebug() {
     const y = this.phase === 'home' ? 83 + layout.mid : this.hud.pauseY
-    this.debug?.layout(y, this.auto?.progress, this.paused || this.phase === 'ranking' || !!this.hud.picker || !!this.profile, this.phase === 'home')
+    this.debug?.layout(y, this.auto?.progress, this.paused || this.phase === 'ranking' || !!this.hud.picker || !!this.profile || !!this.dailyPanel, this.phase === 'home')
   }
   private debugAction(action: DebugAction, id: number) {
     if (action === 'stop') {
@@ -439,7 +446,7 @@ export class GameController {
       return
     }
     if (action === 'auto' || action === 'play' || id !== this.level.id || this.phase !== 'ready') {
-      this.save.setLevel(id)
+      if (this.dailyDay == null || id !== this.level.id) this.save.setLevel(id)
       this.restart(id)
     }
     if (action === 'auto') this.auto = new AutoPlay(id)
@@ -494,10 +501,22 @@ export class GameController {
     const x = (e.stageX - this.root.x) / this.root.scaleX,
       y = (e.stageY - this.root.y) / this.root.scaleY
     const py = y - layout.mid
+    if (this.dailyPanel) {
+      const action = this.dailyPanel.tap(x, py)
+      if (action === 'close') this.closeDaily()
+      else if (action === 'play') {
+        const day = this.dailyPanel.day
+        this.restart(dailyLevel(day), false, day)
+      }
+      return
+    }
     if (this.profile) {
       const action = this.profile.tap(x, py)
       if (action === 'save' || action === 'cancel') this.closeProfile(action === 'save')
-      else if (action === 'change') this.audio.play('Button')
+      else if (action === 'change') {
+        this.audio.stopPreview()
+        this.audio.play('Button')
+      }
       return
     }
     if (this.hud.picker) return this.skinTap(x, py)
@@ -543,7 +562,7 @@ export class GameController {
       if (control === 'settings') this.pause()
       else if (control === 'ranking') this.openHomeRanking()
       else if (control === 'play') this.restart()
-      else if (control === 'skins') this.openSkins()
+      else if (control === 'daily') this.openDaily()
       else if (control === 'profile') this.openProfile()
       return
     }
@@ -558,13 +577,13 @@ export class GameController {
             if (result === 'completed' && this.phase === 'over') this.revive()
             else this.session.log('reward_' + result)
           })
-        } else if (this.level.id < last) {
+        } else if (this.dailyDay == null && this.level.id < last) {
           this.session.log('next')
           this.restart(this.level.id + 1)
         } else this.home()
       } else if (
         Math.abs(py - 1047) < 48 &&
-        (this.phase === 'win' ? this.level.id < last : Math.abs(x - 375) < 150)
+        (this.phase === 'win' ? this.dailyDay == null && this.level.id < last : Math.abs(x - 375) < 150)
       ) {
         if (this.phase === 'over') this.restart()
         else this.home()
@@ -666,6 +685,23 @@ export class GameController {
     this.audio.play('Button')
     this.updateDebug()
   }
+  private openDaily() {
+    if (!this.playReady) {
+      this.pendingPanel = 'daily'
+      this.warmPlay()
+      return
+    }
+    this.pendingPanel = null
+    this.dailyPanel = new DailyChallenge(this.hud.panel, this.save.data.dailyStars, this.save.data.reduced)
+    this.updateDebug()
+    this.audio.play('Button')
+  }
+  private closeDaily() {
+    this.dailyPanel = null
+    this.hud.show('')
+    this.updateDebug()
+    this.audio.play('Button')
+  }
   private openProfile() {
     if (!this.playReady) {
       this.pendingPanel = 'profile'
@@ -673,14 +709,17 @@ export class GameController {
       return
     }
     this.pendingPanel = null
-    this.profile = new Profile(this.hud.panel, this.save.data.profile, this.root, this.save.data.reduced)
+    const { profile, reduced, skin } = this.save.data
+    this.profile = new Profile(this.hud.panel, profile, this.root, reduced, skin, (id) => this.audio.previewSkin(id))
     this.updateDebug()
     this.audio.play('Button')
   }
   private closeProfile(apply: boolean) {
     this.profile.input.dispose()
+    this.audio.stopPreview()
     if (apply) {
       this.save.data.profile = this.profile.draft
+      this.save.data.skin = useSkin(this.profile.skin)
       this.save.save()
       this.journey.refreshProfile()
     }
@@ -703,7 +742,8 @@ export class GameController {
   back() {
     if (this.hidden || this.debug?.opened || this.rewards.pending || this.pendingLevel || this.pendingPanel)
       return false
-    if (this.profile) {
+    if (this.dailyPanel) this.closeDaily()
+    else if (this.profile) {
       if (this.profile.input.open) this.profile.input.finish()
       else this.closeProfile(false)
     } else if (this.hud.picker) this.closeSkins(-1)
@@ -1038,8 +1078,17 @@ export class GameController {
       d = this.save.data
     const stars = starsForWin(id, this.moves)
     this.session.end(win, Math.max(0, this.level.goal - this.knit.total), this.moves ? 'blocked' : 'moves')
-    this.enter(win ? 'ranking' : 'over')
     this.audio.music(false)
+    if (win && this.dailyDay != null) {
+      finishDaily(d.dailyStars, this.dailyDay, stars)
+      this.save.save()
+      this.enter('win')
+      this.journey.result(true, this.level, this.knit.total, this.moves, false, true)
+      this.audio.play('Victory')
+      this.audio.haptic('heavy')
+      return
+    }
+    this.enter(win ? 'ranking' : 'over')
     if (win) {
       if (id === 1) d.guide = true
       d.cleared = Math.max(d.cleared, id)
@@ -1072,7 +1121,8 @@ export class GameController {
   private tick() {
     if (this.hidden || this.debug?.opened) return false
     if (this.pendingPanel && this.playReady) {
-      if (this.pendingPanel === 'profile') this.openProfile()
+      if (this.pendingPanel === 'daily') this.openDaily()
+      else if (this.pendingPanel === 'profile') this.openProfile()
       else this.openHomeRanking()
     }
     if (this.pendingLevel && this.playReady) {
@@ -1081,6 +1131,7 @@ export class GameController {
       if (action) this.debugAction(action, this.pendingLevel)
       else this.restart(this.pendingLevel)
     }
+    if (this.dailyPanel) return this.dailyPanel.draw(Math.min(64, Laya.timer.delta))
     if (this.profile) return this.profile.draw(Math.min(64, Laya.timer.delta))
     if (this.paused || this.hud.picker) return this.hud.animatePanel(Math.min(64, Laya.timer.delta))
     this.session.tick(Math.min(250, Laya.timer.delta))

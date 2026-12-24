@@ -4,7 +4,7 @@ import { skinNames } from '../core/GameConfig'
 
 const gold = '#ffe894',
   white = '#fffbe7'
-const samples = [0, 4, 3, 5, 4, 1, 2, 3, 0, 5, 1]
+export const samples = [0, 4, 3, 5, 4, 1, 2, 3, 0, 5, 1]
 const cards = skinNames.map((name, id) => {
   const row = Math.floor(id / 4)
   const count = Math.min(4, skinNames.length - row * 4)
@@ -12,7 +12,7 @@ const cards = skinNames.map((name, id) => {
 })
 const useY = 1100
 
-// The home and pause menus share the button and its touch area.
+// The pause menu keeps its direct shortcut to the full-size picker.
 export function skinButton(parent: Laya.Sprite, y: number, x = 375) {
   const button = layer(parent)
   button.pos(x, y)
@@ -35,7 +35,7 @@ function caption(parent: Laya.Sprite, title: string, x: number, y: number, size:
 }
 
 // A swatch uses the same full tile texture as the board without changing the equipped fabric.
-function sample(g: G, skin: number, color: number, x: number, y: number, size: number) {
+export function sample(g: G, skin: number, color: number, x: number, y: number, size: number) {
   pic(g, 'shadow', x + 1, y + 3, size * 1.1, size * 1.1, 0.64)
   pic(g, skinFrame(skin, color), x, y, size)
 }

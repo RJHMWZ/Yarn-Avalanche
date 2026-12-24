@@ -8,6 +8,83 @@ const canvas = process.argv.includes('--canvas')
 const url = pathToFileURL('release/Yarn-Avalanche-campaign.html').href
 const output = canvas ? 'temp/compact-' : 'release/Garden/'
 fs.mkdirSync('release/Garden', { recursive: true })
+// Play a verified daily route with the same pointer input as a normal level.
+async function checkDaily({ p, ready, tap, xy, snap, esc, progress }) {
+  const { aim, demoRoutes } = require('./guide-test.cjs')
+  const before = await progress()
+  // Control calendar reads only. Frame timers and Date.now() keep running normally.
+  await p.addInitScript(() => {
+    const Clock = Date
+    window.Date = class extends Clock {
+      constructor(...args) {
+        super(...(args.length ? args : [2026, 11, window.testDate || 24, 12]))
+      }
+    }
+  })
+  await p.reload()
+  await ready()
+  await tap(77, 635)
+  await p.waitForFunction(() => game.dailyPanel?.day === 20811)
+  await snap('14-daily')
+  await tap(651, 172)
+  assert(await p.evaluate(() => !game.dailyPanel && game.phase === 'home'))
+  await tap(77, 635)
+  await p.evaluate(() => {
+    window.testDate = 34
+  }) // January 3 is the level 4 rotation.
+  await p.waitForFunction(() => game.dailyPanel?.day === 20821)
+  await tap(375, 1085)
+  const dailyReady = async () => {
+    await p.waitForFunction(() => game.phase === 'ready' && !game.paused)
+    assert.deepEqual(await p.evaluate(() => [game.level.id, game.dailyDay, game.hud.levelText.text]), [
+      4,
+      20821,
+      'Daily',
+    ])
+  }
+  await dailyReady()
+  await esc()
+  await tap(270, 990)
+  await dailyReady()
+  const [tray, top] = await p.evaluate(() => {
+    const t = game.hud.base.graphics.cmds[0]
+    const b = game.frame.graphics.cmds[0]
+    return t.args ? [t.args[2] + t.args[4] / 2, b.args[2] + 40] : [t.y + t.height / 2, b.y + 40]
+  })
+  for (const [step, code] of demoRoutes[3].entries()) {
+    await dailyReady()
+    const move = { slot: code >> 6, x: code & 7, y: (code >> 3) & 7 }
+    const { from, toX, toY } = aim(4, move, top, step)
+    await p.mouse.move(...(await xy(from, tray, false)))
+    await p.mouse.down()
+    await p.mouse.move(...(await xy(toX, toY, false)), { steps: 6 })
+    assert(await p.evaluate(() => game.drag?.valid), 'daily placement ' + step)
+    await p.mouse.up()
+  }
+  await p.waitForFunction(() => game.phase === 'win' && game.elapsed > 570)
+  assert.deepEqual(await progress(), before)
+  const stars = await p.evaluate(() => game.save.data.dailyStars[20821])
+  assert(stars >= 1 && stars <= 3)
+  await tap(375, 948)
+  assert(await p.evaluate(() => game.phase === 'home' && game.dailyDay == null))
+  await p.reload()
+  await ready()
+  await p.evaluate(() => {
+    window.testDate = 34
+  })
+  assert.equal(await p.evaluate(() => game.save.data.dailyStars[20821]), stars)
+  await tap(77, 635)
+  await snap('15-daily-complete')
+  await tap(375, 1085)
+  await dailyReady()
+  await esc()
+  await tap(490, 990)
+  assert.deepEqual(await progress(), before)
+  await tap(77, 635)
+  await esc()
+  assert(await p.evaluate(() => !game.dailyPanel && game.phase === 'home' && game.level.id === 1))
+}
+
 async function run() {
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -19,7 +96,7 @@ async function run() {
       hasTouch: true,
       offline: true,
       reducedMotion: canvas ? 'reduce' : 'no-preference',
-      viewport: canvas ? { width: 360, height: 640 } : { width: 540, height: 1170 },
+      viewport: canvas ? { width: 293, height: 521 } : { width: 540, height: 1170 },
     })
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('requestfailed', (r) => errors.push(r.url().slice(0, 80)))
@@ -50,7 +127,7 @@ async function run() {
     const tap = async (x, y, menu) => p.touchscreen.tap(...(await xy(x, y, menu)).map(Math.round))
 
     const open = async () => {
-      await tap(...(await p.evaluate(() => [game.journey.profileX, game.journey.barY])))
+      await tap(81, await p.evaluate(() => game.journey.barY))
       await p.waitForFunction(() => !!game.profile)
     }
     const snap = async (name) => {
@@ -71,7 +148,7 @@ async function run() {
     const progress = () =>
       p.evaluate(() => {
         const { cleared, stars, rankScore, best, lastWin, skin } = game.save.data
-        return { cleared, stars, rankScore, best, lastWin, skin }
+        return { cleared, stars, rankScore, best, lastWin, skin, guide: game.save.data.guide }
       })
     const esc = () => p.keyboard.press('Escape')
     const original = { name: 'Player', avatar: 2, frame: 0 }
@@ -79,12 +156,19 @@ async function run() {
     await p.goto(url)
     await ready()
     const before = await progress()
+    if (canvas) await snap('01-home')
+    await checkDaily({ p, ready, tap, xy, snap, esc, progress })
     assert.deepEqual(await data(), original)
     await open()
     await snap('09-profile')
     await tap(302, 753)
-    await tap(516, 610)
+    await tap(375, 610)
     await tap(302, 753)
+    await tap(565, 610)
+    await p.waitForFunction(() => game.profile?.loaded)
+    await tap(447, 831)
+    await tap(375, 610)
+    assert.equal(await p.evaluate(() => game.profile.skin), 6)
     await edit('  小织 Yuki  ')
     await field.press('Enter')
     await snap('10-frames')
@@ -102,7 +186,7 @@ async function run() {
     assert.equal((await draft()).name, '')
     await edit('小织 Yuki')
     await tap(302, 753)
-    await tap(516, 610)
+    await tap(375, 610)
     for (let i = 0; i < 8; i++) {
       await tap(375 + ((i % 4) - 1.5) * 146, 753 + Math.floor(i / 4) * 157)
       assert.equal((await draft()).frame, i)
@@ -116,7 +200,7 @@ async function run() {
     await ready()
     assert.deepEqual(await data(), selected)
     assert.deepEqual(await progress(), before)
-    await tap(515, await p.evaluate(() => game.journey.skinsY))
+    await tap(673, 635)
     await p.waitForFunction(() => game.phase === 'ranking' && game.elapsed > 1650)
     await snap('12-profile-rank')
     assert.equal(await p.evaluate(() => game.ranking.player.name.text), selected.name)
@@ -127,7 +211,7 @@ async function run() {
     await field.press('Enter')
     await esc()
     assert.deepEqual(await data(), selected)
-    await tap(78, await p.evaluate(() => game.journey.barY))
+    await tap(669, await p.evaluate(() => game.journey.barY))
     await snap('13-settings')
     await tap(510, 535)
     assert.deepEqual(await settings(), [true, false, true])
@@ -159,7 +243,7 @@ async function run() {
     await open()
     await edit('玩家十二字测试测试甲乙丙丁')
     await field.press('Enter')
-    await tap(516, 610)
+    await tap(375, 610)
     await tap(448, 910)
     await tap(375, 1081)
     await p.reload()
@@ -187,7 +271,7 @@ async function run() {
     assert.deepEqual(errors, [])
     console.log(
       canvas ? 'Canvas reduced motion' : 'WebGL',
-      'profile, IME, save, cancel, frame selection, leaderboard, migration and landscape passed',
+      'daily rollover, restart, play, replay, profile, IME, save, cancel, frame selection, leaderboard, migration and landscape passed',
     )
   } catch (err) {
     console.error(errors)

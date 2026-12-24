@@ -139,15 +139,16 @@ async function check(canvas) {
       await p.screenshot({ path: __dirname + '/../temp/skins-' + mode + '-' + name + '.png' })
     }
     const open = async () => {
-      const [play, skins] = await p.evaluate(() => [game.journey.playY, game.journey.skinsY])
-      assert(skins > play + 117)
-      await tap(await p.evaluate(() => game.journey.skinsX), skins)
-      await p.waitForFunction(() => !!game.hud.picker)
-      assert(await p.evaluate(() => game.phase === 'home' && game.hud.picker && !game.paused))
+      await tap(81, await p.evaluate(() => game.journey.barY))
+      await tap(565, 610)
+      await p.waitForFunction(() => game.profile?.loaded)
+      assert(await p.evaluate(() => game.phase === 'home' && game.profile.tab === 2 && !game.paused))
     }
     const choose = async (id) => {
-      await tap(375 + ((id % 4) - (id < 8 ? 1.5 : 1)) * 151, 508 + Math.floor(id / 4) * 192)
-      assert.equal(await p.evaluate(() => game.hud.picker.selection), id)
+      const home = await p.evaluate(() => !!game.profile)
+      const x = 375 + ((id % 4) - (id < 8 ? 1.5 : 1)) * (home ? 144 : 151)
+      await tap(x, (home ? 718 : 508) + Math.floor(id / 4) * (home ? 113 : 192))
+      assert.equal(await p.evaluate(() => game.profile?.skin ?? game.hud.picker.selection), id)
     }
     assert.equal(await p.evaluate(() => game.save.data.skin), 0)
     await listen(p)
@@ -166,7 +167,7 @@ async function check(canvas) {
     await tap(651, 172)
     await p.waitForTimeout(430)
     assert.deepEqual(await readCues(), ['InkTwins'])
-    assert(await p.evaluate(() => !game.hud.picker && game.save.data.skin === 0))
+    assert(await p.evaluate(() => !game.profile && game.save.data.skin === 0))
     await open()
     await choose(5)
     await p.evaluate(() => game.hide())
@@ -190,7 +191,7 @@ async function check(canvas) {
       assert.deepEqual(await readCues(), [names[id] + 'Twins', names[id] + 'Clear'])
       assert.equal(await p.evaluate(() => game.save.data.skin), id - 1)
       await tap(375, 1100)
-      assert(await p.evaluate(() => !game.hud.picker && game.phase === 'home'))
+      assert(await p.evaluate(() => !game.profile && game.phase === 'home'))
       assert.equal((await saved()).skin, id)
     }
     await p.reload()
@@ -287,7 +288,7 @@ async function check(canvas) {
     await tap(487, 990)
     await p.waitForFunction(() => game.phase === 'home')
     await open()
-    assert.equal(await p.evaluate(() => game.hud.picker.selection), 6)
+    assert.equal(await p.evaluate(() => game.profile.skin), 6)
     await readCues()
     await choose(0)
     await p.waitForTimeout(430)
