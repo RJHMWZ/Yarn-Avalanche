@@ -25,7 +25,9 @@ export class DebugPanel {
   }
   layout(y: number, progress: string, paused: boolean, home = false) {
     this.button.visible = !paused
-    this.button.pos(home ? 375 : 655, y)
+    const scale = home ? 0.72 : 1
+    this.button.scale(scale, scale)
+    this.button.pos(home ? 558 : 655, y)
     this.panel.y = layout.mid
     this.caption.text = progress ? 'II  ' + progress : 'DEBUG'
   }
@@ -45,7 +47,7 @@ export class DebugPanel {
       else if (Math.abs(x - 375) > 337 || Math.abs(y - n.y - 667) > 515) n.visible = false
       return true
     }
-    if (Math.abs(x - this.button.x) > 76 || Math.abs(y - this.button.y) > 45) return false
+    if (Math.abs(x - this.button.x) > 76 * this.button.scaleX || Math.abs(y - this.button.y) > 45) return false
     n.visible = true
     this.selected = id
     this.hits = []

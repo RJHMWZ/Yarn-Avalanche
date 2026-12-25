@@ -1,7 +1,7 @@
-import { DailyStars, dailyLevel, dayMs, localDay } from '../core/Daily'
+import { DailyProgress, dailyLevel, dailyReward, dayMs, localDay } from '../core/Daily'
 import { rules } from '../core/Levels'
 import { label, layer, pic } from './Art'
-import { dismiss, ink, sheet, showSheet, starRow } from './Menu'
+import { dailyRewardRow, dismiss, ink, sheet, showSheet } from './Menu'
 
 const months = 'January February March April May June July August September October November December'.split(
   ' ',
@@ -17,7 +17,7 @@ export class DailyChallenge {
   day = localDay()
   constructor(
     parent: Laya.Sprite,
-    private stars: DailyStars,
+    private progress: DailyProgress,
     private reduced: boolean,
   ) {
     this.panel = sheet(parent, 'Daily Challenge', 464)
@@ -30,13 +30,13 @@ export class DailyChallenge {
     const g = n.graphics
     const date = new Date(this.day * dayMs)
     const level = rules(dailyLevel(this.day))
-    const earned = this.stars[this.day] || 0
+    const completed = this.progress.dailyClears[this.day]
     label(n, 375, 256, 36, ink).text = months[date.getUTCMonth()] + ' ' + date.getUTCDate()
     const monday = this.day - ((date.getUTCDay() + 6) % 7)
     for (const [i, day] of days.entries()) {
       const x = 375 + (i - 3) * 78
       const today = monday + i === this.day
-      const done = !!this.stars[monday + i]
+      const done = this.progress.dailyClears[monday + i]
       const y = 335
       g.drawCircle(x, y + 3, 31, today ? '#b46916' : '#cabd9f')
       g.drawCircle(
@@ -52,26 +52,24 @@ export class DailyChallenge {
       if (today) g.drawPoly(x, 387, [-9, 0, 0, -10, 9, 0], '#e89619')
     }
     for (let x = 106; x < 648; x += 22) g.drawLine(x, 407, x + 11, 407, '#ddaf67', 2)
-    pic(g, 'halo', 375, 622, 480, 432, 0.6, '#ffd362')
-    pic(g, 'toy' + level.id, 375, 621, 381)
+    pic(g, 'halo', 375, 577, 460, 384, 0.6, '#ffd362')
+    pic(g, 'toy' + level.id, 375, 577, 326)
     for (const [x, y, size] of [
       [170, 540, 40],
-      [585, 668, 42],
+      [585, 618, 42],
       [541, 472, 22],
-      [194, 738, 27],
+      [194, 674, 27],
     ])
       pic(g, 'shine', x, y, size)
-    label(n, 375, 850, 45, ink).text = earned ? 'Completed!' : level.name
-    if (earned) starRow(g, 375, 943, earned, 74)
-    else {
-      g.drawRoundRect(121, 901, 508, 78, 39, 39, 39, 39, '#ffecc2')
-      g.drawLine(378, 919, 378, 961, '#e6bd76', 3)
-      pic(g, 'ball0', 171, 940, 46)
-      label(n, 274, 940, 31, ink, 175).text = level.goal + ' yarn'
-      label(n, 501, 940, 31, ink, 218).text = level.moves + ' moves'
-    }
+    label(n, 375, 765, 45, ink).text = completed ? 'Completed!' : level.name
+    g.drawRoundRect(121, 815, 508, 78, 39, 39, 39, 39, '#ffecc2')
+    g.drawLine(378, 833, 378, 875, '#e6bd76', 3)
+    pic(g, 'ball0', 171, 854, 46)
+    label(n, 274, 854, 31, ink, 175).text = level.goal + ' yarn'
+    label(n, 501, 854, 31, ink, 218).text = level.moves + ' moves'
+    dailyRewardRow(n, 960, dailyReward(this.progress, this.day), true)
     pic(g, 'patch0', 375, startY, 425, 122)
-    label(n, 375, startY - 6, 44, ink).text = earned ? 'Play again' : 'Play'
+    label(n, 375, startY - 6, 44, ink).text = completed ? 'Play again' : 'Play'
   }
   private refresh() {
     const now = localDay()

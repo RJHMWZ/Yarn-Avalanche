@@ -1,7 +1,9 @@
 import { Config, clamp } from '../core/GameConfig'
-import { G, layout, pic } from '../ui/Art'
+import { G, layout, textures } from '../ui/Art'
+import type { TileBatch } from '../ui/TileBatch'
 import { cheer } from './ComboSystem'
-import { AudioManager, SaveManager } from '../services/AudioManager'
+import type { AudioManager } from '../services/AudioManager'
+import type { SaveManager } from '../services/SaveManager'
 import { praise } from './ClearEffects'
 import { turn } from './GardenMotion'
 import { Round } from '../board/CascadeSystem'
@@ -19,7 +21,7 @@ class Particle {
   color = 0
 }
 export class FeedbackSystem {
-  pool = Array.from({ length: 155 }, () => new Particle())
+  pool = Array.from({ length: Config.quality[2].particles }, () => new Particle())
   cursor = 0
   readonly notice = { text: '', age: 9999, offset: 0, chain: 1 }
   private voice = ''
@@ -27,6 +29,7 @@ export class FeedbackSystem {
   constructor(
     public audio: AudioManager,
     private save: SaveManager,
+    private particles?: TileBatch,
   ) {}
   get quality() {
     return this.save.data.quality
@@ -107,15 +110,28 @@ export class FeedbackSystem {
       p.angle += p.spin * dt
       const a = clamp(1 - p.age / p.life)
       const size = p.size * Math.sqrt(a)
-      if (p.kind === 0 || p.kind === 3) {
-        pic(g, 'flare', p.x, p.y, size * 1.28, size * 1.28, a)
-      } else if (p.kind === 1) {
-        turn(g, 'curl', p.x, p.y, size * 1.75, size * 0.73, p.angle, a, Config.colors[p.color])
-      } else {
-        const key =
-          p.kind === 5 ? 'sewButton' : p.kind === 6 ? 'curl' : p.kind === 2 ? 'coralThread' : 'creamThread'
-        turn(g, key, p.x, p.y, size, size, p.angle, Math.min(1, a * 2))
-      }
+      const flare = p.kind === 0 || p.kind === 3
+      const curl = p.kind === 1
+      const key = particleFrames[p.kind]
+      const w = size * (flare ? 1.28 : curl ? 1.75 : 1)
+      const h = size * (flare ? 1.28 : curl ? 0.73 : 1)
+      const angle = flare ? 0 : p.angle
+      const alpha = flare || curl ? a : Math.min(1, a * 2)
+      const tint = curl ? Config.colors[p.color] : undefined
+      if (this.particles) this.particles.sprite(key, p.x, p.y, w, h, angle, alpha, tint)
+      else turn(g, key, p.x, p.y, w, h, angle, alpha, tint)
     }
+    this.particles?.flush(g, textures.clearAtlas)
   }
 }
+
+const particleFrames = [
+  'flare',
+  'curl',
+  'coralThread',
+  'flare',
+  'creamThread',
+  'sewButton',
+  'curl',
+  'creamThread',
+]

@@ -1,4 +1,4 @@
-import { nextHand, startLevel, last, lessons, rules, routeMoves, starsForWin } from '../src/core/Levels'
+import { nextHand, startLevel, last, lessons, rules, routeMoves } from '../src/core/Levels'
 import { campaign } from '../src/core/Campaign'
 import { legal, lines, playable } from '../src/board/BoardModel'
 import { shapes } from '../src/board/PieceGenerator'
@@ -131,12 +131,9 @@ for (let id = 1; id <= last; id++) {
     if (id > lessons) assert(route.length >= routeMoves[id - 2], 'Shorter route at level ' + id)
     const remaining = rules(id).moves - route.length
     assert(id <= lessons ? remaining === 0 : remaining >= 2 && remaining <= 4)
-    assert.equal(starsForWin(id, remaining), 3)
     if (id > lessons) {
-      assert.equal(starsForWin(id, Math.floor(remaining / 2)), 2)
       assert.equal(rules(id).bonusMoves, 2)
       assert(rules(id).boosts.every((n) => n === 1))
-      assert.equal(starsForWin(id, 0), 1)
     }
   }
   layouts.add(board.map((v) => (v < 0 ? '.' : 'x')).join(''))

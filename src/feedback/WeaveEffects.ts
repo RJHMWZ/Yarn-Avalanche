@@ -1,6 +1,6 @@
 import { Plan, Weave } from '../board/Weave'
 import type { Mirror } from '../core/Campaign'
-import { G, layer, layout, pic, X, Y } from '../ui/Art'
+import { G, layer, layout, pic, textures, X, Y } from '../ui/Art'
 
 type Axis = 'x' | 'y' | 'diagonal' | 'anti'
 type Rotation = 'point' | 'pinwheel'
@@ -102,16 +102,19 @@ export function settlingWeave(board: G, tray: G, old: Weave, next: Weave, t: num
   if (next.mirror && next.nextMirror) forecast(tray, next.mirror, next.nextMirror)
   const { mirror } = old
   if (!mirror) return
-  if (mirror === 'point' || mirror === 'pinwheel') echoes(board, mirror, null, t, false)
+  if (mirror === 'point' || mirror === 'pinwheel') joint(board, mirror, t)
   else for (const [axis, offset] of seams[mirror]) seam(board, axis, t, offset)
 }
 
-// Preserve the order of intersecting seams. Only the lights and the reflected
-// piece move. The dashed line and the tray symbols can keep their geometry.
+// Keep the reflected cells below the animated joint and the gravity cues.
 export class WeaveView {
   readonly node: Laya.Sprite
   readonly overlay: G
   private axes: { base: G; lights: G }[] = []
+  private reflection: G
+  private plan: Plan
+  private placing: boolean
+  private fabric: Laya.Texture
   private previous: Weave
   private top = -1
   private tray = -1
@@ -119,13 +122,15 @@ export class WeaveView {
     this.node = layer(parent)
     for (let i = 0; i < 2; i++)
       this.axes.push({ base: layer(this.node).graphics, lights: layer(this.node).graphics })
+    this.reflection = layer(this.node).graphics
     this.overlay = layer(this.node).graphics
   }
   draw(weave: Weave, plan: Plan, t: number, placing: boolean) {
     this.node.visible = true
     const { mirror, nextMirror } = weave
     const axes = mirror && mirror !== 'point' && mirror !== 'pinwheel' ? seams[mirror] : null
-    if (this.previous !== weave || this.top !== layout.top || this.tray !== layout.tray) {
+    const changed = this.previous !== weave || this.top !== layout.top || this.tray !== layout.tray
+    if (changed) {
       this.previous = weave
       this.top = layout.top
       this.tray = layout.tray
@@ -138,31 +143,31 @@ export class WeaveView {
       if (g.cmds.length) g.clear()
       if (axes?.[i]) seam(g, axes[i][0], t, axes[i][1], 'lights')
     }
+    if (changed || plan !== this.plan || placing !== this.placing || this.fabric !== textures.b0) {
+      this.plan = plan
+      this.placing = placing
+      this.fabric = textures.b0
+      this.reflection.clear()
+      if (mirror && plan) echoes(this.reflection, plan, placing)
+    }
     if (this.overlay.cmds.length) this.overlay.clear()
-    if (mirror) echoes(this.overlay, mirror, plan, t, placing)
+    if (mirror === 'point' || mirror === 'pinwheel') joint(this.overlay, mirror, t)
   }
 }
 
-function echoes(g: G, mirror: Mirror, plan: Plan, t: number, placing: boolean) {
-  if (plan) {
-    for (const i of plan.echoes) {
-      const x = X(i),
-        y = Y(i)
-      if (!placing) {
-        pic(g, 'b' + plan.board[i], x, y, 80, 80, 0.82)
-      }
-    }
-    for (const i of plan.echoes)
-      g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, '#7bf7eb', 5)
-  }
-  // Keep the arrow count readable even if a copy touches the central joint.
-  if (mirror === 'point' || mirror === 'pinwheel') {
-    g.save()
-    g.translate(375, layout.top + 328)
-    g.drawCircle(0, 0, 30, '#123150', '#65eaf6', 2)
-    g.rotate(t * 0.00055)
-    orbit(g, mirror, '#8fffff')
-    pic(g, 'flare', 0, 0, 14)
-    g.restore()
-  }
+function echoes(g: G, plan: Plan, placing: boolean) {
+  if (!placing) for (const i of plan.echoes) pic(g, 'b' + plan.board[i], X(i), Y(i), 80, 80, 0.82)
+  for (const i of plan.echoes)
+    g.drawRoundRect(X(i) - 38, Y(i) - 38, 76, 76, 12, 12, 12, 12, null, '#7bf7eb', 5)
+}
+
+// Keep the arrow count readable even if a copy touches the central joint.
+function joint(g: G, mirror: Rotation, t: number) {
+  g.save()
+  g.translate(375, layout.top + 328)
+  g.drawCircle(0, 0, 30, '#123150', '#65eaf6', 2)
+  g.rotate(t * 0.00055)
+  orbit(g, mirror, '#8fffff')
+  pic(g, 'flare', 0, 0, 14)
+  g.restore()
 }

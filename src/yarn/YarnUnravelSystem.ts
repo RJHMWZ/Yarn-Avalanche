@@ -2,7 +2,7 @@ import type { TileBatch } from '../ui/TileBatch'
 import { burstAt } from '../feedback/YarnBurst'
 import { cutAt, cutFabric, sweepEnd } from '../feedback/ScissorCut'
 import { Round } from '../board/CascadeSystem'
-import { G, X, Y, block, pic, crop } from '../ui/Art'
+import { G, X, Y, block, pic, crop, textures } from '../ui/Art'
 import { Config, clamp, wave } from '../core/GameConfig'
 import { YarnSpool } from './YarnSpool'
 import { YarnRibbon } from './YarnRibbon'
@@ -88,9 +88,10 @@ export class YarnUnravelSystem {
       }
     }
   }
-  draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem, batch?: TileBatch) {
+  draw(g: G, thread: G, t: number, prev: number, fx: FeedbackSystem, batch?: TileBatch, lines?: TileBatch) {
     if (this.snip) return cutFabric(g, this.round, t, prev, fx)
     const surface = batch || g
+    const ribsLayer = lines || thread
     const { board, hit, reward } = this.round
     const level = reward.level
     for (let i = 0; i < 64; i++) {
@@ -130,7 +131,7 @@ export class YarnUnravelSystem {
             oy = h ? y + offset : y + 41 - 82 * f
           if (fx.quality > 0 && hit.cells.length <= 20 && (j & 1) === 0) {
             const curl = wave(p) * (10 + 5 * Math.sin(i + j + ms * 0.03))
-            thread.drawLine(
+            ribsLayer.drawLine(
               ox,
               oy,
               ox + (h ? -curl : curl * 0.4),
@@ -139,11 +140,12 @@ export class YarnUnravelSystem {
               1.6,
             )
           }
-          thread.drawLine(ox, oy, h ? x - 41 + 82 * p : x, h ? y : y + 41 - 82 * p, Config.colors[c], 3)
+          ribsLayer.drawLine(ox, oy, h ? x - 41 + 82 * p : x, h ? y : y + 41 - 82 * p, Config.colors[c], 3)
         }
       }
     }
     batch?.flush(g)
+    lines?.flush(thread, textures.solid)
     if (this.round.center == null && t < this.hold) tension(thread, hit, t, fx.reduced)
     if (this.round.center == null) {
       lightSeams(thread, this.round, this.delays, t, this.speed, fx.quality, fx.reduced)

@@ -80,8 +80,8 @@ async function run() {
     }
     const checkHomeRanking = async (name) => {
       const progress = () => page.evaluate(() => {
-        const { best, rankScore, cleared, stars, guide, lastWin } = game.save.data
-        return { best, rankScore, cleared, stars, guide, lastWin, level: game.level.id, score: game.score }
+        const { best, rankScore, cleared, dailyClears, guide, lastWin } = game.save.data
+        return { best, rankScore, cleared, dailyClears, guide, lastWin, level: game.level.id, score: game.score }
       })
       const before = await progress()
       const [mid, playY] = await page.evaluate(() => [game.journey.node.y, game.journey.playY])
@@ -103,7 +103,7 @@ async function run() {
     }
     await wait('home')
     const mid = await page.evaluate(() => game.journey.node.y)
-    await click(375, 83 + mid)
+    await click(...(await page.evaluate(() => [game.debug.button.x, game.debug.button.y])))
     assert.equal(await page.evaluate(() => game.paused), false)
     assert(await page.evaluate(() => game.debug.opened))
     await click(620, 226 + mid)

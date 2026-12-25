@@ -15,7 +15,7 @@ export const Config = {
   seed: 0,
   advanced: true,
   feedback: { pop: 900, celebrate: 1400, purr: 425, fastPurr: 190, fastKnit: 490, needle: 142 },
-  winPoints: { normal: 3000, special: 6000 },
+  winPoints: { normal: 3000, special: 6000, daily: 3000 },
   score: { cell: 10, lines: [1, 1.5, 2, 3, 4], chains: [1, 1.5, 2, 2.5, 3], empty: 500 },
   // Cumulative milestones for left ear, right ear, body and tail.
   knit: [31, 52, 89, 120],

@@ -135,11 +135,13 @@ export class YarnRibbon {
   pool: Ribbon[] = []
   cursor = 0
   private first = -1
+  private batchSamples = 0
   private meshes: StrandMesh[] = []
   private used = 0
   // Keep the strand meshes consecutive. Emit the tips together from the sprite atlas.
-  beginBatch() {
+  beginBatch(samples = 0) {
     this.first = this.cursor
+    this.batchSamples = samples
   }
   endBatch(g: G) {
     const count = this.cursor - this.first
@@ -151,6 +153,7 @@ export class YarnRibbon {
     }
     for (let i = this.first; i < this.cursor; i++) this.pool[i].tip(g)
     this.first = -1
+    this.batchSamples = 0
   }
   begin() {
     this.cursor = this.used = 0
@@ -174,7 +177,7 @@ export class YarnRibbon {
     start = clamp(start)
     end = clamp(end)
     if (end - start < 0.01) return
-    const n = Config.quality[quality].samples
+    const n = this.batchSamples || Config.quality[quality].samples
     let r = this.pool[this.cursor]
     if (!r || r.n !== n) this.pool[this.cursor] = r = new Ribbon(n)
     this.cursor++

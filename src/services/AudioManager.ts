@@ -1,58 +1,6 @@
 import { Config, skinSounds } from '../core/GameConfig'
-import type { DailyStars } from '../core/Daily'
-import { readProfile } from '../core/PlayerProfile'
+import type { SaveManager } from './SaveManager'
 import { runtimeAPI } from './Runtime'
-const key = 'YarnAvalanche.v1'
-function freshData() {
-  return {
-    profile: readProfile(),
-    dailyStars: {} as DailyStars,
-    cleared: 0,
-    stars: Array(50).fill(0) as number[],
-    best: 0,
-    rankScore: 0,
-    lastWin: null as { level: number; before: number } | null,
-    music: true,
-    effects: true,
-    skin: 0,
-    guide: false,
-    shake: true,
-    reduced: typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,
-    quality: 2,
-  }
-}
-export class SaveManager {
-  data = freshData()
-  constructor() {
-    try {
-      const saved = JSON.parse(Laya.LocalStorage.getItem(key) || '{}')
-      // Older personal bests could come from unfinished runs.
-      if (saved.rankScore == null) saved.rankScore = 0
-      // Old saves used Music as a master mute. Preserve silence on upgrade.
-      if (typeof saved.effects !== 'boolean') saved.effects = saved.music !== false
-      delete saved.sound
-      delete saved.reduced
-      delete saved.quality
-      if (!saved.dailyStars || typeof saved.dailyStars !== 'object' || Array.isArray(saved.dailyStars))
-        saved.dailyStars = {}
-      Object.assign(this.data, saved, { profile: readProfile(saved.profile) })
-    } catch {}
-  }
-  reset() {
-    this.data = freshData()
-    this.save()
-  }
-  setLevel(id: number) {
-    this.data.cleared = id - 1
-    this.data.guide = id > 1
-    this.save()
-  }
-  save() {
-    try {
-      Laya.LocalStorage.setItem(key, JSON.stringify(this.data))
-    } catch {}
-  }
-}
 // Synthesized clips are matched in sounds.cjs. Keep the original recordings
 // intact and match their decoded, K-weighted 100 ms levels on playback.
 const recordingGain: Record<string, number> = {

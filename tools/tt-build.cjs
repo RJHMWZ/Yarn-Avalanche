@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const esbuild = require('esbuild')
-const root = path.resolve(__dirname, '..')
+const { root, resources } = require('./web-bundle.cjs')
 const template = path.resolve(process.env.LAYA_TT_TEMPLATE || root + '/release/bytedancegame')
 const out = root + '/release/bytedancegame-optimized'
 if (!fs.existsSync(template + '/game.js') || path.relative(template, out) === '')
@@ -61,22 +61,9 @@ add('js/bundle.js', bundle.outputFiles[0].contents)
 // Keep the IDE's texture import settings. File indices change when the UI atlas is removed.
 const metadata = JSON.parse(read('fileconfig.json')).config
 const images = []
-const skip = new Set([
-  'Icon_Trophy_Gold_l.png',
-  'RankingPodium_1.png',
-  'RankingPodium_2.png',
-  'RankingPodium_3.png',
-  'CatHappy.mp3',
-  'GameOver.mp3',
-])
-for (const dir of ['yarn', 'audio']) {
-  const prefix = 'resources/' + dir + '/'
-  const base = root + '/assets/' + prefix
-  for (const name of fs.readdirSync(base).sort()) {
-    if (skip.has(name) || !/\.(png|jpg|mp3)$/.test(name)) continue
-    add(prefix + name, fs.readFileSync(base + name))
-    if (dir === 'yarn') images.push(name)
-  }
+for (const file of resources()) {
+  add(file, fs.readFileSync(root + '/assets/' + file))
+  if (file.startsWith('resources/yarn/')) images.push(path.posix.basename(file))
 }
 const settings = images.map((name, i) => {
   const ext = path.extname(name).slice(1)

@@ -2,17 +2,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const esbuild = require('esbuild')
 const sharp = require('sharp')
-const { root, engine, libs, bundle } = require('./web-bundle.cjs')
+const { root, engine, libs, bundle, resources } = require('./web-bundle.cjs')
 
 const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.ls': 'application/json' }
-const unused = new Set([
-  'CatHappy.mp3',
-  'GameOver.mp3',
-  'Icon_Trophy_Gold_l.png',
-  'RankingPodium_1.png',
-  'RankingPodium_2.png',
-  'RankingPodium_3.png',
-])
 
 async function build() {
   // When testing difficulty offline, use the same booster stock as the mini game.
@@ -33,27 +25,25 @@ async function build() {
   ]
     .join('\n;\n')
     .replace(/<\/script/gi, '<\\/script')
-  const files = ['Scene.ls']
-  for (const folder of ['resources/yarn/', 'resources/audio/']) {
-    for (const file of fs.readdirSync(root + '/assets/' + folder).sort()) {
-      if (mime[path.extname(file)] && !unused.has(file)) files.push(folder + file)
-    }
-  }
-  const assets = {}
+  const files = ['Scene.ls', ...resources()]
   let saved = 0
-  for (const file of files) {
-    let data = fs.readFileSync(root + '/assets/' + file)
-    let type = mime[path.extname(file)]
-    if (type === 'image/png') {
-      const webp = await sharp(data).webp({ lossless: true, effort: 6 }).toBuffer()
-      if (webp.length < data.length) {
-        saved += data.length - webp.length
-        type = 'image/webp'
-        data = webp
+  // Let sharp queue independent PNG encodes while retaining deterministic asset order.
+  const encoded = await Promise.all(
+    files.map(async (file) => {
+      let data = fs.readFileSync(root + '/assets/' + file)
+      let type = mime[path.extname(file)]
+      if (type === 'image/png') {
+        const webp = await sharp(data).webp({ lossless: true, effort: 6 }).toBuffer()
+        if (webp.length < data.length) {
+          saved += data.length - webp.length
+          type = 'image/webp'
+          data = webp
+        }
       }
-    }
-    assets[file] = 'data:' + type + ';base64,' + data.toString('base64')
-  }
+      return [file, 'data:' + type + ';base64,' + data.toString('base64')]
+    }),
+  )
+  const assets = Object.fromEntries(encoded)
   const html = fs
     .readFileSync(__dirname + '/standalone.html.in', 'utf8')
     .replace('/*CODE*/', () => code)

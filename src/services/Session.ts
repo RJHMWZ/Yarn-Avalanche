@@ -62,7 +62,14 @@ export class Session {
   constructor(public sink?: EventSink) {
     try {
       const stored = JSON.parse(Laya.LocalStorage.getItem(key) || 'null')
-      if (stored?.counts && Array.isArray(stored.recent)) this.data = stored
+      const counts = stored?.counts
+      if (counts && typeof counts === 'object' && !Array.isArray(counts)) {
+        for (const name of Object.keys(counts)) {
+          if (!Number.isSafeInteger(counts[name]) || counts[name] < 0) delete counts[name]
+        }
+        this.data.counts = counts
+      }
+      if (Array.isArray(stored?.recent)) this.data.recent = stored.recent.slice(-96)
     } catch {}
     this.log('launch')
   }

@@ -39,26 +39,40 @@ async function run() {
         window.lockClock = true
         await nextFrame()
         let t = await nextFrame()
+        let images = 0
+        const draw = CanvasRenderingContext2D.prototype.drawImage
+        CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+          images++
+          return draw.apply(this, args)
+        }
         const rows = []
         for (const hz of [60, 90, 120]) {
           g.restart(1, true)
           // Align with the existing loop before sampling two full seconds.
           for (let i = 0; i < hz; i++) deliver((t += 1000 / hz))
           const start = g.now
+          images = 0
           let updates = 0
           for (let i = 0; i < hz * 2; i++) {
             const then = g.now
             deliver((t += 1000 / hz))
             if (g.now !== then) updates++
           }
-          rows.push({ hz, updates, elapsed: g.now - start })
+          rows.push({ hz, updates, elapsed: g.now - start, images })
+        }
+        if (document.querySelector('#yarnCanvas')) {
+          yarnMain.onDestroy()
+          const stopped = g.now
+          deliver(t + 32)
+          if (stopped !== g.now || !g.root.destroyed) throw Error('Canvas did not stop')
         }
         return rows
       })
-      for (const { hz, updates, elapsed } of results) {
+      for (const { hz, updates, elapsed, images } of results) {
         console.log(mode, hz, 'Hz', updates / 2, 'updates/sec', elapsed.toFixed(1), 'ms')
         assert(Math.abs(updates - 120) <= 1)
         assert(Math.abs(elapsed - 2000) < 25)
+        if (mode === 'canvas') assert.equal(images, 0, 'Settled menu should reuse the last frame')
       }
       await page.close()
     }

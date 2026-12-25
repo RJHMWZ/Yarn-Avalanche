@@ -71,17 +71,11 @@ async function run() {
           .getEntriesByType('resource')
           .filter((r) => r.name.includes('resources/yarn/'))
         // The second load can finish before Playwright polls. Exclude the deferred batch.
-        const nextBatch =
-          g.playReady === undefined
-            ? Infinity
-            : Math.min(
-                ...images
-                  .filter((r) => /\/(toys\.png|strands\.png|fur\.jpg|stage\.png|revive\.png)$/.test(r.name))
-                  .map((r) => r.startTime),
-              )
+        const deferred = /\/(toys|strands|fur|stage|revive|clear|board|monster|impFaces|faceSkins)\.(png|jpg)(\?|$)/
+        const home = images.filter((r) => !deferred.test(r.name))
         return {
           readyMs: Math.round(performance.now()),
-          images: images.filter((r) => r.startTime < nextBatch).reduce((a, r) => a + r.encodedBodySize, 0),
+          images: home.reduce((a, r) => a + r.encodedBodySize, 0),
         }
       }, { 1: target(1, 0, 0), 50: target(50, 0, 0) })
       await p.waitForFunction(() => game.playReady !== false)

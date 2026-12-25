@@ -59,52 +59,74 @@ const fx = ['shadow', 'halo']
 export function skinFrame(skin: number, color: number) {
   return 'fabric' + skin + '_' + color
 }
-export async function loadOutfits() {
-  if (sheets[1]) return
-  // Keep the existing asset paths so old Laya resource IDs continue to resolve.
-  const atlases = await loadImages(['impFaces.png', 'faceSkins.png'])
-  for (const [page, atlas] of atlases.entries()) {
-    const sheet = page + 1
-    sheets[sheet] = atlas
-    for (let i = 0; i < 32; i++) {
-      const key = i < 30 ? skinFrame(page * 5 + 1 + Math.floor(i / 6), i % 6) : fx[i - 30] + sheet
-      textures[key] = Laya.Texture.createFromTexture(
-        atlas,
-        (i % 8) * 100 + 2,
-        Math.floor(i / 8) * 100 + 2,
-        96,
-        96,
-      )
-    }
-  }
+const outfits = ['impFaces.png', 'faceSkins.png']
+const loading: Promise<void>[] = []
+function loadSheet(page: number) {
+  if (loading[page]) return loading[page]
+  const sheet = page + 1
+  loading[page] = loadImage(outfits[page])
+    .then((atlas) => {
+      for (let i = 0; i < 32; i++) {
+        const key = i < 30 ? skinFrame(page * 5 + 1 + Math.floor(i / 6), i % 6) : fx[i - 30] + sheet
+        textures[key] = Laya.Texture.createFromTexture(
+          atlas,
+          (i % 8) * 100 + 2,
+          Math.floor(i / 8) * 100 + 2,
+          96,
+          96,
+        )
+      }
+      sheets[sheet] = atlas
+    })
+    .catch((err) => {
+      loading[page] = null
+      throw err
+    })
+  return loading[page]
+}
+// The wardrobe needs both sheets. A returning player only needs their active fabric.
+export async function loadOutfits(skin?: number) {
+  if (skin == null) await Promise.all(outfits.map((_, page) => loadSheet(page)))
+  else if (skin > 0) await loadSheet(Math.ceil(skin / 5) - 1)
 }
 
 // Bind the same six textures to every draw path, including cropped stitches, previews and flips.
 export function useSkin(value: number) {
   const id = Number.isInteger(value) && value >= 0 && value < skinNames.length ? value : 0
   const sheet = Math.ceil(id / 5)
+  // A failed optional download leaves Classic bound and the saved choice intact.
+  if (!sheets[sheet]) return id
   textures.tileAtlas = sheets[sheet]
   for (const key of fx) textures[key] = textures[key + sheet]
   for (let color = 0; color < 6; color++) textures['b' + color] = textures[skinFrame(id, color)]
   return id
 }
-async function loadImages(names: string[]) {
-  return Promise.all(
-    names.map(async (name) => {
-      const image = await Laya.loader.load('resources/yarn/' + name, Laya.Loader.IMAGE)
-      if (!image) throw Error('Missing texture ' + name)
-      return image as Laya.Texture
-    }),
-  )
+// Laya caches failed loads too. Only bypass the cache when retrying that file.
+const failedImages = new Set<string>()
+async function loadImage(name: string) {
+  try {
+    const image = await Laya.loader.load('resources/yarn/' + name, {
+      type: Laya.Loader.IMAGE,
+      ignoreCache: failedImages.has(name),
+    })
+    if (!image) throw Error('Missing texture ' + name)
+    failedImages.delete(name)
+    return image as Laya.Texture
+  } catch (error) {
+    failedImages.add(name)
+    throw error
+  }
 }
 export async function loadPlayArt() {
-  const [toys, strands, fur, stage, clear] = await loadImages([
-    'toys.png',
-    'strands.png',
-    'fur.jpg',
-    'stage.png',
-    'clear.png',
-  ])
+  const [toys, strands, fur, stage, clear, board, tray] = await Promise.all(
+    ['toys.png', 'strands.png', 'fur.jpg', 'stage.png', 'clear.png', 'board.png', 'monster.png'].map(
+      loadImage,
+    ),
+  )
+  textures.board = board
+  textures.pockets = Laya.Texture.createFromTexture(tray, 0, 0, 736, 196)
+  textures.clearAtlas = clear
+  if (Laya.DrawTrianglesCmd && !textures.solid) textures.solid = new Laya.Texture(Laya.Texture2D.whiteTexture)
   for (const key in effectFrames) {
     const [x, y, w, h] = effectFrames[key]
     textures[key] = Laya.Texture.createFromTexture(clear, x, y, w, h)
@@ -136,16 +158,9 @@ export async function loadPlayArt() {
     )
 }
 export async function loadArt() {
-  const [atlas, board, cloth, panel, title, patches, tray] = await loadImages([
-    'sprites.png',
-    'board.png',
-    'cloth.jpg',
-    'panel.png',
-    'title.png',
-    'patches.png',
-    'monster.png',
-  ])
-  textures.pockets = Laya.Texture.createFromTexture(tray, 0, 0, 736, 196)
+  const [atlas, cloth, panel, title, patches] = await Promise.all(
+    ['sprites.png', 'cloth.jpg', 'panel.png', 'title.png', 'patches.png'].map(loadImage),
+  )
   textures.toolBase = Laya.Texture.createFromTexture(patches, 104, 425, 94, 86)
   sheets[0] = atlas
   textures.title = title
@@ -157,7 +172,6 @@ export async function loadArt() {
   for (let i = 0; i < 5; i++)
     textures['tool' + i] = Laya.Texture.createFromTexture(patches, 440 + i * 116, 280, 116, 116)
   textures.panel = panel
-  textures.board = board
   textures.cloth = cloth
   for (const key in frames) {
     const a = frames[key]
@@ -165,6 +179,7 @@ export async function loadArt() {
   }
   for (let color = 0; color < 6; color++) textures[skinFrame(0, color)] = textures['b' + color]
   for (const key of fx) textures[key + '0'] = textures[key]
+  useSkin(0)
 }
 // The heart is only used after a loss. The atlas heart covers slow or failed loads.
 export function warmRevival() {

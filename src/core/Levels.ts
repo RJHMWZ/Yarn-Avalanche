@@ -29,21 +29,13 @@ const allowances = [
   3, 3, 2, 3, 3, 3, 2, 2, 2, 3,
   2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
 ]
-function spareMoves(id: number) {
-  return allowances[id - 1]
-}
-export function starsForWin(id: number, remaining: number) {
-  if (id <= lessons) return 3
-  const margin = spareMoves(id)
-  return 1 + Number(remaining >= Math.floor(margin / 2)) + Number(remaining >= Math.max(2, margin - 1))
-}
 export function rules(id: number) {
   const t = Math.max(0, id - 6) / (last - 6)
   return {
     id,
     name: names[id - 1],
     goal: campaign[id - 1].goal,
-    moves: routeMoves[id - 1] + spareMoves(id),
+    moves: routeMoves[id - 1] + allowances[id - 1],
     weights: id <= 5 ? [46, 46, 8, 0] : [24 - 17 * t, 39 - 13 * t, 25 + 10 * t, 12 + 20 * t],
     bonusMoves: 2,
     boosts: [1, 1, 1, 1, 1],

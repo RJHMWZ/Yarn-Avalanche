@@ -260,13 +260,18 @@ async function check(canvas) {
     const frozen = await progress()
     await p.waitForFunction(() => game.hud.panelAge === 570)
     await shot('pause')
-    await tap(375, 898)
+    const openPicker = async () => {
+      await tap(375, 898)
+      // On reload only the equipped fabric sheet is decoded. The picker needs both.
+      await p.waitForFunction(() => !!game.hud.picker, null, { timeout: 5000 })
+    }
+    await openPicker()
     assert.equal(await p.evaluate(() => game.hud.picker.selection), 10)
     await choose(8)
     await tap(651, 172)
     assert(await p.evaluate(() => game.paused && !game.hud.picker && game.save.data.skin === 10))
     assert.equal((await saved()).skin, 10)
-    await tap(375, 898)
+    await openPicker()
     await readCues()
     await choose(6)
     await p.waitForTimeout(430)

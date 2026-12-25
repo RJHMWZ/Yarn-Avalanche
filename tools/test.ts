@@ -1,6 +1,81 @@
 import assert from 'node:assert/strict'
 import { Config, Random } from '../src/core/GameConfig'
+import { dailyReward, finishDaily, readDailyClears, DailyProgress } from '../src/core/Daily'
 import { rankOf, rivals } from '../src/core/Ranking'
+import { readSave, SaveManager } from '../src/services/SaveManager'
+import { Rewards, Session } from '../src/services/Session'
+{
+  const save = readSave({
+    cleared: -4,
+    best: '999',
+    rankScore: 12345,
+    skin: 1.5,
+    guide: 'false',
+    music: false,
+    lastWin: { level: 3, before: 20000 },
+    profile: { name: ' Ivy ' },
+    dailyRewardDay: 'broken',
+    dailyStars: { 20821: 2 },
+    stars: [3],
+    quality: 0,
+    reduced: true,
+  })
+  assert.deepEqual(save, {
+    ...readSave(),
+    profile: { ...readSave().profile, name: 'Ivy' },
+    rankScore: 12345,
+    dailyClears: { 20821: true },
+    music: false,
+    effects: false,
+  })
+  assert.equal(readSave({ cleared: 999 }).cleared, 50)
+  assert.equal(readSave({ music: false, effects: true }).effects, true)
+  assert.equal(readSave({ rankScore: -9, lastWin: { level: 0, before: 0 } }).lastWin, null)
+  const storage = new Map([
+    ['YarnAvalanche.v1', '{bad'],
+    ['YarnAvalanche.stats.v1', '{"counts":"bad","recent":[]}'],
+  ])
+  globalThis.Laya = {
+    LocalStorage: { getItem: (k) => storage.get(k), setItem: (k, value) => storage.set(k, value) },
+  }
+  try {
+    new Session().flush()
+    assert.equal(JSON.parse(storage.get('YarnAvalanche.stats.v1')).counts.launch, 1)
+    const manager = new SaveManager()
+    assert.deepEqual(manager.data, readSave())
+    manager.data = save
+    manager.data.lastWin = { level: 4, before: 9345 }
+    manager.data.skin = 10
+    manager.data.dailyRewardDay = 20821
+    manager.save()
+    const serialized = JSON.parse(storage.get('YarnAvalanche.v1'))
+    for (const key of ['stars', 'dailyStars', 'quality', 'reduced']) assert(!(key in serialized))
+    const restored = new SaveManager().data
+    assert.deepEqual(restored, manager.data)
+    assert.equal(finishDaily(restored, 20821), 0)
+  } finally {
+    delete globalThis.Laya
+  }
+}
+{
+  // Preserve old completions without treating them as paid rewards.
+  const day = 20821
+  const dailyClears = readDailyClears({ 20818: 0, 20819: 1, 20820: 2, 20821: 3, bad: true })
+  assert.deepEqual(dailyClears, { 20819: true, 20820: true, 20821: true })
+  assert.deepEqual(readDailyClears(dailyClears), dailyClears)
+  assert.deepEqual(readDailyClears([1, 2, 3]), {})
+  const progress: DailyProgress = { dailyClears, dailyRewardDay: null }
+  assert.equal(dailyReward(progress, day), 3000)
+  assert.equal(finishDaily(progress, day), 3000)
+  assert.equal(dailyReward(progress, day), 0)
+  assert.equal(finishDaily(progress, day), 0)
+  assert.equal(progress.dailyClears[day], true)
+  assert.equal(finishDaily(progress, day + 1), 3000)
+  assert.equal(finishDaily(progress, day + 9), 3000)
+  assert.equal(progress.dailyClears[day], undefined)
+  assert.equal(finishDaily(progress, day), 0)
+  assert.equal(progress.dailyRewardDay, day + 9)
+}
 assert.equal(rankOf(0), rivals.length + 1)
 assert.equal(rankOf(0) - rankOf(Config.winPoints.normal), 56)
 for (const [index, rival] of rivals.entries()) {
@@ -530,7 +605,6 @@ for (let k = 0; k < 250; k++) {
 }
 console.log(Object.keys(shapes).length, 'shapes,', n, 'placements,', ends, 'game overs')
 
-import { Rewards } from '../src/services/Session'
 import { rescue } from '../src/board/Assists'
 {
   const empty = Array(64).fill(-1)

@@ -1,4 +1,5 @@
-import { G, crop, layout, pic, spoolX } from '../ui/Art'
+import { G, crop, layout, pic, spoolX, textures } from '../ui/Art'
+import type { TileBatch } from '../ui/TileBatch'
 import { Config, clamp, back, wave, ease } from '../core/GameConfig'
 
 // Each loop has a darker inside fold and a satin highlight along the upper seam.
@@ -14,6 +15,8 @@ const loop = [0, -3, 17, -16, 28, -21, 36, -21, 41, -17, 43, -9, 42, 5, 39, 12, 
 const fold = [4, 3, 27, 0, 36, 1, 39, 5, 36, 10, 29, 11, 18, 9]
 const gleam = [9, -4, 23, -15, 32, -18, 37, -16, 38, -12, 31, -14, 24, -12]
 const tail = [0, 0, 13, 2, 21, 19, 32, 29, 20, 28, 15, 39, 7, 27]
+// Vary the thread opacity without pushing and popping the entire drawing state.
+const wrapColors = Array.from({ length: 256 }, (_, i) => 'rgba(255,252,218,' + i / 255 + ')')
 
 function tieBow(g: G, x: number, y: number, color: number, age: number, release = 0) {
   const [silk, shade] = ribbonColors[color]
@@ -103,9 +106,11 @@ export class YarnSpool {
     if (progress < 1) this.wind(0.7)
     else this.wound = 0
   }
-  draw(g: G, dt: number, reduced: boolean, finale = -1) {
-    if (this.settledWraps === this.wraps && !this.power && !this.wound && !this.flash && finale < 0) return
-    g.clear()
+  draw(g: G, dt: number, reduced: boolean, finale = -1, lines?: TileBatch, highlights = g) {
+    if (!lines) {
+      if (this.settledWraps === this.wraps && !this.power && !this.wound && !this.flash && finale < 0) return
+      g.clear()
+    }
     this.invalidate()
     this.speed += (this.power - this.speed) * Math.min(1, dt / (this.power ? 55 : 175))
     this.power = 0
@@ -117,6 +122,7 @@ export class YarnSpool {
       // Exponential easing has an infinite tail. Once positions are stable
       // below float precision, keep the finished coil and bow until the next wind.
       if (
+        !lines &&
         finale < 0 &&
         !this.flash &&
         this.speed < 1e-10 &&
@@ -162,16 +168,35 @@ export class YarnSpool {
       for (let j = 0; j < 4; j++) {
         const f = (this.angle * 0.18 + j * 0.25) % 1
         const py = y + 30 - height * (0.16 + f * 0.68)
-        g.save()
-        g.alpha(clamp(k * 0.38) * Math.sin(f * Math.PI))
-        g.drawLine(x - w * 0.388, py + height * 0.12, x + w * 0.388, py - height * 0.14, '#fffcda', 2.4)
-        g.restore()
+        const alpha = clamp(k * 0.38) * Math.sin(f * Math.PI)
+        const dx = w * 0.388,
+          y1 = py + height * 0.12,
+          y2 = py - height * 0.14
+        if (lines) lines.drawLine(x - dx, y1, x + dx, y2, '#fffcda', 2.4, alpha)
+        else g.drawLine(x - dx, y1, x + dx, y2, wrapColors[Math.round(255 * alpha)], 2.4)
       }
       for (let i = 0; i < 3; i++) {
         const a = this.angle + i * 2.0944
-        pic(g, 'halo', x + Math.cos(a) * 29, y - 30 + Math.sin(a) * 7, 13, 7, clamp(k * 0.88), '#fff5be')
+        pic(
+          highlights,
+          'halo',
+          x + Math.cos(a) * 29,
+          y - 30 + Math.sin(a) * 7,
+          13,
+          7,
+          clamp(k * 0.88),
+          '#fff5be',
+        )
         if (Math.sin(a) > 0)
-          pic(g, 'halo', x + Math.cos(a) * w * 0.35, y + 30 - height / 2, 16, height, clamp(k * 0.45))
+          pic(
+            highlights,
+            'halo',
+            x + Math.cos(a) * w * 0.35,
+            y + 30 - height / 2,
+            16,
+            height,
+            clamp(k * 0.45),
+          )
       }
     }
     if (this.full) {
@@ -182,6 +207,20 @@ export class YarnSpool {
         pic(g, 'shine', x + 25, y - 35 - 14 * beat, 51 * beat)
       }
     } else if (this.wound && this.thickness > 0.9 && !reduced)
-      tieBow(g, x, y, this.color, 900, (1 - this.thickness) * 10)
+      tieBow(highlights, x, y, this.color, 900, (1 - this.thickness) * 10)
   }
+}
+
+// All six coils turn together while knitting. Reuse their layers in paint order
+// so the renderer can draw the 24 diagonal wraps in a single submission.
+export function drawUnwinding(
+  spools: YarnSpool[],
+  layers: Laya.Sprite[],
+  dt: number,
+  reduced: boolean,
+  lines: TileBatch,
+) {
+  for (const layer of layers) if (layer.graphics.cmds.length) layer.graphics.clear()
+  for (const spool of spools) spool.draw(layers[0].graphics, dt, reduced, -1, lines, layers[2].graphics)
+  lines.flush(layers[1].graphics, textures.solid)
 }

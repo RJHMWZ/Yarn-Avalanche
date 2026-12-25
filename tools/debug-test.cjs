@@ -13,6 +13,20 @@ async function run() {
   const errors = []
   try {
     const p = await browser.newPage({ viewport: { width: 450, height: 800 }, offline })
+    if (canvas) {
+      await p.addInitScript(() => {
+        const players = new WeakSet()
+        const play = HTMLMediaElement.prototype.play
+        window.playerCount = 0
+        HTMLMediaElement.prototype.play = function (...args) {
+          if (!players.has(this)) {
+            players.add(this)
+            window.playerCount++
+          }
+          return play.apply(this, args)
+        }
+      })
+    }
     p.on('pageerror', (e) => {
       console.error(e)
       errors.push(e.message)
@@ -120,12 +134,17 @@ async function run() {
           game.acc = 95
           game.tick()
         }
-        return [game.level.id, game.phase, game.save.data.stars[id - 1], !!game.auto]
+        return [game.level.id, game.phase, game.save.data.cleared, !!game.auto]
       }, id)
-      assert.deepEqual(state, [id, 'win', 3, false])
+      assert.deepEqual(state, [id, 'win', id, false])
     }
     assert.equal(JSON.parse(await saved()).cleared, 50)
-    assert(JSON.parse(await saved()).stars.every((stars) => stars === 3))
+    assert(!('stars' in JSON.parse(await saved())))
+    if (canvas) {
+      const count = await p.evaluate(() => window.playerCount)
+      assert(count > 0 && count <= 24, 'Unexpected number of audio elements: ' + count)
+      console.log('Canvas audio elements used across 50 levels:', count)
+    }
     assert.deepEqual(errors, [])
     console.log('Level selection, 99 boosters, restart, loss, win, stopping autoplay and 50 auto wins passed')
   } finally {

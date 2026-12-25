@@ -13,6 +13,7 @@ export function turn(
   tint?: string,
 ) {
   if (w <= 0 || h <= 0 || alpha <= 0) return
+  if (!angle) return pic(g, key, x, y, w, h, alpha, tint)
   g.save()
   g.translate(x, y)
   g.rotate(angle)

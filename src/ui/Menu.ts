@@ -1,11 +1,42 @@
 import { back, clamp, Config, ease } from '../core/GameConfig'
-import { G, label, layer, pic, crop } from './Art'
+import { G, label, layer, pic, crop, formatScore } from './Art'
 
 export const ink = '#123f63'
 export const cream = '#fffbe7'
 export const shade = 'rgba(10,42,91,0.70)'
 export const closeX = 651
 export const closeY = 172
+
+export class ScoreBadge {
+  readonly node: Laya.Sprite
+  private amount: Laya.Text
+  constructor(parent: Laya.Sprite, x: number, y: number, points: number, bonus = false) {
+    this.node = layer(parent)
+    this.node.pos(x, y)
+    pic(this.node.graphics, 'patch3', 0, 0, 244, 78)
+    pic(this.node.graphics, 'star', -82, -3, 43)
+    this.amount = label(this.node, 21, -3, 32, ink, 176)
+    this.set(points, bonus)
+  }
+  get text() {
+    return this.amount.text
+  }
+  set(points: number, bonus = false) {
+    this.amount.text = (bonus ? '+' : '') + formatScore(points)
+    this.amount.fontSize = Math.min(32, Math.floor(290 / this.amount.text.length))
+  }
+}
+
+export function dailyRewardRow(n: Laya.Sprite, y: number, points: number, preview = false) {
+  const claimed = !points
+  const color = claimed ? '#18715a' : ink
+  if (claimed) {
+    n.graphics.drawCircle(163, y - 3, 18, color)
+    n.graphics.drawLines(163, y - 3, [-10, 0, -3, 7, 10, -7], cream, 5)
+  }
+  label(n, claimed ? 263 : 244, y - 3, 34, color, 191).text = claimed ? 'Claimed' : preview ? 'First win' : 'Earned'
+  new ScoreBadge(n, 475, y, points || Config.winPoints.daily, !claimed)
+}
 
 export function menuTitle(n: Laya.Sprite, title: string, y: number, width = 400) {
   pic(n.graphics, 'patch2', 375, y, width, 113)
@@ -39,22 +70,6 @@ export function showSheet(n: Laya.Sprite, age: number, reduced: boolean) {
   n.y = n.pivotY + 42 * (1 - ease(t))
   n.alpha = 0.65 + 0.35 * ease(t)
 }
-export function starRow(g: G, x: number, y: number, stars: number, size: number) {
-  for (let i = 0; i < 3; i++) {
-    const filled = i < stars
-    pic(
-      g,
-      'star',
-      x + (i - 1) * size * 1.12,
-      y,
-      size,
-      size,
-      filled ? 1 : 0.28,
-      filled ? undefined : '#946241',
-    )
-  }
-}
-
 // Nine slices keep the central yarn illustration clear of both home shortcuts on tall devices.
 // Only the plain margins stretch. The curtain uses this exact placement on its first frame.
 export function homeCloth(g: G, cx: number, cy: number, w: number, h: number, scale: number) {

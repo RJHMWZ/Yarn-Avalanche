@@ -1,7 +1,7 @@
-import { label, layout, layer, pic, formatScore, G } from './Art'
+import { label, layout, layer, pic, G } from './Art'
 import { hitsSkinButton, skinButton, SkinPicker } from './SkinPicker'
-import { closeButton, menuTitle, shade, showSheet } from './Menu'
-import { SaveManager } from '../services/AudioManager'
+import { closeButton, menuTitle, ScoreBadge, shade, showSheet } from './Menu'
+import type { SaveManager } from '../services/SaveManager'
 import { wave, back, clamp } from '../core/GameConfig'
 export const menuRows = [
   { key: 'music', title: 'Music', y: 559 },
@@ -97,7 +97,7 @@ export class GameHUD {
   levelText: Laya.Text
   counter: Laya.Text
   base: Laya.Sprite
-  score: Laya.Text
+  score: ScoreBadge
   panel: Laya.Sprite
   picker: SkinPicker
   private shownMoves = NaN
@@ -105,16 +105,12 @@ export class GameHUD {
   private sheet: Laya.Sprite
   private switches: ClothSwitch[] = []
   private panelAge = 0
-  constructor(
-    parent: Laya.Sprite,
-    private save: SaveManager,
-    level: number,
-  ) {
+  constructor(private save: SaveManager) {}
+  buildLevel(parent: Laya.Sprite, level: number) {
     this.base = layer(parent)
     this.levelText = label(parent, 375, 0, 41, '#123f63', 260)
     this.levelText.text = 'Level ' + level
-    this.score = label(parent, 161, 0, 32, '#123f63', 176)
-    this.setScore(save.data.rankScore)
+    this.score = new ScoreBadge(parent, 140, layout.counterY, this.save.data.rankScore)
     this.counter = label(parent, layout.movesX, 0, 32, '#123f63', 224)
   }
   buildPanel(parent: Laya.Sprite) {
@@ -141,14 +137,10 @@ export class GameHUD {
     pic(g, 'patch0', 375, y, 269, 80)
     this.levelText.y = y - 4
     const row = layout.counterY
-    for (const x of [140, layout.movesX]) pic(g, 'patch3', x, row, 244, 78)
-    pic(g, 'star', 58, row - 3, 43)
-    this.counter.y = this.score.y = row - 3
+    pic(g, 'patch3', layout.movesX, row, 244, 78)
+    this.score.node.y = row
+    this.counter.y = row - 3
     pic(g, 'pause', this.pauseX, y, 84, 87)
-  }
-  setScore(points: number) {
-    this.score.text = formatScore(points)
-    this.score.fontSize = Math.min(32, Math.floor(290 / this.score.text.length))
   }
   update(moves: number) {
     if (this.shownMoves === moves) return

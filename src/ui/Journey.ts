@@ -1,12 +1,11 @@
 import { label, layer, pic, layout, crop, peek } from './Art'
 import { homeIcons } from './HomeIcons'
 import { drawAvatar, pencil } from './Avatar'
-import { starRow } from './Menu'
+import { dailyRewardRow, ScoreBadge } from './Menu'
 import { back, clamp, ease, wave, Config } from '../core/GameConfig'
-import { last, lessons, Level, starsForWin } from '../core/Levels'
-import { SaveManager } from '../services/AudioManager'
+import { last, Level } from '../core/Levels'
+import type { SaveManager } from '../services/SaveManager'
 import { Revival } from '../feedback/Revival'
-const winCenter = 563
 // Local coordinates in the centred 750 × 1334 menu, shared by drawing and input.
 const settingsX = 669
 const navy = '#123f63',
@@ -51,10 +50,13 @@ export class Journey {
   age = 0
   mode: Screen
   private topBar: Laya.Sprite
+  private homeMid: number
+  private score: ScoreBadge
   get barY() {
     return 78 - layout.mid * 0.56
   }
   private hero: Laya.Sprite
+  private heroY: number
   private shortcuts: Laya.Sprite
   readonly dailyX = 77
   readonly rankX = 750 - this.dailyX
@@ -110,6 +112,7 @@ export class Journey {
     const id = Math.min(last, d.cleared + 1)
     this.topBar = layer(n)
     this.topBar.y = this.barY
+    this.score = new ScoreBadge(this.topBar, 375, 0, d.rankScore)
     this.refreshProfile()
     this.hero = layer(n)
     pic(this.hero.graphics, 'title', 0, 0, 516, 258)
@@ -126,7 +129,7 @@ export class Journey {
     homeIcons(this.shortcuts.graphics, this.dailyX, this.rankX)
     this.draw(0)
   }
-  result(win: boolean, l: Level, yarn: number, moves: number, refill = false, daily = false) {
+  result(win: boolean, l: Level, yarn: number, moves: number, refill = false, dailyPoints?: number) {
     this.reset(win ? 'win' : 'over')
     this.node.graphics.drawRect(-1300, -1400, 3400, 4100, 'rgba(10,42,91,0.70)')
     const n = this.sheet,
@@ -136,6 +139,7 @@ export class Journey {
     pic(g, 'panel', 375, 683, 647, 921)
     peek(g, 187, 330)
     this.strings = win ? layer(n) : null
+    const daily = dailyPoints != null
     const final = win && (daily || l.id === last)
     button(
       n,
@@ -144,9 +148,7 @@ export class Journey {
           ? daily
             ? 'Daily complete!'
             : 'All 50 woven!'
-          : moves === 0 && l.id > lessons
-            ? 'Just in time!'
-            : 'Beautiful work!'
+          : 'Level complete!'
         : moves
           ? 'All tangled up!'
           : 'Out of moves!',
@@ -158,12 +160,13 @@ export class Journey {
       51,
     )
     this.hero = layer(n)
-    this.hero.pos(375, win ? winCenter : 520)
+    this.heroY = win ? (daily ? 550 : 593) : 520
+    this.hero.pos(375, this.heroY)
     const h = this.hero.graphics
     if (win) {
       pic(h, 'halo', 0, 0, 550, 520, 0.6, '#ffd553')
-      pic(h, 'toy' + l.id, 0, 0, 444)
-      starRow(g, 375, 835, starsForWin(l.id, moves), 65)
+      pic(h, 'toy' + l.id, 0, 0, daily ? 418 : 464)
+      if (daily) dailyRewardRow(n, 830, dailyPoints)
     } else {
       pic(h, 'halo', 0, 0, 410, 352, 0.44, '#edacff')
       pic(h, 'toy' + l.id, 0, 0, 372, 372, 0.38)
@@ -249,9 +252,10 @@ export class Journey {
       k = reduced ? 0 : 1
     const home = this.mode === 'home',
       win = this.mode === 'win'
-    const zoom = reduced || !Config.menu.transitions ? 1 : 0.68 + 0.32 * back(t / 370)
     if (home) {
       const quick = reduced || !Config.menu.transitions
+      if (tick && this.homeMid === layout.mid && (quick || t - tick >= 360)) return false
+      this.homeMid = layout.mid
       const enter = quick ? 1 : back(t / 360)
       const rise = quick ? 0 : 1 - ease(t / 280)
       const slide = quick ? 0 : 1 - ease((t - 45) / 280)
@@ -262,11 +266,12 @@ export class Journey {
       this.topBar.y = this.barY
       this.hero.y = 281 - layout.mid * 0.34 - 32 * (1 - enter)
       this.hero.scale(0.89 + 0.11 * enter, 0.89 + 0.11 * enter)
-      return
+      return true
     }
+    const zoom = reduced || !Config.menu.transitions ? 1 : 0.68 + 0.32 * back(t / 370)
     this.sheet.scale(zoom, zoom)
     const bob = Math.sin(t * 0.0037) * k
-    this.hero.y = (win ? winCenter : 520) + bob * 5 - (win ? wave((t - 270) / 435) * 24 * k : 0)
+    this.hero.y = this.heroY + bob * 5 - (win ? wave((t - 270) / 435) * 24 * k : 0)
     this.hero.rotation = win ? bob * 5 : Math.sin(t * 0.014) * 5 * Math.exp(-t / 1700) * k - 4
     const pulse = 0.033 * wave((t % 2100) / 700)
     const b = 1 + pulse * k

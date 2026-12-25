@@ -69,6 +69,8 @@ async function startCanvas(assets, loadGame) {
       return this
     }
     addChild(n) {
+      n.removeSelf()
+      dirty = true
       this.children.push(n)
       n.parent = this
       return n
@@ -80,10 +82,24 @@ async function startCanvas(assets, loadGame) {
       return this.children[i]
     }
     destroyChildren() {
-      this.children.length = 0
+      if (this.children.length) dirty = true
+      while (this.children.length) {
+        const child = this.children.pop()
+        child.parent = null
+        child.destroy()
+      }
+    }
+    removeSelf() {
+      if (this.parent) {
+        dirty = true
+        this.parent.children.splice(this.parent.children.indexOf(this), 1)
+        this.parent = null
+      }
+      return this
     }
     destroy() {
-      if (this.parent) this.parent.children = this.parent.children.filter((n) => n !== this)
+      this.destroyed = true
+      this.removeSelf()
       this.destroyChildren()
       this.graphics.clear()
     }
@@ -307,10 +323,14 @@ async function startCanvas(assets, loadGame) {
   }
   const stage = new Sprite(),
     listeners = new Map()
-  stage.on = (event, owner, fn) => listeners.set(event, fn.bind(owner))
+  stage.on = (event, owner, fn) => listeners.set(event, { owner, fn })
+  stage.offAllCaller = (owner) => {
+    for (const [event, entry] of listeners) if (entry.owner === owner) listeners.delete(event)
+  }
   const send = (event, arg) => {
     dirty = true
-    if (listeners.has(event)) listeners.get(event)(arg)
+    const listener = listeners.get(event)
+    if (listener) listener.fn.call(listener.owner, arg)
   }
   const Event = {
     RESIZE: 'resize',
@@ -355,27 +375,52 @@ async function startCanvas(assets, loadGame) {
     frameLoop(count, owner, fn) {
       tasks.push({ count, owner, fn, repeat: count })
     },
+    clear(owner, fn) {
+      for (let i = tasks.length - 1; i >= 0; i--)
+        if (tasks[i].owner === owner && (!fn || tasks[i].fn === fn)) tasks.splice(i, 1)
+    },
+    clearAll(owner) {
+      this.clear(owner)
+    },
   }
-  const sounds = new Set()
+  // Reuse a bounded number of media elements across cascades and retries.
+  // Stale play() rejections must never stop a newer clip in the same slot.
+  const sounds = new Map()
+  const idle = []
+  const maxVoices = 24
   let music
   const SoundManager = {
     playSound(url, loop = false) {
-      const el = new Audio(assets[url])
+      if (!idle.length && sounds.size >= maxVoices) {
+        for (const voice of sounds.values()) {
+          if (voice === music) continue
+          voice.stop()
+          break
+        }
+      }
+      const el = idle.pop() || new Audio()
+      if (el.src === assets[url]) el.currentTime = 0
+      else el.src = assets[url]
       el.loop = loop
       const channel = {
         stop() {
+          if (sounds.get(el) !== channel) return
+          el.onended = el.onerror = null
           el.pause()
           sounds.delete(el)
+          idle.push(el)
+          if (music === channel) music = null
         },
         set volume(gain) {
-          el.volume = Math.min(1, gain * (loop ? SoundManager.musicVolume : SoundManager.soundVolume))
+          if (sounds.get(el) === channel)
+            el.volume = Math.min(1, gain * (loop ? SoundManager.musicVolume : SoundManager.soundVolume))
         },
       }
+      sounds.set(el, channel)
       channel.volume = 1
-      sounds.add(el)
-      el.onended = el.onerror = () => sounds.delete(el)
-      el.play().catch(() => sounds.delete(el))
-      if (loop) music = el
+      el.onended = el.onerror = channel.stop
+      el.play().catch(channel.stop)
+      if (loop) music = channel
       return channel
     },
     playMusic(url) {
@@ -383,16 +428,10 @@ async function startCanvas(assets, loadGame) {
       this.playSound(url, true)
     },
     stopMusic() {
-      if (music) {
-        music.pause()
-        sounds.delete(music)
-        music = null
-      }
+      music?.stop()
     },
     stopAll() {
-      for (const el of sounds) el.pause()
-      sounds.clear()
-      music = null
+      for (const channel of sounds.values()) channel.stop()
     },
   }
   const runtime = {
@@ -442,7 +481,7 @@ async function startCanvas(assets, loadGame) {
       dirty = false
       render(stage)
     }
-    requestAnimationFrame(frame)
+    if (tasks.length) requestAnimationFrame(frame)
   }
   frame(last)
   return main

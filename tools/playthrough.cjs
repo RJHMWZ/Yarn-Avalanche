@@ -17,12 +17,19 @@ async function run() {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text())
     })
-    // Hold the largest texture until after the first tap. Home must be interactive without it.
+    // Hold gameplay textures until the first tap, including a returning player's active fabric.
+    await page.addInitScript(() =>
+      localStorage.setItem('YarnAvalanche.v1', JSON.stringify({ skin: 6, music: false })),
+    )
+    const images = []
+    page.on('request', (req) => {
+      if (req.url().includes('/resources/yarn/')) images.push(new URL(req.url()).pathname.split('/').pop())
+    })
     let releaseImage
     const imageGate = new Promise((resolve) => {
       releaseImage = resolve
     })
-    await page.route('**/toys.png', async (route) => {
+    await page.route(/\/(toys|monster|board|faceSkins)\.png(?:\?|$)/, async (route) => {
       await imageGate
       await route.continue()
     })
@@ -30,14 +37,18 @@ async function run() {
     await page.waitForFunction(() => window.scene?.getComponent(Yarn.Main)?.game)
     await page.evaluate(() => {
       window.game = scene.getComponent(Yarn.Main).game
-      game.save.data.music = false
     })
+    assert.deepEqual(await page.evaluate(() => [game.phase, !!game.world, !!game.fx]), ['home', false, false])
     const memory = []
     const cdp = await page.context().newCDPSession(page)
     await page.mouse.click(225, 624)
     assert.equal(await page.evaluate(() => game.pendingLevel), 1)
     releaseImage()
     await page.waitForFunction(() => game.phase !== 'home')
+    assert.equal(await page.evaluate(() => game.save.data.skin), 6)
+    for (const file of ['board.png', 'monster.png', 'faceSkins.png', 'toys.png'])
+      assert.equal(images.filter((name) => name === file).length, 1, file)
+    assert(!images.includes('impFaces.png'), 'Unused skin sheet loaded before wardrobe')
     for (let id = 1; id <= 50; id++) {
       const outcome = await page.evaluate(
         ({ id, route, shapes }) => {
@@ -72,14 +83,13 @@ async function run() {
             game.acc = 145
             game.tick()
           }
-          return [game.phase, game.save.data.cleared, game.save.data.stars[id - 1], game.save.data.rankScore]
+          return [game.phase, game.save.data.cleared, game.save.data.rankScore]
         },
         { id, route: paths[id - 1], shapes },
       )
       assert.equal(outcome[0], 'win')
       assert.equal(outcome[1], id)
-      assert.equal(outcome[3], 3000 * (id + Math.floor(id / 5)))
-      assert.equal(outcome[2], 3, 'Best route should earn three stars on level ' + id)
+      assert.equal(outcome[2], 3000 * (id + Math.floor(id / 5)))
       if (id === 1 || id % 5 === 0) {
         await cdp.send('HeapProfiler.collectGarbage')
         const heap = await cdp.send('Runtime.getHeapUsage')

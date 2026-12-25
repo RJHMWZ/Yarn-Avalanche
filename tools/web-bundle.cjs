@@ -8,6 +8,25 @@ const engine =
   (fs.existsSync(exported + '/laya.core.js') ? exported : 'F:/softwares/LayaAirIDE/resources/engine/libs')
 const libs = ['core', 'webgl_2D']
 
+// Both exports ship the same assets. Preserve stable order for TT texture indices.
+const unused = new Set([
+  'CatHappy.mp3',
+  'GameOver.mp3',
+  'Icon_Trophy_Gold_l.png',
+  'RankingPodium_1.png',
+  'RankingPodium_2.png',
+  'RankingPodium_3.png',
+])
+function resources() {
+  const files = []
+  for (const dir of ['resources/yarn/', 'resources/audio/']) {
+    for (const name of fs.readdirSync(root + '/assets/' + dir).sort()) {
+      if (!unused.has(name) && /\.(png|jpg|mp3)$/.test(name)) files.push(dir + name)
+    }
+  }
+  return files
+}
+
 function bundle(standalone = false, minify = false) {
   const uuid = JSON.parse(fs.readFileSync(root + '/src/Main.ts.meta')).uuid
   const src = fs.readFileSync(root + '/src/Main.ts', 'utf8')
@@ -30,4 +49,4 @@ function bundle(standalone = false, minify = false) {
     write: false,
   }).outputFiles[0].text
 }
-module.exports = { root, engine, libs, bundle }
+module.exports = { root, engine, libs, bundle, resources }
