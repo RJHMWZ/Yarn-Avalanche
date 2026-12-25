@@ -74,11 +74,11 @@ export class Journey {
     return 1035 + layout.mid * 0.34
   }
   homeControl(x: number, y: number) {
-    if (Math.hypot(x - settingsX, y - this.barY) < 55) return 'settings'
-    if (Math.hypot(x - this.profileX, y - this.barY) < 65) return 'profile'
-    if (Math.abs(x - 375) < 267 && Math.abs(y - this.playY) < 70) return 'play'
-    if (Math.hypot(x - this.dailyX, y - this.shortcutY) < 64) return 'daily'
-    if (Math.hypot(x - this.rankX, y - this.shortcutY) < 64) return 'ranking'
+    if (Math.hypot(x - settingsX, y - this.barY) < 68) return 'settings'
+    if (Math.hypot(x - this.profileX, y - this.barY) < 72) return 'profile'
+    if (Math.abs(x - 375) < 278 && Math.abs(y - this.playY) < 80) return 'play'
+    if (Math.hypot(x - this.dailyX, y - this.shortcutY) < 72) return 'daily'
+    if (Math.hypot(x - this.rankX, y - this.shortcutY) < 72) return 'ranking'
     return null
   }
   private action: Laya.Sprite

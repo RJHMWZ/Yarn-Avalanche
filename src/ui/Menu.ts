@@ -50,7 +50,7 @@ export function closeButton(g: G, x = closeX, y = closeY) {
   for (const s of [-1, 1]) g.drawLine(x - 14, y - 3 + s * 14, x + 14, y - 3 - s * 14, cream, 9)
 }
 export function dismiss(x: number, y: number) {
-  return Math.hypot(x - closeX, y - closeY) < 54 || y < 65 || y > 1240
+  return Math.hypot(x - closeX, y - closeY) < 64 || y < 65 || y > 1240
 }
 export function sheet(parent: Laya.Sprite, title: string, titleWidth = 400) {
   const dim = layer(parent)

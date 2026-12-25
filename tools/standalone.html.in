@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>毛线大连消 · Yarn Avalanche</title>
 <link rel="icon" href="data:,">
 <style>
+  :root { --yarn-top: env(safe-area-inset-top, 0px); --yarn-bottom: env(safe-area-inset-bottom, 0px) }
   html,body { margin:0; overflow:hidden; background:#000; touch-action:none; overscroll-behavior:none }
   #loading { position:fixed; inset:0; margin:auto; max-width:calc(100vh * 750 / 1334); box-sizing:border-box;
     z-index:10000; display:grid; place-content:center; text-align:center;

@@ -13,7 +13,17 @@ export function insets(api: any, height: number) {
     menu = api?.getMenuButtonBoundingClientRect?.() ?? api?.getMenuButtonLayout?.()
   } catch {}
   const h = info?.screenHeight || info?.windowHeight
-  if (!(h > 0)) return { top: 0, bottom: 0 }
+  if (!(h > 0)) {
+    // CSS insets are in viewport pixels. Laya's stage can use a different scale.
+    if (typeof window === 'undefined' || !window.getComputedStyle || !window.innerHeight ||
+        typeof document === 'undefined' || !document.documentElement) return { top: 0, bottom: 0 }
+    const style = window.getComputedStyle(document.documentElement)
+    const inset = (edge: string) => parseFloat(style.getPropertyValue('--yarn-' + edge)) || 0
+    return {
+      top: height * clamp(inset('top') / window.innerHeight, 0, 0.25),
+      bottom: height * clamp(inset('bottom') / window.innerHeight, 0, 0.2),
+    }
+  }
   const safe = info.safeArea
   const top = Math.max(safe?.top || 0, menu?.bottom ? menu.bottom + 4 : 0)
   return {

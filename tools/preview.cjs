@@ -4,7 +4,8 @@ const http = require('http'),
 const { root, engine, libs, bundle } = require('./web-bundle.cjs')
 const packaged = process.env.YARN_TT_PACKAGE ? path.resolve(process.env.YARN_TT_PACKAGE) : null
 const head =
-  '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Yarn Avalanche</title>' +
+  '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Yarn Avalanche</title>' +
+  '<style>:root{--yarn-top:env(safe-area-inset-top,0px);--yarn-bottom:env(safe-area-inset-bottom,0px)}</style>' +
   '<body>'
 // Exercise the export's real config, scene, manifest and bundle in Chrome without the TT adapters.
 function exportedHtml(dir) {

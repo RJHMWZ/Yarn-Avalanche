@@ -2,7 +2,7 @@ import { label, layout, layer, pic, G } from './Art'
 import { hitsSkinButton, skinButton, SkinPicker } from './SkinPicker'
 import { closeButton, menuTitle, ScoreBadge, shade, showSheet } from './Menu'
 import type { SaveManager } from '../services/SaveManager'
-import { wave, back, clamp } from '../core/GameConfig'
+import { wave, back } from '../core/GameConfig'
 export const menuRows = [
   { key: 'music', title: 'Music', y: 559 },
   { key: 'shake', title: 'Vibration', y: 663 },
@@ -36,7 +36,6 @@ function optionIcon(g: G, key: Option) {
 class ClothSwitch {
   private knob: Laya.Sprite
   private track: Laya.Sprite
-  private state: Laya.Text
   private icon: Laya.Sprite
   private position: number
   private from: number
@@ -52,7 +51,6 @@ class ClothSwitch {
     optionIcon(this.icon.graphics, key)
     this.track = layer(parent)
     this.track.pos(519, y)
-    this.state = label(this.track, 0, -3, 30, '#123f63', 85)
     this.knob = layer(this.track)
     const g = this.knob.graphics
     g.drawCircle(0, -2, 26, '#fffdf4', '#246cc4', 4)
@@ -64,10 +62,13 @@ class ClothSwitch {
   private paint() {
     const g = this.track.graphics
     g.clear()
-    if (this.on) pic(g, 'patch0', 0, 1, 183, 78)
-    else pic(g, 'patch3', 0, 1, 183, 78, 1, '#acc8dc')
-    this.state.text = this.on ? 'On' : 'Off'
-    this.state.x = this.on ? -29 : 29
+    if (this.on) {
+      pic(g, 'patch0', 0, 1, 150, 78)
+      g.drawLines(-29, -3, [-13, 0, -4, 9, 13, -10], '#123f63', 6)
+    } else {
+      pic(g, 'patch3', 0, 1, 150, 78, 1, '#acc8dc')
+      g.drawLine(17, -3, 41, -3, '#385c78', 6)
+    }
   }
   toggle(on: boolean) {
     this.from = this.position
@@ -81,9 +82,7 @@ class ClothSwitch {
     this.age = Math.min(250, this.age + dt)
     const t = this.age / 250
     this.position = this.from + (Number(this.on) - this.from) * back(t)
-    this.knob.pos(-52 + 104 * this.position, -1)
-    this.knob.rotation = this.position * 180 - 18
-    this.state.alpha = clamp((t - 0.28) / 0.42)
+    this.knob.pos(-36 + 72 * this.position, -1)
     this.icon.rotation = wave(t) * Math.sin(t * Math.PI * 4) * 11
     return true
   }
@@ -117,10 +116,10 @@ export class GameHUD {
     this.panel = layer(parent)
   }
   hitsPause(x: number, y: number) {
-    return Math.hypot(x - this.pauseX, y - this.pauseY) < 54
+    return Math.hypot(x - this.pauseX, y - this.pauseY) < 66
   }
   hitsClose(x: number, y: number) {
-    return Math.hypot(x - 624, y - 353) < 52
+    return y < 404 && Math.hypot(x - 624, y - 353) < 62
   }
   hitsSkins(x: number, y: number) {
     return hitsSkinButton(x, y, pauseSkinsY)

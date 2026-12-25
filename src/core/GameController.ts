@@ -571,15 +571,15 @@ export class GameController {
     if (this.paused) {
       const localY = py - this.hud.panelOffset
       if (this.hud.hitsClose(x, localY)) return this.resume()
-      if (x < 130 || x > 620) return
+      if (x < 114 || x > 636) return
       if (this.phase !== 'home' && this.hud.hitsSkins(x, localY)) return this.openSkins()
-      if (Math.abs(localY - resumeY) < 50) return this.resume()
-      if (Math.abs(localY - navigationY) < 38 && this.phase !== 'home') {
+      if (Math.abs(localY - resumeY) < 62 && Math.abs(x - 375) < 245) return this.resume()
+      if (Math.abs(localY - navigationY - 10) < 50 && this.phase !== 'home' && Math.abs(x - 375) > 18) {
         if (x < 375) this.restart()
         else this.home()
         return
       }
-      const row = menuRows.find(({ y }) => Math.abs(localY - y) < 40)
+      const row = menuRows.find(({ y }) => Math.abs(localY - y) < 51)
       if (!row) return
       const d = this.save.data
       d[row.key] = !d[row.key]
